@@ -1235,7 +1235,7 @@ function renderRealProjectsList() {
   }
 }
 
-async function refreshFactoryState() {
+async function refreshFactoryState(opts = {}) {
   const fCfg = getFactoryConfig();
   const cCfg = getCloudConfig();
   if (factoryModeSel) factoryModeSel.value = fCfg.mode || 'auto';
@@ -1253,7 +1253,34 @@ async function refreshFactoryState() {
   }
 
   try {
-    const [status, listRes] = await Promise.all([fetchFactoryStatus(), fetchFactoryProjects()]);
+    // Run status probe first so activeEngineCache & autoDetectedBaseUrl resolve before fetching projects
+    const status = await fetchFactoryStatus(opts);
+    const listRes = await fetchFactoryProjects();
+
+    // Auto-sync select box & dynamic option label to reflect connected engine
+    if (factoryModeSel) {
+      const autoOpt = factoryModeSel.querySelector('option[value="auto"]');
+      if (autoOpt) {
+        autoOpt.textContent =
+          status.engineMode === 'server'
+            ? status.isRemote
+              ? '✨ Tự động → Tunnel Server (.APK/.EXE)'
+              : '✨ Tự động → PC Local (.APK/.EXE)'
+            : status.engineMode === 'cloud'
+              ? '✨ Tự động → Cloud Build GitHub (.APK/.EXE)'
+              : '✨ Tự động → Web Builder (Trình duyệt 24/7)';
+      }
+      if (status.selectedModeValue && factoryModeSel.value !== status.selectedModeValue) {
+        factoryModeSel.value = status.selectedModeValue;
+      }
+    }
+
+    // Auto-select "web" platform when running in pure Browser Builder mode
+    if (status.engineMode === 'browser') {
+      const webCb = projectFormEl?.querySelector('input[name="platform"][value="web"]');
+      if (webCb && !webCb.checked) webCb.checked = true;
+    }
+
     if (factoryConnBadgeEl) {
       factoryConnBadgeEl.classList.remove('online', 'loading', 'offline');
       factoryConnBadgeEl.classList.add('online');
@@ -1292,11 +1319,16 @@ async function refreshFactoryState() {
     }
 
     realProjectsCache = listRes.projects || [];
-    if (activeRealProject?.slug) {
-      const updated = realProjectsCache.find((p) => p.slug === activeRealProject.slug);
-      if (updated) activeRealProject = updated;
+    const matchingExisting = activeRealProject?.slug
+      ? realProjectsCache.find((p) => p.slug === activeRealProject.slug)
+      : null;
+    if (matchingExisting) {
+      activeRealProject = matchingExisting;
     } else if (realProjectsCache.length > 0) {
+      // Auto-select latest project in active engine list
       activeRealProject = realProjectsCache[0];
+    } else {
+      activeRealProject = null;
     }
     renderActiveRealProject();
     renderRealProjectsList();
@@ -1336,6 +1368,18 @@ btnFactoryConnect?.addEventListener('click', () => {
   refreshFactoryState();
 });
 
+let remoteUrlDebounce = null;
+factoryRemoteUrlInput?.addEventListener('input', () => {
+  clearTimeout(remoteUrlDebounce);
+  const val = factoryRemoteUrlInput.value.trim();
+  if (!val || /^https?:\/\/.{3,}/i.test(val)) {
+    remoteUrlDebounce = setTimeout(() => {
+      setFactoryConfig({ remoteUrl: val, mode: 'auto' });
+      refreshFactoryState();
+    }, 450);
+  }
+});
+
 function syncCloudInputsToStorage() {
   const repo = factoryCloudRepoInput?.value.trim() || 'nguyenthanhmrt/mrt-soft-hub';
   const token = factoryCloudTokenInput?.value.trim() || '';
@@ -1344,6 +1388,27 @@ function syncCloudInputsToStorage() {
 
 factoryCloudRepoInput?.addEventListener('change', syncCloudInputsToStorage);
 factoryCloudTokenInput?.addEventListener('change', syncCloudInputsToStorage);
+factoryCloudTokenInput?.addEventListener('input', () => {
+  const val = factoryCloudTokenInput.value.trim();
+  if (val.length >= 20) {
+    const saved = syncCloudInputsToStorage();
+    setFactoryConfig({ mode: 'cloud' });
+    appendFactoryLog(`[CLOUD] Đã tự lưu Token & chuyển sang chế độ Cloud Build (${saved.repo}).`);
+    refreshFactoryState();
+  }
+});
+
+let lastAutoReconnectAt = 0;
+function triggerAutoReconnect() {
+  const now = Date.now();
+  if (now - lastAutoReconnectAt < 4000) return;
+  if (getFactoryConfig().mode === 'auto' && getActiveFactoryEngine() !== 'server') {
+    lastAutoReconnectAt = now;
+    refreshFactoryState({ allowAutoRecover: true });
+  }
+}
+window.addEventListener('focus', triggerAutoReconnect);
+window.addEventListener('online', triggerAutoReconnect);
 
 btnFactorySaveCloud?.addEventListener('click', () => {
   const saved = syncCloudInputsToStorage();
@@ -1560,10 +1625,10 @@ btnPushGithub.addEventListener('click', async () => {
 btnOpenFactory.addEventListener('click', () => {
   toggleStudio(true);
   switchDrawerTab('factory');
-  refreshFactoryState();
+  refreshFactoryState({ allowAutoRecover: true });
 });
 
-refreshFactoryState();
+refreshFactoryState({ allowAutoRecover: true });
 
 directiveFormEl.addEventListener('submit', (e) => {
   e.preventDefault();

@@ -119,12 +119,13 @@ function isRemoteConfigured() {
   return Boolean(normalizeBaseUrl(getFactoryConfig().remoteUrl));
 }
 
-export async function fetchFactoryStatus() {
-  const cfg = getFactoryConfig();
+export async function fetchFactoryStatus({ allowAutoRecover = false } = {}) {
+  let cfg = getFactoryConfig();
   if (cfg.mode === 'cloud') {
     activeEngineCache = 'cloud';
     return {
       engineMode: 'cloud',
+      selectedModeValue: 'cloud',
       cloudReady: true,
       isRemote: false,
       connectionLabel: 'GitHub Cloud Build (.APK/.EXE)',
@@ -135,6 +136,7 @@ export async function fetchFactoryStatus() {
     activeEngineCache = 'browser';
     return {
       engineMode: 'browser',
+      selectedModeValue: 'browser',
       browserReady: true,
       isRemote: false,
       connectionLabel: 'Web Builder (Trình duyệt 24/7)',
@@ -145,18 +147,22 @@ export async function fetchFactoryStatus() {
   // 1. Try current origin (if localhost) or explicit remoteUrl
   if (isLocalHostEnv() || isRemoteConfigured()) {
     try {
-      const status = await apiRequest('/api/factory/status', { timeoutMs: 3200 });
+      const status = await apiRequest('/api/factory/status', { timeoutMs: 2800 });
       activeEngineCache = 'server';
       return {
         ...status,
         engineMode: 'server',
+        selectedModeValue: cfg.mode === 'remote' ? 'remote' : 'auto',
         isRemote: isRemoteConfigured(),
         connectionLabel: isRemoteConfigured() ? 'Tunnel Server (.APK/.EXE)' : 'PC Local (localhost:5173)',
       };
     } catch (err) {
-      if (cfg.mode === 'remote') {
+      if (cfg.mode === 'remote' && !allowAutoRecover) {
         activeEngineCache = 'offline';
         throw err;
+      }
+      if (cfg.mode === 'remote' && allowAutoRecover) {
+        cfg = setFactoryConfig({ mode: 'auto' });
       }
     }
   }
@@ -174,6 +180,7 @@ export async function fetchFactoryStatus() {
         return {
           ...status,
           engineMode: 'server',
+          selectedModeValue: 'auto',
           isRemote: false,
           isLocalBridge: true,
           connectionLabel: `PC Local (${localBase})`,
@@ -191,6 +198,7 @@ export async function fetchFactoryStatus() {
     activeEngineCache = 'cloud';
     return {
       engineMode: 'cloud',
+      selectedModeValue: 'auto',
       cloudReady: true,
       isRemote: false,
       connectionLabel: `Cloud Build (${cloudCfg.repo})`,
@@ -202,6 +210,7 @@ export async function fetchFactoryStatus() {
   activeEngineCache = 'browser';
   return {
     engineMode: 'browser',
+    selectedModeValue: 'auto',
     browserReady: true,
     isRemote: false,
     connectionLabel: 'Web Builder (Trình duyệt 24/7)',
@@ -211,12 +220,17 @@ export async function fetchFactoryStatus() {
 
 export async function fetchFactoryProjects() {
   const cfg = getFactoryConfig();
-  if (cfg.mode === 'cloud' || activeEngineCache === 'cloud') {
+  if (activeEngineCache === 'cloud' || cfg.mode === 'cloud') {
     const projects = await listCloudReleases().catch(() => []);
     return { projects, engineMode: 'cloud' };
   }
-  if (cfg.mode === 'browser' || activeEngineCache === 'browser') {
-    return { projects: listBrowserProjects(), engineMode: 'browser' };
+  if (activeEngineCache === 'browser' || cfg.mode === 'browser') {
+    const localBrowser = listBrowserProjects();
+    if (localBrowser.length > 0) {
+      return { projects: localBrowser, engineMode: 'browser' };
+    }
+    const cloudSamples = await listCloudReleases().catch(() => []);
+    return { projects: cloudSamples, engineMode: 'browser' };
   }
   try {
     return await apiRequest('/api/factory/projects', { timeoutMs: 3500 });
