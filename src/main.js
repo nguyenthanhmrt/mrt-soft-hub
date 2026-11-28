@@ -1,0 +1,1637 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { createMaterials } from './scene/materials.js';
+import { createRoom } from './scene/room.js';
+import { createLedWall } from './scene/ledWall.js';
+import { createWorkstations } from './scene/workstations.js';
+import { createSurveillanceSystem } from './scene/surveillance.js';
+import { createLeaderMrt } from './scene/leaderMrt.js';
+import {
+  DEPARTMENTS,
+  PROJECT_TEMPLATES,
+  createSoftwareCompanySim,
+} from './sim/softwareCompany.js';
+import { createAgentNetwork, LEADER_STATION_IDX } from './sim/agentNetwork.js';
+import {
+  AI_MODEL_CATALOG,
+  getAgentAssignment,
+  updateAgentAssignment,
+  filterVoicesByGender,
+  resolveVoiceForStation,
+  onAgentAssignmentChange,
+} from './sim/agentModels.js';
+import { SUPREME_QUICK_PROMPTS, executeSupremePrompt } from './sim/supremeCommander.js';
+import { initWindowControls } from './ui/windowManager.js';
+import { createYouTubeMiniPlayer } from './ui/youtubeMini.js';
+import { createSystemCustomizer } from './ui/customizer.js';
+import { createCitVoiceController } from './ui/citVoiceClient.js';
+import { createReportScreen } from './ui/reportScreen.js';
+import {
+  fetchFactoryStatus,
+  fetchFactoryProjects,
+  scaffoldRealProject,
+  buildRealProject,
+  pushRealProjectToGithub,
+  openRealProjectFolder,
+  launchRealProjectTest,
+} from './ui/factoryClient.js';
+
+const appEl = document.getElementById('app');
+const tooltipEl = document.getElementById('tooltip');
+const inspectorEl = document.getElementById('inspector');
+const inspectorBadgeEl = document.getElementById('inspector-badge');
+const inspectorTitleEl = document.getElementById('inspector-title');
+const inspectorRoleEl = document.getElementById('inspector-role');
+const inspectorMetricsEl = document.getElementById('inspector-metrics');
+const inspectorDescEl = document.getElementById('inspector-desc');
+const inspectorPreviewCanvas = document.getElementById('inspector-preview');
+const inspectorPreviewCtx = inspectorPreviewCanvas.getContext('2d');
+
+const agentChatSectionEl = document.getElementById('agent-chat-section');
+const agentDoingEl = document.getElementById('agent-doing');
+const agentTaskEl = document.getElementById('agent-task');
+const agentPeersEl = document.getElementById('agent-peers');
+const agentChatHistoryEl = document.getElementById('agent-chat-history');
+const agentChatFormEl = document.getElementById('agent-chat-form');
+const inputAgentQuestion = document.getElementById('input-agent-question');
+const quickQButtons = Array.from(document.querySelectorAll('.quick-q-btn'));
+
+const liveClockEl = document.getElementById('live-clock');
+const headerProjectNameEl = document.getElementById('header-project-name');
+const headerVersionEl = document.getElementById('header-version');
+const headerStatusDotEl = document.getElementById('header-status-dot');
+const opsStatusPillEl = document.getElementById('ops-status-pill');
+
+const pipelineBarEl = document.getElementById('pipeline-bar');
+const pipelineStepsEl = document.getElementById('pipeline-steps');
+const studioDrawerEl = document.getElementById('studio-drawer');
+const btnMinStudio = document.getElementById('btn-min-studio');
+const btnMinInspector = document.getElementById('btn-min-inspector');
+const btnOpenStudio = document.getElementById('btn-open-studio');
+const btnCloseStudio = document.getElementById('btn-close-studio');
+const btnOpenAgents = document.getElementById('btn-open-agents');
+const btnOpenFactory = document.getElementById('btn-open-factory');
+const tabButtons = Array.from(document.querySelectorAll('.tab-btn'));
+const tabCreateEl = document.getElementById('tab-create');
+const tabPipelineEl = document.getElementById('tab-pipeline');
+const tabAgentsEl = document.getElementById('tab-agents');
+const tabFactoryEl = document.getElementById('tab-factory');
+
+const chkRealDisk = document.getElementById('chk-real-disk');
+const factoryToolsEl = document.getElementById('factory-tools');
+const factoryActiveCardEl = document.getElementById('factory-active-card');
+const btnRealBuild = document.getElementById('btn-real-build');
+const btnOpenFolder = document.getElementById('btn-open-folder');
+const selGhVis = document.getElementById('sel-gh-vis');
+const btnPushGithub = document.getElementById('btn-push-github');
+const factoryConsoleEl = document.getElementById('factory-console');
+const factoryProjectsListEl = document.getElementById('factory-projects-list');
+
+const buildToastEl = document.getElementById('build-toast');
+const buildToastBadgeEl = document.getElementById('build-toast-badge');
+const buildToastTitleEl = document.getElementById('build-toast-title');
+const buildToastSummaryEl = document.getElementById('build-toast-summary');
+const buildToastLinksEl = document.getElementById('build-toast-links');
+const btnCloseBuildToast = document.getElementById('btn-close-build-toast');
+const btnToastOpenFolder = document.getElementById('btn-toast-open-folder');
+const btnToastOpenFactory = document.getElementById('btn-toast-open-factory');
+
+const templateChipsEl = document.getElementById('template-chips');
+const projectFormEl = document.getElementById('project-form');
+const inputProjName = document.getElementById('input-proj-name');
+const inputProjDesc = document.getElementById('input-proj-desc');
+const inputWarranty = document.getElementById('input-warranty');
+
+const btnSimPause = document.getElementById('btn-sim-pause');
+const speedButtons = Array.from(document.querySelectorAll('.speed-btn'));
+const btnWarrantyTicket = document.getElementById('btn-warranty-ticket');
+const stageStepperEl = document.getElementById('stage-stepper');
+const artifactsListEl = document.getElementById('artifacts-list');
+
+const agentFeedEl = document.getElementById('agent-feed');
+const directiveFormEl = document.getElementById('directive-form');
+const inputDirective = document.getElementById('input-directive');
+const agentTickerEl = document.getElementById('agent-ticker');
+const agentTickerTextEl = document.getElementById('agent-ticker-text');
+
+const btnLighting = document.getElementById('btn-lighting');
+const lightingLabel = document.getElementById('lighting-label');
+const btnSupreme = document.getElementById('btn-supreme');
+const btnHeaderSupreme = document.getElementById('btn-header-supreme');
+const supremeWindowEl = document.getElementById('supreme-window');
+const btnMinSupreme = document.getElementById('btn-min-supreme');
+const btnCloseSupreme = document.getElementById('btn-close-supreme');
+const supremeChipsEl = document.getElementById('supreme-chips');
+const supremeFormEl = document.getElementById('supreme-form');
+const supremeInputEl = document.getElementById('supreme-input');
+const supremeHistoryEl = document.getElementById('supreme-history');
+const btnYoutube = document.getElementById('btn-youtube');
+const btnVoice = document.getElementById('btn-voice');
+const voiceWindowEl = document.getElementById('voice-window');
+const btnReport = document.getElementById('btn-report');
+const reportWindowEl = document.getElementById('report-window');
+const btnAgentSpeak = document.getElementById('btn-agent-speak');
+const btnAgentRunTask = document.getElementById('btn-agent-run-task');
+const inspectorAgentGenderEl = document.getElementById('inspector-agent-gender');
+const selInspectorModel = document.getElementById('sel-inspector-model');
+const selInspectorVoice = document.getElementById('sel-inspector-voice');
+const btnSettings = document.getElementById('btn-settings');
+const settingsWindowEl = document.getElementById('settings-window');
+const btnMinSettings = document.getElementById('btn-min-settings');
+const btnCloseSettings = document.getElementById('btn-close-settings');
+const hudTitleEl = document.querySelector('.hud-title');
+const btnInspectorYt = document.getElementById('btn-inspector-yt');
+const btnFlycam = document.getElementById('btn-flycam');
+const flycamHudEl = document.getElementById('flycam-hud');
+const flycamTelemetryTextEl = document.getElementById('flycam-telemetry-text');
+const btnFollow = document.getElementById('btn-follow');
+const btnOrbit = document.getElementById('btn-orbit');
+const btnAlert = document.getElementById('btn-alert');
+const alertLabel = document.getElementById('alert-label');
+const btnReset = document.getElementById('btn-reset');
+const btnInspectorClose = document.getElementById('inspector-close');
+const btnBackOverview = document.getElementById('btn-back-overview');
+const presetButtons = Array.from(document.querySelectorAll('[data-preset]'));
+
+// 1. Renderer
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+appEl.appendChild(renderer.domElement);
+
+// 2. Scene & Responsive Camera
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0f17);
+
+function getResponsiveFov() {
+  const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+  if (aspect < 1.55) {
+    return THREE.MathUtils.clamp(48 + (1.55 - aspect) * 24, 48, 64);
+  }
+  return 48;
+}
+
+const camera = new THREE.PerspectiveCamera(getResponsiveFov(), window.innerWidth / window.innerHeight, 0.1, 60);
+const DEFAULT_POS = new THREE.Vector3(0, 3.85, 7.65);
+const DEFAULT_TARGET = new THREE.Vector3(0, 1.85, -3.5);
+camera.position.copy(DEFAULT_POS);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.copy(DEFAULT_TARGET);
+controls.enableDamping = true;
+controls.dampingFactor = 0.065;
+controls.minDistance = 1.2;
+controls.maxDistance = 14.0;
+controls.minPolarAngle = 0.18;
+controls.maxPolarAngle = Math.PI / 2 - 0.03;
+controls.autoRotateSpeed = 0.55;
+controls.update();
+
+// 3. Lighting Rig
+const hemiLight = new THREE.HemisphereLight(0xf0f9ff, 0xe6e0d6, 1.55);
+scene.add(hemiLight);
+
+const mainDirLight = new THREE.DirectionalLight(0xfffaf0, 1.45);
+mainDirLight.position.set(-3.8, 5.1, 4.2);
+mainDirLight.castShadow = true;
+mainDirLight.shadow.mapSize.set(2048, 2048);
+mainDirLight.shadow.camera.near = 0.5;
+mainDirLight.shadow.camera.far = 18;
+mainDirLight.shadow.camera.left = -9;
+mainDirLight.shadow.camera.right = 9;
+mainDirLight.shadow.camera.top = 7.5;
+mainDirLight.shadow.camera.bottom = -7.5;
+mainDirLight.shadow.bias = -0.0005;
+scene.add(mainDirLight);
+
+const fillLightLeft = new THREE.PointLight(0xf5fbff, 0.68, 18, 1.3);
+fillLightLeft.position.set(-5.5, 4.5, 2.0);
+const fillLightRight = new THREE.PointLight(0xf5fbff, 0.68, 18, 1.3);
+fillLightRight.position.set(5.5, 4.5, 2.0);
+scene.add(fillLightLeft, fillLightRight);
+
+const ledGlowLeft = new THREE.PointLight(0x38bdf8, 0.25, 12, 1.5);
+ledGlowLeft.position.set(-5.4, 2.8, -5.2);
+const ledGlowCenter = new THREE.PointLight(0x22d3ee, 0.4, 15, 1.4);
+ledGlowCenter.position.set(-0.3, 2.8, -4.6);
+const ledGlowRight = new THREE.PointLight(0x38bdf8, 0.25, 12, 1.5);
+ledGlowRight.position.set(5.2, 2.8, -5.2);
+scene.add(ledGlowLeft, ledGlowCenter, ledGlowRight);
+
+// 4. Build Scene, SDLC Simulation & 18-Agent Network
+const sim = createSoftwareCompanySim(PROJECT_TEMPLATES[0]);
+const agentNet = createAgentNetwork(sim.getState());
+const materials = createMaterials();
+const room = createRoom(materials);
+const ledWall = createLedWall(materials);
+const leaderMrt = createLeaderMrt(materials);
+const workstations = createWorkstations(materials, leaderMrt.worldPos);
+const surveillance = createSurveillanceSystem(materials);
+
+scene.add(room.group);
+scene.add(ledWall.group);
+scene.add(leaderMrt.group);
+scene.add(workstations.group);
+scene.add(surveillance.group);
+
+const allInteractables = [
+  ...ledWall.interactables,
+  ...leaderMrt.interactables,
+  ...workstations.interactables,
+  ...surveillance.interactables,
+];
+const stationInteractableByIdx = new Map();
+for (const mesh of [...leaderMrt.interactables, ...workstations.interactables]) {
+  if (mesh.userData.isAgent && !stationInteractableByIdx.has(mesh.userData.stationIndex)) {
+    stationInteractableByIdx.set(mesh.userData.stationIndex, mesh);
+  }
+}
+
+// 5. Camera Presets & Smooth Fly-To
+const PRESETS = {
+  overview: {
+    pos: DEFAULT_POS.clone(),
+    target: DEFAULT_TARGET.clone(),
+  },
+  led: {
+    pos: new THREE.Vector3(-0.3, 2.75, 0.4),
+    target: new THREE.Vector3(-0.3, 2.78, -6.82),
+  },
+  devs: {
+    pos: new THREE.Vector3(-4.2, 1.95, 4.6),
+    target: new THREE.Vector3(0.4, 1.05, 0.2),
+  },
+  top: {
+    pos: new THREE.Vector3(0, 5.05, 6.2),
+    target: new THREE.Vector3(0, 0.8, -1.2),
+  },
+  mrt: {
+    pos: new THREE.Vector3(0.65, 1.9, -1.65),
+    target: new THREE.Vector3(0, 1.38, -4.15),
+  },
+};
+
+let flyAnim = null;
+let selectedScreen = null;
+let followStage = false;
+let flycamMode = false;
+const perAgentChatLogs = new Map();
+const flycamCamPos = new THREE.Vector3();
+const flycamCamTarget = new THREE.Vector3();
+
+function toggleFlycamMode(forceState) {
+  const next = typeof forceState === 'boolean' ? forceState : !flycamMode;
+  flycamMode = next;
+  btnFlycam.classList.toggle('active', flycamMode);
+  flycamHudEl.classList.toggle('hidden', !flycamMode);
+
+  if (flycamMode) {
+    flyAnim = null;
+    closeInspector(false);
+    setActivePresetButton('');
+    controls.enabled = false;
+  } else {
+    controls.enabled = true;
+  }
+}
+
+function flyTo(pos, target, duration = 0.85) {
+  flyAnim = {
+    startPos: camera.position.clone(),
+    endPos: pos.clone(),
+    startTarget: controls.target.clone(),
+    endTarget: target.clone(),
+    elapsed: 0,
+    duration,
+  };
+}
+
+function setActivePresetButton(presetKey) {
+  for (const btn of presetButtons) {
+    btn.classList.toggle('active', btn.dataset.preset === presetKey);
+  }
+}
+
+function applyPreset(presetKey) {
+  if (flycamMode) toggleFlycamMode(false);
+  closeInspector(false);
+  if (presetKey === 'mrt') {
+    const pos = new THREE.Vector3();
+    const tgt = new THREE.Vector3();
+    leaderMrt.getLiveCameraView(pos, tgt);
+    setActivePresetButton('mrt');
+    flyTo(pos, tgt);
+    return;
+  }
+  const preset = PRESETS[presetKey];
+  if (!preset) return;
+  setActivePresetButton(presetKey);
+  flyTo(preset.pos, preset.target);
+}
+
+function focusDepartment(deptIndex) {
+  const anchor = workstations.deptAnchors[deptIndex];
+  if (!anchor) return;
+  if (flycamMode) toggleFlycamMode(false);
+  setActivePresetButton('');
+  flyTo(anchor.focusPos, anchor.focusTarget, 0.9);
+}
+
+function focusAgentStation(stationIndex) {
+  const mesh = stationInteractableByIdx.get(stationIndex);
+  if (mesh) {
+    openInspector(mesh);
+  }
+}
+
+controls.addEventListener('start', () => {
+  flyAnim = null;
+});
+
+// 6. Lighting & Alert Controls
+let targetNightFactor = 0;
+let currentNightFactor = 0;
+let alertMode = false;
+let autoOrbit = false;
+
+function updateLighting(nightFactor) {
+  hemiLight.intensity = THREE.MathUtils.lerp(1.55, 0.26, nightFactor);
+  mainDirLight.intensity = THREE.MathUtils.lerp(1.45, 0.18, nightFactor);
+  fillLightLeft.intensity = THREE.MathUtils.lerp(0.68, 0.12, nightFactor);
+  fillLightRight.intensity = THREE.MathUtils.lerp(0.68, 0.12, nightFactor);
+
+  const ledBoost = alertMode ? 1.35 : 1.0;
+  const ledCol = alertMode ? 0xf43f5e : 0x38bdf8;
+  ledGlowLeft.color.setHex(ledCol);
+  ledGlowCenter.color.setHex(alertMode ? 0xfb7185 : 0x22d3ee);
+  ledGlowRight.color.setHex(ledCol);
+
+  ledGlowLeft.intensity = THREE.MathUtils.lerp(0.25, 2.3 * ledBoost, nightFactor);
+  ledGlowCenter.intensity = THREE.MathUtils.lerp(0.4, 3.4 * ledBoost, nightFactor);
+  ledGlowRight.intensity = THREE.MathUtils.lerp(0.25, 2.3 * ledBoost, nightFactor);
+
+  renderer.toneMappingExposure = THREE.MathUtils.lerp(1.12, 1.16, nightFactor);
+
+  room.setLightingMode(nightFactor);
+  ledWall.setLightingMode(nightFactor);
+  workstations.setLightingMode(nightFactor);
+}
+
+function setNightMode(isNight) {
+  targetNightFactor = isNight ? 1 : 0;
+  btnLighting.classList.toggle('active', isNight);
+  lightingLabel.textContent = isNight ? 'Ban đêm' : 'Ban ngày';
+}
+
+function toggleNightMode() {
+  setNightMode(!(targetNightFactor > 0.5));
+}
+
+function toggleFollowMode() {
+  followStage = !followStage;
+  btnFollow.classList.toggle('active', followStage);
+  if (followStage) {
+    focusDepartment(sim.getState().stageIndex);
+  }
+}
+
+function toggleAutoOrbit() {
+  autoOrbit = !autoOrbit;
+  controls.autoRotate = autoOrbit;
+  btnOrbit.classList.toggle('active', autoOrbit);
+}
+
+function setAlertModeState(nextAlert) {
+  alertMode = Boolean(nextAlert);
+  btnAlert.classList.toggle('alert-active', alertMode);
+  alertLabel.textContent = alertMode ? 'Cảnh báo P1' : 'Bình thường';
+
+  headerStatusDotEl.classList.toggle('alert', alertMode);
+  opsStatusPillEl.textContent = alertMode ? 'ALERT DETECTED' : 'SYSTEM HEALTHY';
+  opsStatusPillEl.classList.toggle('status-alert', alertMode);
+  opsStatusPillEl.classList.toggle('status-healthy', !alertMode);
+
+  if (selectedScreen) {
+    renderInspectorDetails(selectedScreen);
+  }
+}
+
+function toggleAlertMode() {
+  setAlertModeState(!alertMode);
+}
+
+// 7. Studio Drawer, Pipeline & Agent Comms Feed
+function switchDrawerTab(tabKey) {
+  for (const btn of tabButtons) {
+    btn.classList.toggle('active', btn.dataset.tab === tabKey);
+  }
+  tabCreateEl.classList.toggle('hidden', tabKey !== 'create');
+  tabPipelineEl.classList.toggle('hidden', tabKey !== 'pipeline');
+  tabAgentsEl.classList.toggle('hidden', tabKey !== 'agents');
+  tabFactoryEl.classList.toggle('hidden', tabKey !== 'factory');
+}
+
+const windowCtrl = initWindowControls();
+const customizer = createSystemCustomizer({
+  windowEl: settingsWindowEl,
+  onApply: (cfg) => {
+    hudTitleEl.textContent = cfg.brandName;
+    ledWall.setBrandSign(cfg.brandName, cfg.accent);
+    room.setBiophilicVisible(cfg.showPlants);
+    room.applySpaceTheme(cfg.themeCfg);
+    room.applyCustomColors(cfg);
+    room.applyDecorConfig(cfg);
+    surveillance.setEquipmentVisible(cfg);
+    if (cfg.showFlycam === false && flycamMode) {
+      toggleFlycamMode(false);
+    }
+    workstations.setGlassVisible(cfg.showGlass);
+    workstations.setBubblesVisible(cfg.showBubbles);
+    leaderMrt.setAutoWalk(cfg.autoWalkLeader);
+    if (cfg.themeCfg?.bgColor) {
+      scene.background.setHex(cfg.themeCfg.bgColor);
+    }
+  },
+  onReturnPodium: () => {
+    leaderMrt.returnToPodium();
+  },
+});
+customizer.init();
+
+function toggleSettingsWindow(forceOpen) {
+  const open = typeof forceOpen === 'boolean' ? forceOpen : settingsWindowEl.classList.contains('hidden');
+  settingsWindowEl.classList.toggle('hidden', !open);
+  btnSettings.classList.toggle('active', open);
+  if (open) {
+    windowCtrl.unminimize(settingsWindowEl, btnMinSettings);
+  }
+}
+
+const ytMini = createYouTubeMiniPlayer({
+  windowEl: document.getElementById('yt-window'),
+  onStateChange: (isOpen) => {
+    btnYoutube.classList.toggle('active', isOpen);
+  },
+});
+
+const citVoice = createCitVoiceController({
+  windowEl: voiceWindowEl,
+  onStateChange: (vs) => {
+    btnVoice?.classList.toggle('active', vs.isOpen || vs.ready);
+  },
+  getLatestConversationTurns: () => {
+    const msgs = agentNet.getState().messages || [];
+    return msgs
+      .filter((m) => m.fromStation >= 0)
+      .slice(-4)
+      .map((m) => ({
+        stationIndex: m.fromStation,
+        speaker: m.fromName,
+        text: m.text,
+      }));
+  },
+});
+citVoice.init();
+
+let lastSupremeOrder = null;
+const supremeReceipts = [];
+
+function toggleSupremeWindow(forceOpen) {
+  const open = typeof forceOpen === 'boolean' ? forceOpen : supremeWindowEl.classList.contains('hidden');
+  supremeWindowEl.classList.toggle('hidden', !open);
+  btnSupreme.classList.toggle('active', open);
+  if (open) {
+    windowCtrl.unminimize(supremeWindowEl, btnMinSupreme);
+    setTimeout(() => supremeInputEl.focus(), 40);
+  }
+}
+
+function renderSupremeHistory() {
+  if (supremeReceipts.length === 0) {
+    supremeHistoryEl.innerHTML =
+      '<div class="receipt-card"><div class="receipt-mrt">Sẵn sàng nhận lệnh tối cao của bạn. Mọi chỉ đạo sẽ được thực thi ngay lập tức qua Leader MRT.</div></div>';
+    return;
+  }
+  supremeHistoryEl.innerHTML = supremeReceipts
+    .map(
+      (r) => `
+      <div class="receipt-card">
+        <div class="receipt-head">
+          <span>★ ${r.prompt}</span>
+          <span>${r.timeStr}</span>
+        </div>
+        <ul class="receipt-steps">${r.executedSteps.map((s) => `<li>✅ ${s}</li>`).join('')}</ul>
+        <div class="receipt-mrt">🤖 ${r.mrtReply}</div>
+      </div>`
+    )
+    .join('');
+}
+
+function runSupremeCommand(promptText) {
+  const receipt = executeSupremePrompt(promptText, {
+    startProject: (cfg) => {
+      launchCompanyAndFactory(cfg, true);
+    },
+    jumpToStage: (idx) => {
+      sim.jumpToStage(idx);
+      if (leaderMrt.isAutoWalkEnabled()) leaderMrt.walkToDepartment(idx);
+      syncPipelineDom(true);
+    },
+    triggerWarranty: () => {
+      const tk = sim.triggerWarrantyTicket();
+      agentNet.onWarrantyTicket(tk, sim.getState());
+      if (leaderMrt.isAutoWalkEnabled()) leaderMrt.walkToDepartment(5);
+      syncPipelineDom(true);
+      return tk;
+    },
+    setSpeed: (sp) => {
+      sim.setSpeed(sp);
+      syncPipelineDom(true);
+    },
+    setPaused: (val) => {
+      sim.setPaused(val);
+      syncPipelineDom(true);
+    },
+    setAlertMode: (val) => {
+      setAlertModeState(val);
+    },
+    setNightMode: (val) => {
+      setNightMode(val);
+    },
+    setFlycam: (val) => {
+      toggleFlycamMode(val);
+    },
+    openYoutube: (presetOrUrl) => {
+      ytMini.open(presetOrUrl);
+    },
+    closeYoutube: () => {
+      ytMini.close();
+    },
+    openVoice: (startIfOffline) => {
+      citVoice.toggle(true);
+      citVoice.setAutoEnabled(true);
+      if (startIfOffline && !citVoice.getState().ready) {
+        citVoice.startServer();
+      }
+    },
+    setVoiceEnabled: (val) => {
+      citVoice.setAutoEnabled(val);
+    },
+    toggleReport: (val) => {
+      reportScreen.toggle(val);
+    },
+    applyPreset: (key) => {
+      applyPreset(key);
+    },
+    dispatchViaMrt: (prompt, steps, targetDeptIdx) => {
+      if (targetDeptIdx !== null && sim.getState().stageIndex !== targetDeptIdx) {
+        sim.jumpToStage(targetDeptIdx);
+      }
+      const res = agentNet.broadcastDirective(prompt, sim.getState());
+      syncAgentFeedDom(true);
+      return res?.followUp;
+    },
+  });
+
+  if (!receipt) return;
+  lastSupremeOrder = receipt;
+  supremeReceipts.unshift(receipt);
+  if (supremeReceipts.length > 10) supremeReceipts.pop();
+  renderSupremeHistory();
+  syncPipelineDom(true);
+  if (citVoice.getState().config.autoReadSupreme && receipt.mrtReply) {
+    citVoice.speakAsLeader(receipt.mrtReply);
+  }
+}
+
+SUPREME_QUICK_PROMPTS.forEach((txt) => {
+  const chip = document.createElement('button');
+  chip.type = 'button';
+  chip.className = 'supreme-chip';
+  chip.textContent = txt;
+  chip.addEventListener('click', () => runSupremeCommand(txt));
+  supremeChipsEl.appendChild(chip);
+});
+renderSupremeHistory();
+
+supremeFormEl.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const val = supremeInputEl.value.trim();
+  if (!val) return;
+  supremeInputEl.value = '';
+  runSupremeCommand(val);
+});
+
+supremeInputEl.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+    e.preventDefault();
+    supremeFormEl.requestSubmit();
+  }
+});
+
+btnSupreme.addEventListener('click', () => toggleSupremeWindow());
+btnHeaderSupreme.addEventListener('click', () => toggleSupremeWindow());
+btnCloseSupreme.addEventListener('click', () => toggleSupremeWindow(false));
+
+function toggleStudio(forceOpen) {
+  const open = typeof forceOpen === 'boolean' ? forceOpen : studioDrawerEl.classList.contains('hidden');
+  studioDrawerEl.classList.toggle('hidden', !open);
+  if (open) {
+    windowCtrl.unminimize(studioDrawerEl, btnMinStudio);
+  }
+}
+
+function populateTemplateForm(tpl) {
+  inputProjName.value = tpl.name;
+  inputProjDesc.value = tpl.description;
+  inputWarranty.value = String(tpl.warrantyMonths);
+  const checkboxes = projectFormEl.querySelectorAll('input[name="platform"]');
+  for (const cb of checkboxes) {
+    cb.checked = tpl.platforms.includes(cb.value);
+  }
+}
+
+PROJECT_TEMPLATES.forEach((tpl) => {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'tpl-chip';
+  btn.textContent = tpl.label;
+  btn.addEventListener('click', () => populateTemplateForm(tpl));
+  templateChipsEl.appendChild(btn);
+});
+populateTemplateForm(PROJECT_TEMPLATES[0]);
+
+const pipeStepNodes = DEPARTMENTS.map((dept, idx) => {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'pipe-step';
+  btn.style.setProperty('--step-color', dept.color);
+  btn.innerHTML = `<span>${dept.shortName}</span><div class="pipe-progress"><div class="pipe-progress-fill"></div></div>`;
+  btn.addEventListener('click', () => {
+    sim.jumpToStage(idx);
+    if (leaderMrt.isAutoWalkEnabled()) leaderMrt.walkToDepartment(idx);
+    focusDepartment(idx);
+    syncPipelineDom(true);
+  });
+  pipelineStepsEl.appendChild(btn);
+  return {
+    btn,
+    fill: btn.querySelector('.pipe-progress-fill'),
+  };
+});
+
+let lastDomSignature = '';
+let lastFeedMsgId = '';
+
+function syncAgentFeedDom(force = false) {
+  const agState = agentNet.getState();
+  const latest = agState.latestMessage;
+  if (latest) {
+    agentTickerTextEl.textContent = `${latest.fromName} → ${latest.toName}: "${latest.text}"`;
+  }
+
+  const latestId = latest?.id || '';
+  if (!force && latestId === lastFeedMsgId) return;
+  lastFeedMsgId = latestId;
+
+  agentFeedEl.innerHTML = agState.messages
+    .slice()
+    .reverse()
+    .map((m) => {
+      const fromBtn =
+        m.fromStation >= 0
+          ? `<button type="button" data-focus-station="${m.fromStation}">${m.fromName}</button>`
+          : m.fromName;
+      const toBtn =
+        m.toStation >= 0
+          ? `<button type="button" data-focus-station="${m.toStation}">${m.toName}</button>`
+          : m.toName;
+      return `
+        <div class="feed-msg" style="--msg-color: ${m.fromColor || '#38bdf8'}">
+          <div class="feed-msg-head">
+            <span class="feed-route">${fromBtn} → ${toBtn}</span>
+            <span class="feed-time">${m.timeStr}</span>
+          </div>
+          <div class="feed-text">${m.text}</div>
+        </div>`;
+    })
+    .join('');
+
+  for (const btn of agentFeedEl.querySelectorAll('[data-focus-station]')) {
+    btn.addEventListener('click', () => {
+      focusAgentStation(Number(btn.dataset.focusStation));
+    });
+  }
+}
+
+function syncPipelineDom(forceFull = false) {
+  const st = sim.getState();
+  headerProjectNameEl.textContent = `${st.project.name} (${st.project.platformLabels.join(' + ')})`;
+  headerVersionEl.textContent = st.version;
+
+  DEPARTMENTS.forEach((_, idx) => {
+    const node = pipeStepNodes[idx];
+    const status = st.stageStatus[idx];
+    node.btn.classList.toggle('active', status === 'active');
+    node.btn.classList.toggle('done', status === 'done');
+    const pct = status === 'done' ? 100 : status === 'active' ? Math.round(st.stageProgress * 100) : 0;
+    node.fill.style.width = `${pct}%`;
+  });
+
+  syncAgentFeedDom(forceFull);
+  reportScreen.update(st, agentNet.getState(), alertMode);
+
+  const sig = `${st.project.slug}:${st.stageIndex}:${st.version}:${st.paused}:${st.speed}:${st.warrantyTickets.length}`;
+  if (!forceFull && sig === lastDomSignature) return;
+  lastDomSignature = sig;
+
+  btnSimPause.textContent = st.paused ? 'Tiếp tục' : 'Tạm dừng';
+  for (const sb of speedButtons) {
+    sb.classList.toggle('active', Number(sb.dataset.speed) === st.speed);
+  }
+
+  stageStepperEl.innerHTML = st.project.stageDetails
+    .map((detail, idx) => {
+      const status = st.stageStatus[idx];
+      const dept = DEPARTMENTS[idx];
+      const statusLabel = status === 'done' ? 'HOÀN TẤT' : status === 'active' ? 'ĐANG CHẠY' : 'CHỜ';
+      const delivs = detail.deliverables
+        .slice(0, 3)
+        .map((d) => `<li>${d}</li>`)
+        .join('');
+      return `
+        <div class="stage-card ${status}" data-stage-idx="${idx}">
+          <div class="stage-card-head">
+            <span>${dept.name}</span>
+            <span class="stage-card-status">${statusLabel}</span>
+          </div>
+          <div class="stage-card-summary">${detail.summary}</div>
+          <ul class="stage-deliverables">${delivs}</ul>
+        </div>`;
+    })
+    .join('');
+
+  for (const card of stageStepperEl.querySelectorAll('.stage-card')) {
+    card.addEventListener('click', () => {
+      const idx = Number(card.dataset.stageIdx);
+      sim.jumpToStage(idx);
+      if (leaderMrt.isAutoWalkEnabled()) leaderMrt.walkToDepartment(idx);
+      focusDepartment(idx);
+      syncPipelineDom(true);
+    });
+  }
+
+  artifactsListEl.innerHTML = st.artifacts
+    .map(
+      (a) => `
+      <div class="artifact-item ${a.ready ? 'ready' : ''}">
+        <span>${a.name}</span>
+        <span>${a.ready ? 'SẴN SÀNG' : 'CHỜ'}</span>
+      </div>`
+    )
+    .join('');
+}
+
+function launchCompanyAndFactory(cfg, fromSupremePrompt = false) {
+  const nextState = sim.startProject(cfg);
+  sim.setPaused(false);
+  agentNet.resetForProject(nextState);
+  windowCtrl.unminimize(pipelineBarEl, document.getElementById('btn-min-pipeline'));
+
+  if (leaderMrt.isAutoWalkEnabled()) leaderMrt.walkToDepartment(0);
+
+  // Switch to Xưởng Thật & run both Real Factory Build and 3D Company Workflow
+  toggleStudio(true);
+  switchDrawerTab('factory');
+  if (chkRealDisk) chkRealDisk.checked = true;
+
+  syncPipelineDom(true);
+  if (!fromSupremePrompt) {
+    focusDepartment(0);
+  }
+  triggerRealFactoryPipeline(cfg);
+}
+
+projectFormEl.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const checkedPlatforms = Array.from(
+    projectFormEl.querySelectorAll('input[name="platform"]:checked')
+  ).map((el) => el.value);
+
+  if (checkedPlatforms.length === 0) {
+    checkedPlatforms.push('android');
+  }
+
+  launchCompanyAndFactory({
+    name: inputProjName.value,
+    platforms: checkedPlatforms,
+    description: inputProjDesc.value,
+    warrantyMonths: Number(inputWarranty.value),
+  });
+});
+
+// Real Disk Software Factory Integration
+let activeRealProject = null;
+let realProjectsCache = [];
+
+const reportScreen = createReportScreen({
+  windowEl: reportWindowEl,
+  onStateChange: (isOpen) => {
+    btnReport?.classList.toggle('active', isOpen);
+  },
+  onSelectDepartment: (deptIdx) => {
+    focusDepartment(deptIdx);
+    if (leaderMrt.isAutoWalkEnabled()) leaderMrt.walkToDepartment(deptIdx);
+  },
+  onSpeakReport: (summaryText) => {
+    citVoice.speakAsLeader(summaryText, true);
+  },
+  getRealProjects: () => realProjectsCache,
+});
+reportScreen.init();
+
+function appendFactoryLog(lines) {
+  const arr = Array.isArray(lines) ? lines : [lines];
+  const prev = factoryConsoleEl.textContent === 'Sẵn sàng ghi mã nguồn ra ổ cứng & biên dịch...' ? '' : factoryConsoleEl.textContent + '\n';
+  factoryConsoleEl.textContent = (prev + arr.join('\n')).split('\n').slice(-40).join('\n');
+  factoryConsoleEl.scrollTop = factoryConsoleEl.scrollHeight;
+}
+
+async function copyPathToClipboard(text, btnEl) {
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+    if (btnEl) {
+      const prev = btnEl.textContent;
+      btnEl.textContent = '✓ Đã copy';
+      setTimeout(() => {
+        btnEl.textContent = prev;
+      }, 1500);
+    }
+  } catch {
+    appendFactoryLog(`[COPY] Đường dẫn: ${text}`);
+  }
+}
+
+async function handleTestOutput(slug, platform, testUrl) {
+  if (platform === 'web' && testUrl) {
+    const absUrl = `${window.location.origin}${testUrl}`;
+    window.open(absUrl, '_blank', 'noopener');
+    appendFactoryLog(`[TEST WEB] Đã mở bản chạy thử tại ${absUrl}`);
+    return;
+  }
+  try {
+    appendFactoryLog(`[TEST ${platform.toUpperCase()}] Đang mở bản dựng để kiểm thử...`);
+    const res = await launchRealProjectTest({ slug, platform });
+    appendFactoryLog(`[TEST] ${res.message}`);
+    if (res.action === 'open_url' && res.testUrl) {
+      window.open(`${window.location.origin}${res.testUrl}`, '_blank', 'noopener');
+    }
+  } catch (err) {
+    appendFactoryLog(`[LỖI TEST] ${err.message}`);
+  }
+}
+
+function buildOutputCardHtml(slug, o, cardClass = 'build-out-card') {
+  const sizeLabel = o.sizeBytes > 0 ? `${Math.round(o.sizeBytes / 1024)} KB` : o.status;
+  const webAbs = o.platform === 'web' && o.testUrl ? `${window.location.origin}${o.testUrl}` : '';
+  const pathToCopy = webAbs || o.fullPath || o.file;
+  const testLabel =
+    o.platform === 'web'
+      ? '🌐 Mở Web Test'
+      : o.platform === 'windows'
+        ? '▶ Chạy thử .EXE'
+        : '📱 Mở / Cài APK';
+  return `
+    <div class="${cardClass}">
+      <div class="build-out-head">
+        <span>${o.platform.toUpperCase()} • ${o.status}</span>
+        <span>${sizeLabel}</span>
+      </div>
+      <div class="build-out-path">${o.fullPath || o.file}</div>
+      ${webAbs ? `<a class="build-out-url" href="${webAbs}" target="_blank" rel="noopener">${webAbs}</a>` : ''}
+      <div class="build-out-actions">
+        <button type="button" class="mini-ctrl-btn send-btn" data-test-slug="${slug}" data-test-plat="${o.platform}" data-test-url="${o.testUrl || ''}">${testLabel}</button>
+        <button type="button" class="mini-ctrl-btn" data-copy-path="${pathToCopy}">📋 Copy đường dẫn</button>
+        ${o.testUrl && o.platform !== 'web' ? `<a class="mini-ctrl-btn" href="${o.testUrl}" download>⬇ Tải về</a>` : ''}
+      </div>
+    </div>
+  `;
+}
+
+function bindOutputActionButtons(containerEl) {
+  if (!containerEl) return;
+  for (const btn of containerEl.querySelectorAll('[data-test-slug]')) {
+    btn.addEventListener('click', () => {
+      handleTestOutput(btn.dataset.testSlug, btn.dataset.testPlat, btn.dataset.testUrl);
+    });
+  }
+  for (const btn of containerEl.querySelectorAll('[data-copy-path]')) {
+    btn.addEventListener('click', () => {
+      copyPathToClipboard(btn.dataset.copyPath, btn);
+    });
+  }
+}
+
+let lastToastSlug = '';
+
+function showBuildCompleteToast(buildResult, projectName) {
+  if (!buildToastEl || !buildResult) return;
+  const ok = Boolean(buildResult.ok);
+  const slug = buildResult.slug || '';
+  lastToastSlug = slug;
+
+  buildToastEl.classList.toggle('toast-err', !ok);
+  if (buildToastBadgeEl) {
+    buildToastBadgeEl.textContent = ok ? '✅ BUILD HOÀN TẤT' : '⚠ BUILD CÓ LỖI';
+  }
+  if (buildToastTitleEl) {
+    buildToastTitleEl.textContent = projectName || buildResult.meta?.name || slug;
+  }
+  if (buildToastSummaryEl) {
+    buildToastSummaryEl.textContent = ok
+      ? `Đã đóng gói xong tại ${buildResult.projectDir}. Chọn nền tảng bên dưới để chạy test hoặc copy đường dẫn:`
+      : 'Quá trình build gặp cảnh báo/lỗi. Mở Xưởng Thật để xem chi tiết log.';
+  }
+
+  const outputs = buildResult.outputs || [];
+  if (buildToastLinksEl) {
+    buildToastLinksEl.innerHTML =
+      outputs.length > 0
+        ? outputs.map((o) => buildOutputCardHtml(slug, o, 'build-out-card')).join('')
+        : `<div class="build-out-path">${buildResult.projectDir || ''}</div>`;
+    bindOutputActionButtons(buildToastLinksEl);
+  }
+
+  buildToastEl.classList.remove('hidden');
+
+  if (ok && citVoice.getState().ready) {
+    const platSummary = outputs.map((o) => o.platform).join(' và ');
+    citVoice.speakAsLeader(
+      `Đã build hoàn tất phần mềm ${projectName || slug} cho ${platSummary}. Sếp có thể bấm chạy test hoặc mở đường dẫn ngay trên màn hình.`,
+      false
+    );
+  }
+}
+
+btnCloseBuildToast?.addEventListener('click', () => {
+  buildToastEl?.classList.add('hidden');
+});
+
+btnToastOpenFolder?.addEventListener('click', async () => {
+  const slug = lastToastSlug || activeRealProject?.slug;
+  if (!slug) return;
+  try {
+    await openRealProjectFolder(slug);
+  } catch (err) {
+    appendFactoryLog(`[LỖI] ${err.message}`);
+  }
+});
+
+btnToastOpenFactory?.addEventListener('click', () => {
+  toggleStudio(true);
+  switchDrawerTab('factory');
+  refreshFactoryState();
+});
+
+function renderActiveRealProject() {
+  if (!activeRealProject) {
+    factoryActiveCardEl.innerHTML =
+      '<div class="factory-card-title">Chưa chọn dự án trên ổ cứng</div><div class="factory-card-path">Tạo dự án mới ở tab "Tạo Dự Án" hoặc chọn bên dưới.</div>';
+    return;
+  }
+  const outputsHtml = (activeRealProject.outputs || [])
+    .map((o) => buildOutputCardHtml(activeRealProject.slug, o, 'factory-out-row'))
+    .join('');
+  const ghHtml = activeRealProject.githubUrl
+    ? `<a class="factory-gh-link" href="${activeRealProject.githubUrl}" target="_blank" rel="noopener">GitHub: ${activeRealProject.githubUrl}</a>`
+    : '';
+  factoryActiveCardEl.innerHTML = `
+    <div class="factory-card-title">${activeRealProject.name}</div>
+    <div class="factory-card-path">${activeRealProject.projectDir || ''}</div>
+    ${outputsHtml || '<div class="factory-card-outputs">Mã nguồn đã sẵn sàng — bấm ⚡ Build Thật</div>'}
+    ${ghHtml}
+  `;
+  bindOutputActionButtons(factoryActiveCardEl);
+}
+
+function renderRealProjectsList() {
+  if (realProjectsCache.length === 0) {
+    factoryProjectsListEl.innerHTML = '<div class="factory-card-path">Chưa có dự án nào trong projects/</div>';
+    return;
+  }
+  factoryProjectsListEl.innerHTML = realProjectsCache
+    .map(
+      (p) => `
+      <button type="button" class="factory-proj-item ${activeRealProject?.slug === p.slug ? 'active' : ''}" data-real-slug="${p.slug}">
+        <strong>${p.name}</strong> (${(p.platforms || []).join(', ')})
+      </button>`
+    )
+    .join('');
+
+  for (const btn of factoryProjectsListEl.querySelectorAll('[data-real-slug]')) {
+    btn.addEventListener('click', () => {
+      const found = realProjectsCache.find((p) => p.slug === btn.dataset.realSlug);
+      if (found) {
+        activeRealProject = found;
+        renderActiveRealProject();
+        renderRealProjectsList();
+      }
+    });
+  }
+}
+
+async function refreshFactoryState() {
+  try {
+    const [status, listRes] = await Promise.all([fetchFactoryStatus(), fetchFactoryProjects()]);
+    const pills = [
+      ['.NET ' + (status.dotnet?.version || ''), status.dotnet?.ok],
+      ['Android SDK', status.androidSdk?.ok],
+      [status.github?.user ? `GH: ${status.github.user}` : 'GitHub CLI', status.github?.ok],
+      ['Node ' + (status.node?.version || ''), status.node?.ok],
+    ];
+    factoryToolsEl.innerHTML = pills
+      .map(([lbl, ok]) => `<span class="tool-pill ${ok ? '' : 'off'}">${ok ? '✓' : '✕'} ${lbl}</span>`)
+      .join('');
+
+    realProjectsCache = listRes.projects || [];
+    if (activeRealProject?.slug) {
+      const updated = realProjectsCache.find((p) => p.slug === activeRealProject.slug);
+      if (updated) activeRealProject = updated;
+    } else if (realProjectsCache.length > 0) {
+      activeRealProject = realProjectsCache[0];
+    }
+    renderActiveRealProject();
+    renderRealProjectsList();
+  } catch (err) {
+    factoryToolsEl.innerHTML = `<span class="tool-pill off">Factory API offline: ${err.message}</span>`;
+  }
+}
+
+async function triggerRealFactoryPipeline(cfg) {
+  const prevBuildBtnText = btnRealBuild.textContent;
+  try {
+    btnRealBuild.disabled = true;
+    btnRealBuild.textContent = '⏳ Đang Build Thật...';
+
+    // Phase 1: Scaffold source code & advance 3D company to Planning (Stage 2)
+    appendFactoryLog(`[FACTORY] Đang tiếp nhận yêu cầu & khởi tạo mã nguồn thật cho "${cfg.name}"...`);
+    const scaf = await scaffoldRealProject(cfg);
+    appendFactoryLog(scaf.logs);
+    activeRealProject = { ...scaf.meta, projectDir: scaf.projectDir };
+    renderActiveRealProject();
+
+    sim.jumpToStage(1);
+    if (leaderMrt.isAutoWalkEnabled()) leaderMrt.walkToDepartment(1);
+    syncPipelineDom(true);
+
+    // Phase 2: Real compilation & advance 3D company to Build & Code (Stage 3)
+    appendFactoryLog('[FACTORY] Chuyển sang Phòng Xây dựng — Đang biên dịch thật trên máy...');
+    sim.jumpToStage(2);
+    if (leaderMrt.isAutoWalkEnabled()) leaderMrt.walkToDepartment(2);
+    syncPipelineDom(true);
+
+    const built = await buildRealProject(scaf.slug);
+    appendFactoryLog(built.logs);
+    activeRealProject = { ...built.meta, projectDir: built.projectDir };
+
+    // Phase 3: Advance 3D company to Release/Distribution (Stage 5) & show Test Notification
+    if (built.ok) {
+      sim.jumpToStage(4);
+      if (leaderMrt.isAutoWalkEnabled()) leaderMrt.walkToDepartment(4);
+    }
+
+    agentNet.broadcastDirective(
+      `Đã tạo & build thật "${cfg.name}" lưu tại ${built.projectDir} (${built.outputs.map((o) => o.file).join(', ')})`,
+      sim.getState()
+    );
+    syncAgentFeedDom(true);
+    syncPipelineDom(true);
+    await refreshFactoryState();
+    showBuildCompleteToast(built, cfg.name);
+  } catch (err) {
+    appendFactoryLog(`[LỖI] ${err.message}`);
+    showBuildCompleteToast({ ok: false, slug: cfg.name, projectDir: '', outputs: [] }, cfg.name);
+  } finally {
+    btnRealBuild.disabled = false;
+    btnRealBuild.textContent = prevBuildBtnText;
+  }
+}
+
+btnRealBuild.addEventListener('click', async () => {
+  if (!activeRealProject) return;
+  try {
+    btnRealBuild.disabled = true;
+    appendFactoryLog(`[BUILD] Đang build lại ${activeRealProject.slug}...`);
+    const res = await buildRealProject(activeRealProject.slug);
+    appendFactoryLog(res.logs);
+    activeRealProject = { ...res.meta, projectDir: res.projectDir };
+    renderActiveRealProject();
+    await refreshFactoryState();
+    showBuildCompleteToast(res, activeRealProject.name);
+  } catch (err) {
+    appendFactoryLog(`[LỖI BUILD] ${err.message}`);
+  } finally {
+    btnRealBuild.disabled = false;
+  }
+});
+
+btnOpenFolder.addEventListener('click', async () => {
+  if (!activeRealProject) return;
+  try {
+    const res = await openRealProjectFolder(activeRealProject.slug);
+    appendFactoryLog(`[EXPLORER] Đã mở thư mục: ${res.projectDir}`);
+  } catch (err) {
+    appendFactoryLog(`[LỖI] ${err.message}`);
+  }
+});
+
+btnPushGithub.addEventListener('click', async () => {
+  if (!activeRealProject) return;
+  try {
+    btnPushGithub.disabled = true;
+    appendFactoryLog(`[GITHUB] Đang đẩy "${activeRealProject.slug}" lên GitHub (${selGhVis.value})...`);
+    const res = await pushRealProjectToGithub({
+      slug: activeRealProject.slug,
+      visibility: selGhVis.value,
+    });
+    appendFactoryLog(res.logs);
+    activeRealProject = { ...res.meta, projectDir: activeRealProject.projectDir };
+    renderActiveRealProject();
+    agentNet.broadcastDirective(
+      `Đã đẩy dự án "${activeRealProject.name}" lên GitHub: ${res.githubUrl || 'thành công'}`,
+      sim.getState()
+    );
+    syncAgentFeedDom(true);
+    await refreshFactoryState();
+  } catch (err) {
+    appendFactoryLog(`[LỖI GITHUB] ${err.message}`);
+  } finally {
+    btnPushGithub.disabled = false;
+  }
+});
+
+btnOpenFactory.addEventListener('click', () => {
+  toggleStudio(true);
+  switchDrawerTab('factory');
+  refreshFactoryState();
+});
+
+refreshFactoryState();
+
+directiveFormEl.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const text = inputDirective.value.trim();
+  if (!text) return;
+  const st = sim.getState();
+  agentNet.broadcastDirective(text, st);
+  if (leaderMrt.isAutoWalkEnabled()) leaderMrt.walkToDepartment(st.stageIndex);
+  inputDirective.value = '';
+  syncAgentFeedDom(true);
+});
+
+btnOpenStudio.addEventListener('click', () => toggleStudio());
+btnCloseStudio.addEventListener('click', () => toggleStudio(false));
+btnOpenAgents.addEventListener('click', () => {
+  agentTickerEl.classList.remove('hidden');
+  toggleStudio(true);
+  switchDrawerTab('agents');
+  syncAgentFeedDom(true);
+});
+agentTickerEl.addEventListener('click', (e) => {
+  if (e.target.closest('#btn-close-ticker')) return;
+  toggleStudio(true);
+  switchDrawerTab('agents');
+  syncAgentFeedDom(true);
+});
+for (const tb of tabButtons) {
+  tb.addEventListener('click', () => switchDrawerTab(tb.dataset.tab));
+}
+
+btnSimPause.addEventListener('click', () => {
+  const cur = sim.getState().paused;
+  sim.setPaused(!cur);
+  syncPipelineDom(true);
+});
+
+for (const sb of speedButtons) {
+  sb.addEventListener('click', () => {
+    sim.setSpeed(Number(sb.dataset.speed));
+    syncPipelineDom(true);
+  });
+}
+
+btnWarrantyTicket.addEventListener('click', () => {
+  const ticket = sim.triggerWarrantyTicket();
+  agentNet.onWarrantyTicket(ticket, sim.getState());
+  if (leaderMrt.isAutoWalkEnabled()) leaderMrt.walkToDepartment(5);
+  syncPipelineDom(true);
+  focusDepartment(5);
+});
+
+// 8. Inspector UI, Direct Vietnamese AI Agent Chat & Raycasting
+function renderAgentChatHistory(stationIndex) {
+  const logs = perAgentChatLogs.get(stationIndex) || [];
+  agentChatHistoryEl.innerHTML = logs
+    .map((item) => `<div class="chat-bubble ${item.who}">${item.text}</div>`)
+    .join('');
+  agentChatHistoryEl.scrollTop = agentChatHistoryEl.scrollHeight;
+}
+
+function sendQuestionToSelectedAgent(questionText) {
+  if (!selectedScreen || !selectedScreen.userData.isAgent) return;
+  const idx = selectedScreen.userData.stationIndex;
+  const res = agentNet.askAgent(idx, questionText, sim.getState());
+  const logs = perAgentChatLogs.get(idx) || [];
+  logs.push({ who: 'user', text: questionText });
+  logs.push({ who: 'agent', text: res.reply });
+  perAgentChatLogs.set(idx, logs.slice(-10));
+  renderAgentChatHistory(idx);
+  syncAgentFeedDom(true);
+  if (citVoice.getState().config.autoReadAgent && res?.reply) {
+    citVoice.speakAsStation(idx, res.reply);
+  }
+}
+
+btnAgentSpeak?.addEventListener('click', () => {
+  if (!selectedScreen || !selectedScreen.userData.isAgent) return;
+  const idx = selectedScreen.userData.stationIndex;
+  const logs = perAgentChatLogs.get(idx) || [];
+  const lastAgentMsg = [...logs].reverse().find((m) => m.who === 'agent');
+  const agStatus = agentNet.getAgentStatus(idx, sim.getState());
+  const textToSpeak = lastAgentMsg?.text || agStatus.currentAction;
+  citVoice.speakAsStation(idx, textToSpeak, true);
+});
+
+btnAgentRunTask?.addEventListener('click', () => {
+  if (!selectedScreen || !selectedScreen.userData.isAgent) return;
+  const idx = selectedScreen.userData.stationIndex;
+  const taskRes = agentNet.runAgentTask(idx, sim.getState());
+  const logs = perAgentChatLogs.get(idx) || [];
+  logs.push({ who: 'agent', text: taskRes.report });
+  perAgentChatLogs.set(idx, logs.slice(-10));
+  renderAgentChatHistory(idx);
+  syncAgentFeedDom(true);
+  renderInspectorDetails(selectedScreen);
+  citVoice.speakAsStation(idx, taskRes.speechText, true);
+});
+
+function populateInspectorAiControls(stationIndex) {
+  const assign = getAgentAssignment(stationIndex);
+  if (inspectorAgentGenderEl) {
+    inspectorAgentGenderEl.classList.remove('male', 'female');
+    inspectorAgentGenderEl.classList.add(assign.gender);
+    inspectorAgentGenderEl.textContent = assign.gender === 'female' ? '♀ Nữ' : '♂ Nam';
+  }
+  if (selInspectorModel) {
+    selInspectorModel.innerHTML = AI_MODEL_CATALOG.map(
+      (m) => `<option value="${m.id}" ${m.id === assign.modelId ? 'selected' : ''}>${m.name}</option>`
+    ).join('');
+  }
+  if (selInspectorVoice) {
+    const allVoices = citVoice.getAvailableVoices();
+    const genderVoices = filterVoicesByGender(allVoices, assign.gender);
+    const resolvedVoice = resolveVoiceForStation(stationIndex, allVoices);
+    selInspectorVoice.innerHTML =
+      genderVoices.length > 0
+        ? genderVoices
+            .map(
+              (v) =>
+                `<option value="${v.id}" ${v.id === resolvedVoice ? 'selected' : ''}>${v.name || v.id} (${assign.genderLabel})</option>`
+            )
+            .join('')
+        : `<option value="${assign.voiceId}" selected>${assign.voiceId} (${assign.genderLabel})</option>`;
+  }
+}
+
+selInspectorModel?.addEventListener('change', () => {
+  if (!selectedScreen || !selectedScreen.userData.isAgent) return;
+  updateAgentAssignment(selectedScreen.userData.stationIndex, { modelId: selInspectorModel.value });
+  renderInspectorDetails(selectedScreen);
+});
+
+selInspectorVoice?.addEventListener('change', () => {
+  if (!selectedScreen || !selectedScreen.userData.isAgent) return;
+  updateAgentAssignment(selectedScreen.userData.stationIndex, { voiceId: selInspectorVoice.value });
+  renderInspectorDetails(selectedScreen);
+});
+
+onAgentAssignmentChange(() => {
+  if (selectedScreen?.userData.isAgent && !inspectorEl.classList.contains('hidden')) {
+    renderInspectorDetails(selectedScreen);
+  }
+});
+
+for (const qb of quickQButtons) {
+  qb.addEventListener('click', () => {
+    sendQuestionToSelectedAgent(qb.dataset.q);
+  });
+}
+
+agentChatFormEl.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const q = inputAgentQuestion.value.trim();
+  if (!q) return;
+  inputAgentQuestion.value = '';
+  sendQuestionToSelectedAgent(q);
+});
+
+function renderInspectorDetails(mesh) {
+  const data = mesh.userData;
+  const st = sim.getState();
+  inspectorBadgeEl.textContent = data.kind;
+  inspectorTitleEl.textContent = data.title;
+  inspectorRoleEl.textContent = data.role;
+  inspectorDescEl.textContent = data.desc;
+
+  const metrics = data.getMetrics(alertMode, st, agentNet);
+  inspectorMetricsEl.innerHTML = metrics
+    .map(
+      (m) => `
+      <div class="metric-card">
+        <div class="metric-label">${m.label}</div>
+        <div class="metric-value ${m.tone}">${m.value}</div>
+      </div>`
+    )
+    .join('');
+
+  if (data.isAgent) {
+    const agStatus = agentNet.getAgentStatus(data.stationIndex, st);
+    agentDoingEl.textContent = agStatus.currentAction;
+    agentTaskEl.textContent = agStatus.concreteMission || agStatus.assignedTask;
+    agentPeersEl.textContent = agStatus.workingWith;
+    populateInspectorAiControls(data.stationIndex);
+    agentChatSectionEl.classList.remove('hidden');
+
+    if (!perAgentChatLogs.has(data.stationIndex)) {
+      perAgentChatLogs.set(data.stationIndex, [
+        {
+          who: 'agent',
+          text: `Xin chào! Mình là ${agStatus.name} (${agStatus.code} • ${agStatus.modelName}). Hiện mình ${agStatus.currentAction.toLowerCase()}.`,
+        },
+      ]);
+    }
+    renderAgentChatHistory(data.stationIndex);
+  } else {
+    agentChatSectionEl.classList.add('hidden');
+  }
+
+  if (data.canvas) {
+    inspectorPreviewCtx.clearRect(0, 0, inspectorPreviewCanvas.width, inspectorPreviewCanvas.height);
+    inspectorPreviewCtx.drawImage(
+      data.canvas,
+      0,
+      0,
+      inspectorPreviewCanvas.width,
+      inspectorPreviewCanvas.height
+    );
+  }
+}
+
+function openInspector(mesh) {
+  if (mesh.userData.isFlycam) {
+    toggleFlycamMode(true);
+    return;
+  }
+  if (flycamMode) toggleFlycamMode(false);
+  selectedScreen = mesh;
+  tooltipEl.classList.add('hidden');
+  renderInspectorDetails(mesh);
+  inspectorEl.classList.remove('hidden');
+  windowCtrl.unminimize(inspectorEl, btnMinInspector);
+  setActivePresetButton('');
+  flyTo(mesh.userData.focusPos, mesh.userData.focusTarget, 0.85);
+}
+
+function closeInspector(returnOverview = true) {
+  selectedScreen = null;
+  inspectorEl.classList.add('hidden');
+  if (returnOverview) {
+    if (flycamMode) toggleFlycamMode(false);
+    setActivePresetButton('overview');
+    flyTo(PRESETS.overview.pos, PRESETS.overview.target, 0.85);
+  }
+}
+
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let downPos = { x: 0, y: 0 };
+let hoveredMesh = null;
+
+function updateHover(clientX, clientY) {
+  const rect = renderer.domElement.getBoundingClientRect();
+  pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+  pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects(allInteractables, false);
+  if (hits.length > 0) {
+    const hit = hits[0].object;
+    hoveredMesh = hit;
+    renderer.domElement.style.cursor = 'pointer';
+    if (hit.userData.isAgent) {
+      const ag = agentNet.getAgentStatus(hit.userData.stationIndex, sim.getState());
+      tooltipEl.innerHTML = `${hit.userData.title}<small>${ag.currentAction}</small>`;
+    } else {
+      tooltipEl.innerHTML = `${hit.userData.title}<small>${hit.userData.kind} • Bấm để phóng to</small>`;
+    }
+    tooltipEl.style.left = `${clientX}px`;
+    tooltipEl.style.top = `${clientY}px`;
+    tooltipEl.classList.remove('hidden');
+  } else {
+    hoveredMesh = null;
+    renderer.domElement.style.cursor = 'grab';
+    tooltipEl.classList.add('hidden');
+  }
+}
+
+renderer.domElement.addEventListener('pointermove', (e) => {
+  updateHover(e.clientX, e.clientY);
+});
+
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  downPos = { x: e.clientX, y: e.clientY };
+});
+
+renderer.domElement.addEventListener('pointerup', (e) => {
+  const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+  if (dist > 5) return;
+  updateHover(e.clientX, e.clientY);
+  if (hoveredMesh) {
+    openInspector(hoveredMesh);
+  }
+});
+
+// 9. Wire Bottom Controls & Keyboard Shortcuts
+for (const btn of presetButtons) {
+  btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
+}
+btnLighting.addEventListener('click', toggleNightMode);
+btnSettings.addEventListener('click', () => toggleSettingsWindow());
+btnCloseSettings.addEventListener('click', () => toggleSettingsWindow(false));
+btnYoutube.addEventListener('click', () => ytMini.toggle());
+btnVoice?.addEventListener('click', () => citVoice.toggle());
+btnReport?.addEventListener('click', () => reportScreen.toggle());
+btnInspectorYt.addEventListener('click', () => ytMini.open());
+btnFlycam.addEventListener('click', () => toggleFlycamMode());
+btnFollow.addEventListener('click', toggleFollowMode);
+btnOrbit.addEventListener('click', toggleAutoOrbit);
+btnAlert.addEventListener('click', toggleAlertMode);
+btnReset.addEventListener('click', () => closeInspector(true));
+btnInspectorClose.addEventListener('click', () => closeInspector(true));
+btnBackOverview.addEventListener('click', () => closeInspector(true));
+
+window.addEventListener('keydown', (e) => {
+  const tag = document.activeElement?.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+    if (e.key === 'Escape') {
+      document.activeElement.blur();
+    }
+    return;
+  }
+
+  if (e.key === '1') applyPreset('overview');
+  else if (e.key === '2') applyPreset('led');
+  else if (e.key === '3') applyPreset('devs');
+  else if (e.key === '4') applyPreset('top');
+  else if (e.key.toLowerCase() === 'm') applyPreset('mrt');
+  else if (e.key.toLowerCase() === 'p') toggleSupremeWindow();
+  else if (e.key.toLowerCase() === 't') toggleSettingsWindow();
+  else if (e.key.toLowerCase() === 'y') ytMini.toggle();
+  else if (e.key.toLowerCase() === 'v') citVoice.toggle();
+  else if (e.key.toLowerCase() === 'r') reportScreen.toggle();
+  else if (e.key.toLowerCase() === 'f') toggleFlycamMode();
+  else if (e.key.toLowerCase() === 'n') toggleNightMode();
+  else if (e.code === 'Space') {
+    e.preventDefault();
+    toggleAutoOrbit();
+  } else if (e.key === 'Escape') {
+    closeInspector(true);
+  }
+});
+
+window.addEventListener('resize', () => {
+  camera.fov = getResponsiveFov();
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// 10. Animation Loop
+const clock = new THREE.Clock();
+let inspectorRefreshAccum = 0;
+let domSyncAccum = 0;
+
+function easeInOutCubic(x) {
+  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const delta = Math.min(clock.getDelta(), 0.1);
+  const elapsed = clock.getElapsedTime();
+
+  // Advance Software Company 6-stage simulation & 18-Agent Vietnamese dialogue
+  const stageChanged = sim.update(delta);
+  const simState = sim.getState();
+  agentNet.update(delta, simState, stageChanged);
+  const agentState = agentNet.getState();
+
+  if (stageChanged) {
+    if (leaderMrt.isAutoWalkEnabled()) {
+      leaderMrt.walkToDepartment(simState.stageIndex);
+    }
+    if (followStage && !selectedScreen) {
+      focusDepartment(simState.stageIndex);
+    }
+    if (citVoice.getState().config.autoReadStage) {
+      citVoice.speakAsLeader(`Chuyển sang giai đoạn ${simState.stageIndex + 1}: ${simState.currentDept.name}.`);
+    }
+  }
+
+  // Smooth Day/Night transition
+  if (Math.abs(currentNightFactor - targetNightFactor) > 0.001) {
+    currentNightFactor = THREE.MathUtils.lerp(currentNightFactor, targetNightFactor, Math.min(1, delta * 5.5));
+    updateLighting(currentNightFactor);
+  }
+
+  // Smooth Camera Fly-To or Live Flycam POV
+  if (flycamMode) {
+    surveillance.getFlycamView(flycamCamPos, flycamCamTarget);
+    camera.position.lerp(flycamCamPos, Math.min(1, delta * 8));
+    controls.target.lerp(flycamCamTarget, Math.min(1, delta * 6));
+    camera.lookAt(controls.target);
+
+    const tel = surveillance.getTelemetry();
+    flycamTelemetryTextEl.textContent = `REC • FLYCAM-01 • ALT ${tel.y}m • ${simState.currentDept.shortName.toUpperCase()} • MRT SOFT HUB`;
+  } else {
+    if (flyAnim) {
+      flyAnim.elapsed += delta;
+      const rawT = Math.min(1, flyAnim.elapsed / flyAnim.duration);
+      const k = easeInOutCubic(rawT);
+      camera.position.lerpVectors(flyAnim.startPos, flyAnim.endPos, k);
+      controls.target.lerpVectors(flyAnim.startTarget, flyAnim.endTarget, k);
+      if (rawT >= 1) {
+        flyAnim = null;
+      }
+    }
+
+    controls.update();
+
+    // Clamp camera & target inside room bounds
+    camera.position.x = THREE.MathUtils.clamp(camera.position.x, -8.3, 8.3);
+    camera.position.y = THREE.MathUtils.clamp(camera.position.y, 0.7, 5.05);
+    camera.position.z = THREE.MathUtils.clamp(camera.position.z, -6.3, 7.65);
+
+    controls.target.x = THREE.MathUtils.clamp(controls.target.x, -7.8, 7.8);
+    controls.target.y = THREE.MathUtils.clamp(controls.target.y, 0.3, 4.4);
+    controls.target.z = THREE.MathUtils.clamp(controls.target.z, -6.85, 6.5);
+  }
+
+  // Live wall clocks, HUD clock & room decor LEDs
+  const now = new Date();
+  room.updateClocks(now);
+  room.updateDecor(elapsed);
+  liveClockEl.textContent = now.toLocaleTimeString('vi-VN', { hour12: false });
+
+  // Sync LED wall, Leader MRT, 18 workstations, 18 AI Agents & Surveillance Flycam
+  ledWall.update(elapsed, delta, alertMode, simState, agentState, lastSupremeOrder);
+  leaderMrt.update(elapsed, delta, alertMode, simState, agentState, workstations.deptAnchors, lastSupremeOrder);
+  workstations.update(elapsed, delta, alertMode, simState, agentState, agentNet);
+  surveillance.update(elapsed, delta, simState, currentNightFactor);
+
+  domSyncAccum += delta;
+  if (domSyncAccum >= 0.25 || stageChanged) {
+    domSyncAccum = 0;
+    syncPipelineDom(stageChanged);
+  }
+
+  if (selectedScreen) {
+    inspectorRefreshAccum += delta;
+    if (inspectorRefreshAccum >= 0.35) {
+      inspectorRefreshAccum = 0;
+      const c = selectedScreen.userData.canvas;
+      if (c) {
+        inspectorPreviewCtx.drawImage(c, 0, 0, inspectorPreviewCanvas.width, inspectorPreviewCanvas.height);
+      }
+      if (selectedScreen.userData.isAgent) {
+        const ag = agentNet.getAgentStatus(selectedScreen.userData.stationIndex, simState);
+        agentDoingEl.textContent = ag.currentAction;
+        agentTaskEl.textContent = ag.assignedTask;
+      }
+    }
+  }
+
+  renderer.render(scene, camera);
+}
+
+syncPipelineDom(true);
+updateLighting(0);
+if (leaderMrt.isAutoWalkEnabled()) {
+  leaderMrt.walkToDepartment(0);
+}
+animate();
