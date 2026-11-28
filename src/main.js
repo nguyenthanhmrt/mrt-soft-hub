@@ -32,6 +32,7 @@ import { createAiModelAdvisor } from './ui/modelAdvisor.js';
 import {
   getFactoryConfig,
   setFactoryConfig,
+  getActiveFactoryEngine,
   resolveFactoryAssetUrl,
   fetchFactoryStatus,
   fetchFactoryProjects,
@@ -94,6 +95,8 @@ const tabAgentsEl = document.getElementById('tab-agents');
 const tabFactoryEl = document.getElementById('tab-factory');
 
 const chkRealDisk = document.getElementById('chk-real-disk');
+const factoryConnBadgeEl = document.getElementById('factory-conn-badge');
+const btnFactoryLocal = document.getElementById('btn-factory-local');
 const factoryModeSel = document.getElementById('factory-mode-sel');
 const factoryRemoteUrlInput = document.getElementById('factory-remote-url');
 const btnFactoryConnect = document.getElementById('btn-factory-connect');
@@ -1251,6 +1254,20 @@ async function refreshFactoryState() {
 
   try {
     const [status, listRes] = await Promise.all([fetchFactoryStatus(), fetchFactoryProjects()]);
+    if (factoryConnBadgeEl) {
+      factoryConnBadgeEl.classList.remove('online', 'loading', 'offline');
+      factoryConnBadgeEl.classList.add('online');
+      if (status.engineMode === 'cloud') {
+        factoryConnBadgeEl.textContent = '● ĐÃ KẾT NỐI: CLOUD BUILD';
+      } else if (status.engineMode === 'browser') {
+        factoryConnBadgeEl.textContent = '● SẴN SÀNG: WEB BUILDER (24/7)';
+      } else if (status.isRemote) {
+        factoryConnBadgeEl.textContent = '● ĐÃ KẾT NỐI: TUNNEL SERVER';
+      } else {
+        factoryConnBadgeEl.textContent = '● ĐÃ KẾT NỐI: PC LOCAL (.APK/.EXE)';
+      }
+    }
+
     if (status.engineMode === 'cloud') {
       factoryToolsEl.innerHTML = [
         '<span class="tool-pill">☁ GitHub Actions Cloud Build (0đ/tháng)</span>',
@@ -1263,7 +1280,7 @@ async function refreshFactoryState() {
       ].join('');
     } else {
       const pills = [
-        ...(status.isRemote ? [['🔗 Tunnel Online', true]] : []),
+        ...(status.isRemote ? [['🔗 Tunnel Online', true]] : status.isLocalBridge ? [['🖥 Cầu nối PC Local', true]] : []),
         ['.NET ' + (status.dotnet?.version || ''), status.dotnet?.ok],
         ['Android SDK', status.androidSdk?.ok],
         [status.github?.user ? `GH: ${status.github.user}` : 'GitHub CLI', status.github?.ok],
@@ -1284,9 +1301,24 @@ async function refreshFactoryState() {
     renderActiveRealProject();
     renderRealProjectsList();
   } catch (err) {
+    if (factoryConnBadgeEl) {
+      factoryConnBadgeEl.classList.remove('online', 'loading', 'offline');
+      factoryConnBadgeEl.classList.add('offline');
+      factoryConnBadgeEl.textContent = '○ CHƯA KẾT NỐI SERVER';
+    }
     factoryToolsEl.innerHTML = `<span class="tool-pill off">Server offline: ${err.message}</span>`;
   }
 }
+
+btnFactoryLocal?.addEventListener('click', () => {
+  const isLocalOrigin = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+  setFactoryConfig({
+    mode: 'auto',
+    remoteUrl: isLocalOrigin ? '' : 'http://localhost:5173',
+  });
+  appendFactoryLog('[FACTORY] Đang kết nối tới Xưởng Thật trên PC (http://localhost:5173)...');
+  refreshFactoryState();
+});
 
 factoryModeSel?.addEventListener('change', () => {
   setFactoryConfig({ mode: factoryModeSel.value });
@@ -1304,16 +1336,26 @@ btnFactoryConnect?.addEventListener('click', () => {
   refreshFactoryState();
 });
 
-btnFactorySaveCloud?.addEventListener('click', () => {
+function syncCloudInputsToStorage() {
   const repo = factoryCloudRepoInput?.value.trim() || 'nguyenthanhmrt/mrt-soft-hub';
   const token = factoryCloudTokenInput?.value.trim() || '';
-  setCloudConfig({ repo, token });
+  return setCloudConfig({ repo, token });
+}
+
+factoryCloudRepoInput?.addEventListener('change', syncCloudInputsToStorage);
+factoryCloudTokenInput?.addEventListener('change', syncCloudInputsToStorage);
+
+btnFactorySaveCloud?.addEventListener('click', () => {
+  const saved = syncCloudInputsToStorage();
   setFactoryConfig({ mode: 'cloud' });
-  appendFactoryLog(`[CLOUD] Đã lưu cấu hình repo ${repo}${token ? ' (có GitHub Token)' : ' (chưa nhập Token)'}.`);
+  appendFactoryLog(
+    `[CLOUD] Đã lưu cấu hình repo ${saved.repo}${saved.token ? ' (có GitHub Token)' : ' (chưa nhập Token)'}.`
+  );
   refreshFactoryState();
 });
 
 async function runCloudBuildFlow(cfg) {
+  syncCloudInputsToStorage();
   const prevBuildBtnText = btnRealBuild.textContent;
   const prevCloudBtnText = btnCloudBuildNow?.textContent || '☁ Build .APK/.EXE Cloud';
   try {
@@ -1386,7 +1428,7 @@ btnCloudReleases?.addEventListener('click', async () => {
 });
 
 async function triggerRealFactoryPipeline(cfg) {
-  if (getFactoryConfig().mode === 'cloud') {
+  if (getFactoryConfig().mode === 'cloud' || getActiveFactoryEngine() === 'cloud') {
     await runCloudBuildFlow(cfg);
     return;
   }
@@ -1440,7 +1482,30 @@ async function triggerRealFactoryPipeline(cfg) {
 }
 
 btnRealBuild.addEventListener('click', async () => {
-  if (!activeRealProject) return;
+  const checkedPlatforms = Array.from(
+    projectFormEl.querySelectorAll('input[name="platform"]:checked')
+  ).map((el) => el.value);
+  const fallbackCfg = {
+    name: activeRealProject?.name || inputProjName.value || 'SmartPOS Bán Hàng',
+    platforms: activeRealProject?.platforms?.length
+      ? activeRealProject.platforms
+      : checkedPlatforms.length
+        ? checkedPlatforms
+        : ['android', 'windows', 'web'],
+    description: activeRealProject?.description || inputProjDesc.value || '',
+    warrantyMonths: Number(activeRealProject?.warrantyMonths || inputWarranty.value) || 24,
+  };
+
+  if (getFactoryConfig().mode === 'cloud' || getActiveFactoryEngine() === 'cloud') {
+    await runCloudBuildFlow(fallbackCfg);
+    return;
+  }
+
+  if (!activeRealProject || activeRealProject.isCloudRelease) {
+    await triggerRealFactoryPipeline(fallbackCfg);
+    return;
+  }
+
   try {
     btnRealBuild.disabled = true;
     appendFactoryLog(`[BUILD] Đang build lại ${activeRealProject.slug}...`);

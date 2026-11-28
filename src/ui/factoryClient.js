@@ -5,6 +5,7 @@ import {
   openBrowserOutputPreview,
 } from './browserBuilder.js';
 import {
+  getCloudConfig,
   listCloudReleases,
 } from './cloudBuilder.js';
 
@@ -19,6 +20,15 @@ const DEFAULT_FACTORY_CFG = {
 function normalizeBaseUrl(raw) {
   return String(raw || '').trim().replace(/\/+$/, '');
 }
+
+function isLocalHostEnv() {
+  if (typeof window === 'undefined') return true;
+  const h = String(window.location.hostname || '').toLowerCase();
+  return h === 'localhost' || h === '127.0.0.1' || h === '[::1]';
+}
+
+let autoDetectedBaseUrl = '';
+let activeEngineCache = 'auto';
 
 export function getFactoryConfig() {
   if (typeof localStorage === 'undefined') return { ...DEFAULT_FACTORY_CFG };
@@ -36,6 +46,9 @@ export function setFactoryConfig(patch = {}) {
     ...patch,
   };
   next.remoteUrl = normalizeBaseUrl(next.remoteUrl);
+  if (next.remoteUrl) {
+    autoDetectedBaseUrl = '';
+  }
   if (typeof localStorage !== 'undefined') {
     try {
       localStorage.setItem(FACTORY_CFG_KEY, JSON.stringify(next));
@@ -46,16 +59,26 @@ export function setFactoryConfig(patch = {}) {
   return next;
 }
 
+export function getEffectiveServerBaseUrl() {
+  const configured = normalizeBaseUrl(getFactoryConfig().remoteUrl);
+  if (configured) return configured;
+  return autoDetectedBaseUrl || '';
+}
+
+export function getActiveFactoryEngine() {
+  return activeEngineCache;
+}
+
 export function resolveFactoryAssetUrl(relUrl) {
   if (!relUrl) return '';
   if (/^https?:\/\//i.test(relUrl)) return relUrl;
-  const base = normalizeBaseUrl(getFactoryConfig().remoteUrl);
+  const base = getEffectiveServerBaseUrl();
   return base ? `${base}${relUrl}` : `${window.location.origin}${relUrl}`;
 }
 
 async function apiRequest(routePath, options = {}) {
   const cfg = getFactoryConfig();
-  const base = normalizeBaseUrl(cfg.remoteUrl);
+  const base = normalizeBaseUrl(options.baseUrlOverride ?? getEffectiveServerBaseUrl());
   const url = base ? `${base}${routePath}` : routePath;
   const headers = {
     'Content-Type': 'application/json',
@@ -92,8 +115,6 @@ async function apiRequest(routePath, options = {}) {
   }
 }
 
-let activeEngineCache = 'auto';
-
 function isRemoteConfigured() {
   return Boolean(normalizeBaseUrl(getFactoryConfig().remoteUrl));
 }
@@ -106,6 +127,7 @@ export async function fetchFactoryStatus() {
       engineMode: 'cloud',
       cloudReady: true,
       isRemote: false,
+      connectionLabel: 'GitHub Cloud Build (.APK/.EXE)',
       projectsDir: 'github://actions/releases',
     };
   }
@@ -115,32 +137,76 @@ export async function fetchFactoryStatus() {
       engineMode: 'browser',
       browserReady: true,
       isRemote: false,
+      connectionLabel: 'Web Builder (Trình duyệt 24/7)',
       projectsDir: 'browser://localStorage',
     };
   }
 
-  try {
-    const status = await apiRequest('/api/factory/status', { timeoutMs: 3200 });
-    activeEngineCache = 'server';
-    return {
-      ...status,
-      engineMode: 'server',
-      isRemote: isRemoteConfigured(),
-    };
-  } catch (err) {
-    if (cfg.mode === 'remote') {
-      activeEngineCache = 'offline';
-      throw err;
+  // 1. Try current origin (if localhost) or explicit remoteUrl
+  if (isLocalHostEnv() || isRemoteConfigured()) {
+    try {
+      const status = await apiRequest('/api/factory/status', { timeoutMs: 3200 });
+      activeEngineCache = 'server';
+      return {
+        ...status,
+        engineMode: 'server',
+        isRemote: isRemoteConfigured(),
+        connectionLabel: isRemoteConfigured() ? 'Tunnel Server (.APK/.EXE)' : 'PC Local (localhost:5173)',
+      };
+    } catch (err) {
+      if (cfg.mode === 'remote') {
+        activeEngineCache = 'offline';
+        throw err;
+      }
     }
-    activeEngineCache = 'browser';
+  }
+
+  // 2. From external HTTPS web (e.g., nguyenthanhazt.tech), auto-probe PC Local (localhost:5173)
+  if (!isLocalHostEnv() && !isRemoteConfigured()) {
+    for (const localBase of ['http://localhost:5173', 'http://127.0.0.1:5173']) {
+      try {
+        const status = await apiRequest('/api/factory/status', {
+          baseUrlOverride: localBase,
+          timeoutMs: 1200,
+        });
+        autoDetectedBaseUrl = localBase;
+        activeEngineCache = 'server';
+        return {
+          ...status,
+          engineMode: 'server',
+          isRemote: false,
+          isLocalBridge: true,
+          connectionLabel: `PC Local (${localBase})`,
+        };
+      } catch {
+        // Local PC bridge not running or blocked
+      }
+    }
+    autoDetectedBaseUrl = '';
+  }
+
+  // 3. Auto-upgrade to GitHub Cloud Build if user already saved a GitHub Token
+  const cloudCfg = getCloudConfig();
+  if (cloudCfg.token) {
+    activeEngineCache = 'cloud';
     return {
-      engineMode: 'browser',
-      browserReady: true,
+      engineMode: 'cloud',
+      cloudReady: true,
       isRemote: false,
-      fallbackReason: err?.message || 'Static host',
-      projectsDir: 'browser://localStorage',
+      connectionLabel: `Cloud Build (${cloudCfg.repo})`,
+      projectsDir: 'github://actions/releases',
     };
   }
+
+  // 4. Always-available Browser Web App Builder fallback
+  activeEngineCache = 'browser';
+  return {
+    engineMode: 'browser',
+    browserReady: true,
+    isRemote: false,
+    connectionLabel: 'Web Builder (Trình duyệt 24/7)',
+    projectsDir: 'browser://localStorage',
+  };
 }
 
 export async function fetchFactoryProjects() {

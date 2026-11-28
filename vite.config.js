@@ -72,8 +72,12 @@ function mrtFactoryPlugin() {
 
         if (isFactory || isVoice || isPreview) {
           res.setHeader('Access-Control-Allow-Origin', '*');
+          res.setHeader('Access-Control-Allow-Private-Network', 'true');
           res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-          res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-MRT-Factory-Key');
+          res.setHeader(
+            'Access-Control-Allow-Headers',
+            'Content-Type, X-MRT-Factory-Key, Access-Control-Request-Private-Network'
+          );
           if (req.method === 'OPTIONS') {
             res.statusCode = 204;
             res.end();
@@ -222,6 +226,7 @@ export default defineConfig({
   base: './',
   plugins: [mrtFactoryPlugin()],
   server: {
+    host: true,
     watch: {
       ignored: ['**/projects/**', '**/server/**'],
     },
