@@ -1,50 +1,229 @@
 import * as THREE from 'three';
 
-function createWallArtTexture(title, subtitle, bg1, bg2, accent) {
-  const w = 512;
-  const h = 340;
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d');
+export const WALL_PANEL_STYLES = {
+  'luxury-dark': {
+    id: 'luxury-dark',
+    label: '🌌 Đêm sang trọng',
+    bg1: '#0b1324',
+    bg2: '#172554',
+    text: '#f8fafc',
+    subText: '#cbd5e1',
+    accent: '#38bdf8',
+    border: 'rgba(217, 184, 122, 0.55)',
+    isLight: false,
+  },
+  'ivory-gold': {
+    id: 'ivory-gold',
+    label: '🤍 Trắng Kem Gold',
+    bg1: '#ffffff',
+    bg2: '#f1f5f9',
+    text: '#0f172a',
+    subText: '#475569',
+    accent: '#b45309',
+    border: 'rgba(180, 83, 9, 0.35)',
+    isLight: true,
+  },
+  'emerald-vip': {
+    id: 'emerald-vip',
+    label: '🌿 Ngọc Lục Bảo',
+    bg1: '#042f2e',
+    bg2: '#0f172a',
+    text: '#f8fafc',
+    subText: '#a7f3d0',
+    accent: '#10b981',
+    border: 'rgba(16, 185, 129, 0.45)',
+    isLight: false,
+  },
+  'crimson-exec': {
+    id: 'crimson-exec',
+    label: '🔴 Đỏ Trắng VIP',
+    bg1: '#ffffff',
+    bg2: '#fef2f2',
+    text: '#0f172a',
+    subText: '#7f1d1d',
+    accent: '#dc2626',
+    border: 'rgba(220, 38, 38, 0.35)',
+    isLight: true,
+  },
+};
+
+export const WALL_PANEL_PRESETS = {
+  service: {
+    id: 'service',
+    label: '🤝 Dịch vụ & CSKH',
+    category: '2. DỊCH VỤ, TƯ VẤN & CHĂM SÓC KHÁCH HÀNG',
+    items: [
+      'Tận tâm từ những điều nhỏ nhất.',
+      'Đồng hành cùng sự thịnh vượng của bạn.',
+      'Trao niềm tin, nhận giá trị.',
+      'Luôn lắng nghe, luôn thấu hiểu, luôn đồng hành.',
+      'Sự hài lòng của bạn là thước đo thành công của chúng tôi.',
+    ],
+  },
+  tech: {
+    id: 'tech',
+    label: '💻 Công nghệ & AI',
+    category: '1. CÔNG NGHỆ LÕI & ĐỔI MỚI SÁNG TẠO',
+    items: [
+      'Tiên phong ứng dụng AI vào vận hành thực tế.',
+      'Kiến trúc bền vững — Hiệu năng vượt trội.',
+      'Tối giản thao tác, tối đa giá trị sử dụng.',
+      'Bảo mật đa tầng, an toàn dữ liệu tuyệt đối.',
+      'Chất lượng chuẩn mực trong từng dòng code.',
+    ],
+  },
+  culture: {
+    id: 'culture',
+    label: '🏆 Văn hóa Đội ngũ',
+    category: '3. VĂN HÓA DOANH NGHIỆP & CON NGƯỜI',
+    items: [
+      'Kỷ luật tạo nên sức mạnh đột phá.',
+      'Chủ động trách nhiệm, không ngừng học hỏi.',
+      'Phối hợp nhịp nhàng — Về đích đúng hẹn.',
+      'Minh bạch trong công việc, tôn trọng cá nhân.',
+      'Cùng nhau kiến tạo những sản phẩm tự hào.',
+    ],
+  },
+  sales: {
+    id: 'sales',
+    label: '🚀 Tăng trưởng & Đối tác',
+    category: '4. CHIẾN LƯỢC TĂNG TRƯỞNG & HỢP TÁC',
+    items: [
+      'Giải pháp đúng nhu cầu, hiệu quả đo lường rõ.',
+      'Cam kết tiến độ, bảo hành dài hạn 24/7.',
+      'Đồng hành chuyển đổi số toàn diện cho doanh nghiệp.',
+      'Tốc độ triển khai nhanh, chi phí tối ưu nhất.',
+      'Thành công của đối tác chính là thành công của MRT.',
+    ],
+  },
+  space: {
+    id: 'space',
+    label: '🚀 Sứ mệnh Vũ trụ',
+    category: 'TRUNG TÂM ĐIỀU HÀNH KHÔNG GIAN — MRT SPACE COMMAND',
+    items: [
+      'Chinh phục quỹ đạo bằng trí tuệ AI.',
+      'An toàn tuyệt đối trong từng giây đếm ngược.',
+      'Kết nối Trái Đất và không gian sâu 24/7.',
+      'Chính xác đến từng mili-giây quỹ đạo.',
+      'Vươn tới những chân trời mới của nhân loại.',
+    ],
+  },
+};
+
+export const DEFAULT_WALL_PANEL_CONFIG = {
+  wallPanelPreset: 'service',
+  wallPanelStyle: 'luxury-dark',
+  wallPanelCategory: WALL_PANEL_PRESETS.service.category,
+  wallPanelTexts: [...WALL_PANEL_PRESETS.service.items],
+};
+
+function wrapCanvasText(ctx, text, maxWidth) {
+  const clean = String(text || '').trim();
+  if (!clean) return ['(Chưa có nội dung)'];
+  const words = clean.split(/\s+/);
+  const lines = [];
+  let current = '';
+
+  for (const word of words) {
+    const test = current ? `${current} ${word}` : word;
+    if (ctx.measureText(test).width <= maxWidth) {
+      current = test;
+    } else {
+      if (current) lines.push(current);
+      current = word;
+    }
+  }
+  if (current) lines.push(current);
+  return lines.length > 0 ? lines : [clean];
+}
+
+function drawWallPanelCanvas(ctx, { index, total, category, text, brandName, styleCfg, accentOverride }) {
+  const w = 1024;
+  const h = 640;
+  const style = styleCfg || WALL_PANEL_STYLES['luxury-dark'];
+  const accent = accentOverride && style.id === 'luxury-dark' ? accentOverride : style.accent;
 
   const grad = ctx.createLinearGradient(0, 0, w, h);
-  grad.addColorStop(0, bg1);
-  grad.addColorStop(1, bg2);
+  grad.addColorStop(0, style.bg1);
+  grad.addColorStop(1, style.bg2);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, w, h);
 
-  // Subtle geometric rings
+  // Decorative subtle geometric rings
+  ctx.save();
   ctx.strokeStyle = accent;
-  ctx.globalAlpha = 0.28;
+  ctx.globalAlpha = style.isLight ? 0.14 : 0.22;
   ctx.lineWidth = 3;
-  for (let r = 42; r <= 140; r += 32) {
+  for (let r = 68; r <= 240; r += 44) {
     ctx.beginPath();
-    ctx.arc(w * 0.78, h * 0.42, r, 0, Math.PI * 2);
+    ctx.arc(w * 0.84, h * 0.48, r, 0, Math.PI * 2);
     ctx.stroke();
   }
+  ctx.restore();
+
+  // Outer & inner metallic border
+  ctx.strokeStyle = style.border;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(24, 24, w - 48, h - 48);
+  ctx.strokeStyle = style.isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(255, 255, 255, 0.12)';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(36, 36, w - 72, h - 72);
+
+  // Top accent pill + Panel number
+  const numStr = String(index + 1).padStart(2, '0');
+  const totalStr = String(total).padStart(2, '0');
+  ctx.fillStyle = accent;
+  ctx.fillRect(68, 66, 72, 7);
+
+  ctx.font = '700 22px Segoe UI, sans-serif';
+  ctx.fillStyle = accent;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  const catLabel = String(category || 'THÔNG ĐIỆP').trim().toUpperCase();
+  ctx.fillText(catLabel.slice(0, 56), 68, 108);
+
+  ctx.textAlign = 'right';
+  ctx.font = '800 32px Consolas, Segoe UI, monospace';
+  ctx.fillStyle = style.isLight ? 'rgba(15, 23, 42, 0.22)' : 'rgba(248, 250, 252, 0.22)';
+  ctx.fillText(`${numStr} / ${totalStr}`, w - 68, 106);
+
+  // Decorative opening quote mark
+  ctx.textAlign = 'left';
+  ctx.font = 'bold 96px Georgia, serif';
+  ctx.fillStyle = accent;
+  ctx.globalAlpha = style.isLight ? 0.26 : 0.35;
+  ctx.fillText('“', 64, 210);
   ctx.globalAlpha = 1;
 
-  // Inner minimalist frame border
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(18, 18, w - 36, h - 36);
+  // Main slogan text with adaptive sizing + Vietnamese-safe word wrap
+  const cleanText = String(text || '').trim() || 'Chưa có nội dung';
+  const fontSize = cleanText.length > 52 ? 42 : cleanText.length > 34 ? 48 : 54;
+  const lineHeight = Math.round(fontSize * 1.36);
+  ctx.font = `700 ${fontSize}px Segoe UI, Arial, sans-serif`;
+  ctx.fillStyle = style.text;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
 
+  const lines = wrapCanvasText(ctx, cleanText, w - 160).slice(0, 5);
+  const blockH = lines.length * lineHeight;
+  const startY = Math.max(230, 345 - blockH / 2 + lineHeight * 0.35);
+
+  for (let li = 0; li < lines.length; li++) {
+    ctx.fillText(lines[li], 74, startY + li * lineHeight);
+  }
+
+  // Footer hairline & Brand name
+  ctx.fillStyle = style.isLight ? 'rgba(15, 23, 42, 0.12)' : 'rgba(255, 255, 255, 0.14)';
+  ctx.fillRect(68, h - 102, w - 136, 2);
+
+  ctx.font = '600 21px Consolas, Segoe UI, monospace';
+  ctx.fillStyle = style.subText;
+  ctx.textAlign = 'left';
+  ctx.fillText(`${String(brandName || 'MRT SOFT HUB').toUpperCase()}  •  PANEL #${numStr}`, 68, h - 72);
+
+  ctx.textAlign = 'right';
   ctx.fillStyle = accent;
-  ctx.fillRect(36, 98, 56, 5);
-
-  ctx.fillStyle = '#f8fafc';
-  ctx.font = 'bold 34px Segoe UI, sans-serif';
-  ctx.fillText(title, 36, 152);
-
-  ctx.fillStyle = '#cbd5e1';
-  ctx.font = '600 18px Consolas, monospace';
-  ctx.fillText(subtitle, 36, 194);
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  return tex;
+  ctx.fillText('Bấm xem / Zoom HD', w - 68, h - 72);
 }
 
 export function createRoomDecor(materials) {
@@ -172,64 +351,126 @@ export function createRoomDecor(materials) {
   loungeGroup.add(coffeeTable);
   group.add(loungeGroup);
 
-  // 3. Framed Wall Art Paintings (South wall + Back-Corner Side Walls)
+  // 3. Customizable 5 Wall Slogan & Mission Panels (Left, Right above Lockers, and 3 South Wall)
   const wallArtGroup = new THREE.Group();
-  const artSpecs = [
+  const interactables = [];
+  const wallPanels = [];
+  const panelSpecs = [
     {
-      pos: [-4.2, 2.65, 7.93],
-      rotY: Math.PI,
-      w: 1.95,
-      h: 1.25,
-      tex: createWallArtTexture('MRT VISION', 'AI SOFTWARE FACTORY', '#0f172a', '#1e3a5f', '#38bdf8'),
-    },
-    {
-      pos: [0, 2.65, 7.93],
-      rotY: Math.PI,
-      w: 2.25,
-      h: 1.35,
-      tex: createWallArtTexture('INNOVATE 24/7', 'ANDROID • WINDOWS • CLOUD', '#111827', '#064e3b', '#10b981'),
-    },
-    {
-      pos: [4.2, 2.65, 7.93],
-      rotY: Math.PI,
-      w: 1.95,
-      h: 1.25,
-      tex: createWallArtTexture('SLA 99.98%', 'ENGINEERING EXCELLENCE', '#1c1917', '#451a03', '#f59e0b'),
-    },
-    {
-      pos: [-8.94, 3.45, -5.85],
+      id: 'wall-panel-1',
+      locLabel: 'Tường Trái',
+      pos: [-8.94, 3.55, -5.65],
       rotY: Math.PI / 2,
-      w: 1.65,
-      h: 1.05,
-      tex: createWallArtTexture('SHIP FAST', 'CI/CD • CODE SIGNING', '#0f172a', '#312e81', '#818cf8'),
+      w: 2.15,
+      h: 1.28,
+      focusPos: [-6.1, 3.25, -5.65],
+      focusTarget: [-8.94, 3.5, -5.65],
     },
     {
-      pos: [8.94, 3.45, -5.65],
+      id: 'wall-panel-2',
+      locLabel: 'Tường Phải (trên tủ)',
+      pos: [8.94, 3.25, -3.55],
       rotY: -Math.PI / 2,
-      w: 1.65,
-      h: 1.05,
-      tex: createWallArtTexture('ZERO BUGS', 'AUTOMATED E2E QA', '#042f2e', '#0f172a', '#2dd4bf'),
+      w: 2.25,
+      h: 1.32,
+      focusPos: [5.95, 3.05, -3.55],
+      focusTarget: [8.94, 3.25, -3.55],
+    },
+    {
+      id: 'wall-panel-3',
+      locLabel: 'Tường Sau Trái (Sofa)',
+      pos: [-4.2, 2.75, 7.93],
+      rotY: Math.PI,
+      w: 2.45,
+      h: 1.42,
+      focusPos: [-4.2, 2.65, 4.95],
+      focusTarget: [-4.2, 2.75, 7.93],
+    },
+    {
+      id: 'wall-panel-4',
+      locLabel: 'Tường Sau Giữa (Trung tâm)',
+      pos: [0, 2.75, 7.93],
+      rotY: Math.PI,
+      w: 2.75,
+      h: 1.52,
+      focusPos: [0, 2.65, 4.75],
+      focusTarget: [0, 2.75, 7.93],
+    },
+    {
+      id: 'wall-panel-5',
+      locLabel: 'Tường Sau Phải',
+      pos: [4.2, 2.75, 7.93],
+      rotY: Math.PI,
+      w: 2.45,
+      h: 1.42,
+      focusPos: [4.2, 2.65, 4.95],
+      focusTarget: [4.2, 2.75, 7.93],
     },
   ];
 
-  for (const a of artSpecs) {
+  panelSpecs.forEach((spec, idx) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1024;
+    canvas.height = 640;
+    const ctx = canvas.getContext('2d');
+    const initialText = DEFAULT_WALL_PANEL_CONFIG.wallPanelTexts[idx] || '';
+
+    drawWallPanelCanvas(ctx, {
+      index: idx,
+      total: panelSpecs.length,
+      category: DEFAULT_WALL_PANEL_CONFIG.wallPanelCategory,
+      text: initialText,
+      brandName: 'MRT SOFT HUB',
+      styleCfg: WALL_PANEL_STYLES[DEFAULT_WALL_PANEL_CONFIG.wallPanelStyle],
+    });
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+
     const art = new THREE.Group();
-    art.position.set(...a.pos);
-    art.rotation.y = a.rotY;
+    art.position.set(...spec.pos);
+    art.rotation.y = spec.rotY;
 
     const frame = new THREE.Mesh(
-      new THREE.BoxGeometry(a.w + 0.09, a.h + 0.09, 0.036),
+      new THREE.BoxGeometry(spec.w + 0.09, spec.h + 0.09, 0.036),
       materials.champagneGold
     );
     frame.castShadow = true;
-    const canvasMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(a.w, a.h),
-      new THREE.MeshStandardMaterial({ map: a.tex, roughness: 0.32, metalness: 0.06 })
-    );
+
+    const panelMat = new THREE.MeshStandardMaterial({
+      map: tex,
+      emissiveMap: tex,
+      emissive: new THREE.Color(0xffffff),
+      emissiveIntensity: 0.28,
+      roughness: 0.3,
+      metalness: 0.06,
+    });
+    const canvasMesh = new THREE.Mesh(new THREE.PlaneGeometry(spec.w, spec.h), panelMat);
     canvasMesh.position.z = 0.022;
+
+    canvasMesh.userData = {
+      id: spec.id,
+      kind: 'PANEL TƯỜNG',
+      title: `Panel #0${idx + 1} — ${spec.locLabel}`,
+      role: DEFAULT_WALL_PANEL_CONFIG.wallPanelCategory,
+      desc: initialText,
+      canvas,
+      focusPos: new THREE.Vector3(...spec.focusPos),
+      focusTarget: new THREE.Vector3(...spec.focusTarget),
+      getMetrics: () => [
+        { label: 'Vị trí treo', value: spec.locLabel, tone: 'accent' },
+        { label: 'Chuyên mục', value: 'Dịch vụ & CSKH', tone: 'good' },
+        { label: 'Số thứ tự', value: `Panel #0${idx + 1} / 05`, tone: 'accent' },
+        { label: 'Tùy chỉnh', value: 'Sửa trong ⚙ Giao diện', tone: 'good' },
+      ],
+    };
+
     art.add(frame, canvasMesh);
     wallArtGroup.add(art);
-  }
+    interactables.push(canvasMesh);
+    wallPanels.push({ idx, spec, canvas, ctx, tex, mat: panelMat, mesh: canvasMesh });
+  });
   group.add(wallArtGroup);
 
   // 4. Architectural Ceiling Ambient LED Strips (along soffit inner lip y=5.12)
@@ -318,6 +559,8 @@ export function createRoomDecor(materials) {
   coffeeBarGroup.add(barCounter, barTrim, barTop, machineBody, grinder);
   group.add(coffeeBarGroup);
 
+  let lastWallPanelSig = '';
+
   function setDecorConfig(cfg = {}) {
     if (typeof cfg.showCarpet === 'boolean') carpetGroup.visible = cfg.showCarpet;
     if (typeof cfg.showLounge === 'boolean') loungeGroup.visible = cfg.showLounge;
@@ -333,6 +576,47 @@ export function createRoomDecor(materials) {
       // Shift carpet gently in light vs dark spaces
       carpetMat.color.setHex(cfg.themeCfg.isLightHud ? 0x334155 : 0x1e293b);
     }
+
+    const styleCfg = WALL_PANEL_STYLES[cfg.wallPanelStyle] || WALL_PANEL_STYLES['luxury-dark'];
+    const category = cfg.wallPanelCategory ?? DEFAULT_WALL_PANEL_CONFIG.wallPanelCategory;
+    const texts = Array.isArray(cfg.wallPanelTexts) && cfg.wallPanelTexts.length === 5
+      ? cfg.wallPanelTexts
+      : DEFAULT_WALL_PANEL_CONFIG.wallPanelTexts;
+    const brandName = cfg.brandName || 'MRT SOFT HUB';
+    const accentOverride = cfg.accent || '';
+
+    const sig = JSON.stringify([styleCfg.id, category, texts, brandName, accentOverride]);
+    if (sig !== lastWallPanelSig) {
+      lastWallPanelSig = sig;
+      for (const wp of wallPanels) {
+        const text = texts[wp.idx] ?? '';
+        drawWallPanelCanvas(wp.ctx, {
+          index: wp.idx,
+          total: wallPanels.length,
+          category,
+          text,
+          brandName,
+          styleCfg,
+          accentOverride,
+        });
+        wp.tex.needsUpdate = true;
+        wp.mesh.userData.role = category;
+        wp.mesh.userData.desc = text;
+        wp.mesh.userData.getMetrics = () => [
+          { label: 'Vị trí treo', value: wp.spec.locLabel, tone: 'accent' },
+          { label: 'Chuyên mục', value: category.slice(0, 26), tone: 'good' },
+          { label: 'Phong cách', value: styleCfg.label, tone: 'accent' },
+          { label: 'Số thứ tự', value: `Panel #0${wp.idx + 1} / 05`, tone: 'good' },
+        ];
+      }
+    }
+  }
+
+  function setLightingMode(nightFactor) {
+    const intensity = THREE.MathUtils.lerp(0.28, 0.72, nightFactor);
+    for (const wp of wallPanels) {
+      wp.mat.emissiveIntensity = intensity;
+    }
   }
 
   function update(elapsed) {
@@ -343,5 +627,5 @@ export function createRoomDecor(materials) {
     }
   }
 
-  return { group, setDecorConfig, update };
+  return { group, interactables, setDecorConfig, setLightingMode, update };
 }

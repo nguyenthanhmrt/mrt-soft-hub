@@ -1,4 +1,5 @@
 import { OPS_BOARD_THEMES, OPS_BOARD_MODES, DEFAULT_OPS_BOARD_CONFIG } from '../scene/ledWall.js';
+import { WALL_PANEL_PRESETS, DEFAULT_WALL_PANEL_CONFIG } from '../scene/roomDecor.js';
 
 export const UI_THEMES = {
   fresh: {
@@ -77,7 +78,12 @@ export const DEFAULT_SETTINGS = {
   showMeetingProps: true,
   autoMeetingBoard: true,
   autoFocusLayout: true,
+  hubMode: 'software', // 'software' | 'space'
+  outfitStyle: 'classic',
+  outfitShirtColor: '#f8fafc',
+  outfitPantsColor: '#cbd5e1',
   ...DEFAULT_OPS_BOARD_CONFIG,
+  ...DEFAULT_WALL_PANEL_CONFIG,
 };
 
 const STORAGE_KEY = 'mrt_soft_hub_settings_v1';
@@ -89,19 +95,30 @@ function toHexCss(num) {
 function loadSettings() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { ...DEFAULT_SETTINGS };
+    if (!raw) return { ...DEFAULT_SETTINGS, wallPanelTexts: [...DEFAULT_WALL_PANEL_CONFIG.wallPanelTexts] };
     const parsed = JSON.parse(raw);
+    const mergedTexts = Array.isArray(parsed.wallPanelTexts) && parsed.wallPanelTexts.length === 5
+      ? parsed.wallPanelTexts.map((t, i) => String(t ?? DEFAULT_WALL_PANEL_CONFIG.wallPanelTexts[i]))
+      : [...DEFAULT_WALL_PANEL_CONFIG.wallPanelTexts];
     return {
       ...DEFAULT_SETTINGS,
       ...parsed,
+      wallPanelTexts: mergedTexts,
       theme: UI_THEMES[parsed.theme] ? parsed.theme : DEFAULT_SETTINGS.theme,
     };
   } catch {
-    return { ...DEFAULT_SETTINGS };
+    return { ...DEFAULT_SETTINGS, wallPanelTexts: [...DEFAULT_WALL_PANEL_CONFIG.wallPanelTexts] };
   }
 }
 
-export function createSystemCustomizer({ windowEl, onApply, onReturnPodium, onFocusMeeting, onFocusOpsBoard }) {
+export function createSystemCustomizer({
+  windowEl,
+  onApply,
+  onReturnPodium,
+  onFocusMeeting,
+  onFocusOpsBoard,
+  onFocusWallPanels,
+}) {
   let settings = loadSettings();
 
   const setTabBtns = Array.from(windowEl.querySelectorAll('[data-set-tab]'));
@@ -126,6 +143,9 @@ export function createSystemCustomizer({ windowEl, onApply, onReturnPodium, onFo
   const colChair = windowEl.querySelector('#col-chair');
   const colTrim = windowEl.querySelector('#col-trim');
   const colCeiling = windowEl.querySelector('#col-ceiling');
+  const outfitButtons = Array.from(windowEl.querySelectorAll('[data-outfit-style]'));
+  const colOutfitShirt = windowEl.querySelector('#col-outfit-shirt');
+  const colOutfitPants = windowEl.querySelector('#col-outfit-pants');
 
   const chkGlass = windowEl.querySelector('#chk-glass');
   const chkPlants = windowEl.querySelector('#chk-plants');
@@ -146,6 +166,7 @@ export function createSystemCustomizer({ windowEl, onApply, onReturnPodium, onFo
 
   // Layout & Operations Board Customizer Elements
   const layoutButtons = Array.from(windowEl.querySelectorAll('[data-room-layout]'));
+  const hubModeButtons = Array.from(windowEl.querySelectorAll('[data-hub-mode]'));
   const chkMeetingProps = windowEl.querySelector('#chk-meeting-props');
   const chkAutoMeetingBoard = windowEl.querySelector('#chk-auto-meeting-board');
   const chkAutoFocusLayout = windowEl.querySelector('#chk-auto-focus-layout');
@@ -153,6 +174,27 @@ export function createSystemCustomizer({ windowEl, onApply, onReturnPodium, onFo
 
   const opsThemesEl = windowEl.querySelector('#ops-themes');
   const opsModesEl = windowEl.querySelector('#ops-modes');
+  const opsPresetButtons = Array.from(windowEl.querySelectorAll('[data-ops-preset]'));
+  const opsStyleButtons = Array.from(windowEl.querySelectorAll('[data-ops-style]'));
+  const opsWallScaleButtons = Array.from(windowEl.querySelectorAll('[data-ops-wall-scale]'));
+  const opsBrandStyleButtons = Array.from(windowEl.querySelectorAll('[data-ops-brand-style]'));
+
+  const chkOpsCustomColors = windowEl.querySelector('#chk-ops-custom-colors');
+  const colOpsBg = windowEl.querySelector('#col-ops-bg');
+  const colOpsAccent = windowEl.querySelector('#col-ops-accent');
+  const colOpsText = windowEl.querySelector('#col-ops-text');
+  const colOpsFrame = windowEl.querySelector('#col-ops-frame');
+
+  const chkOpsBrandSign = windowEl.querySelector('#chk-ops-brandsign');
+  const chkOpsClock = windowEl.querySelector('#chk-ops-clock');
+  const chkOpsMarquee = windowEl.querySelector('#chk-ops-marquee');
+  const opsMarqueeInput = windowEl.querySelector('#ops-cfg-marquee');
+
+  const opsImageFileInput = windowEl.querySelector('#ops-cfg-image-file');
+  const btnOpsUploadImg = windowEl.querySelector('#btn-ops-upload-img');
+  const btnOpsClearImg = windowEl.querySelector('#btn-ops-clear-img');
+  const opsImageFitSel = windowEl.querySelector('#ops-cfg-image-fit');
+
   const opsTitleInput = windowEl.querySelector('#ops-cfg-title');
   const opsSubtitleInput = windowEl.querySelector('#ops-cfg-subtitle');
   const opsAgendaInput = windowEl.querySelector('#ops-cfg-agenda');
@@ -165,6 +207,14 @@ export function createSystemCustomizer({ windowEl, onApply, onReturnPodium, onFo
   const chkOpsAiFeed = windowEl.querySelector('#chk-ops-aifeed');
   const chkOpsDeptGrid = windowEl.querySelector('#chk-ops-deptgrid');
   const btnCamOpsBoard = windowEl.querySelector('#btn-cam-opsboard');
+
+  // Wall Panel Customizer Elements
+  const wpPresetButtons = Array.from(windowEl.querySelectorAll('[data-wp-preset]'));
+  const wpStyleButtons = Array.from(windowEl.querySelectorAll('[data-wp-style]'));
+  const wpCategoryInput = windowEl.querySelector('#wp-category');
+  const wpTextInputs = [0, 1, 2, 3, 4].map((idx) => windowEl.querySelector(`#wp-text-${idx}`));
+  const btnCamWallPanels = windowEl.querySelector('#btn-cam-wall-panels');
+  const btnWpResetService = windowEl.querySelector('#btn-wp-reset-service');
 
   function selectTab(target) {
     for (const b of setTabBtns) b.classList.toggle('active', b.dataset.setTab === target);
@@ -247,12 +297,81 @@ export function createSystemCustomizer({ windowEl, onApply, onReturnPodium, onFo
     settings.roomLayout = nextLayout;
     if (settings.autoMeetingBoard) {
       if (prevLayout === 'work' && nextLayout !== 'work') {
-        settings.opsMode = 'meeting';
+        settings.opsMode = settings.hubMode === 'space' ? 'space' : 'meeting';
       } else if (prevLayout !== 'work' && nextLayout === 'work' && settings.opsMode === 'meeting') {
-        settings.opsMode = 'sdlc';
+        settings.opsMode = settings.hubMode === 'space' ? 'space' : 'sdlc';
       }
     }
     applyAndPersist();
+  }
+
+  let prevSoftwareSnapshot = null;
+
+  function applyHubMode(nextMode) {
+    const mode = nextMode === 'space' ? 'space' : 'software';
+    if (settings.hubMode === mode) return;
+
+    if (mode === 'space') {
+      prevSoftwareSnapshot = {
+        theme: settings.theme,
+        accent: settings.accent,
+        brandName: settings.brandName,
+        wallColor: settings.wallColor,
+        floorColor: settings.floorColor,
+        showPlants: settings.showPlants,
+        opsTheme: settings.opsTheme,
+        opsMode: settings.opsMode,
+        opsScreenStyle: settings.opsScreenStyle,
+        opsBrandStyle: settings.opsBrandStyle,
+        wallPanelPreset: settings.wallPanelPreset,
+        wallPanelCategory: settings.wallPanelCategory,
+        wallPanelTexts: Array.isArray(settings.wallPanelTexts) ? [...settings.wallPanelTexts] : [...DEFAULT_WALL_PANEL_CONFIG.wallPanelTexts],
+      };
+      const spPreset = WALL_PANEL_PRESETS.space;
+      Object.assign(settings, {
+        hubMode: 'space',
+        theme: 'cyber',
+        accent: '#22d3ee',
+        brandName: 'MRT SPACE COMMAND',
+        wallColor: '#334155',
+        floorColor: '#1e293b',
+        showPlants: false,
+        opsTheme: 'space',
+        opsMode: 'space',
+        opsScreenStyle: 'curved',
+        opsBrandStyle: 'neon',
+        wallPanelPreset: 'space',
+        wallPanelCategory: spPreset.category,
+        wallPanelTexts: [...spPreset.items],
+      });
+    } else {
+      const snap = prevSoftwareSnapshot || {
+        theme: 'fresh',
+        accent: '#38bdf8',
+        brandName: 'MRT SOFT HUB',
+        wallColor: '#ffffff',
+        floorColor: '#ffffff',
+        showPlants: true,
+        opsTheme: 'cyber',
+        opsMode: 'sdlc',
+        opsScreenStyle: 'flat',
+        opsBrandStyle: 'neon',
+        wallPanelPreset: 'service',
+        wallPanelCategory: WALL_PANEL_PRESETS.service.category,
+        wallPanelTexts: [...WALL_PANEL_PRESETS.service.items],
+      };
+      Object.assign(settings, {
+        hubMode: 'software',
+        ...snap,
+      });
+    }
+    applyAndPersist();
+  }
+
+  for (const hb of hubModeButtons) {
+    hb.addEventListener('click', () => {
+      applyHubMode(hb.dataset.hubMode);
+    });
   }
 
   for (const lb of layoutButtons) {
@@ -281,6 +400,11 @@ export function createSystemCustomizer({ windowEl, onApply, onReturnPodium, onFo
     if (colChair) colChair.value = settings.chairColor;
     if (colTrim) colTrim.value = settings.trimColor;
     if (colCeiling) colCeiling.value = settings.ceilingGlowColor;
+    for (const ob of outfitButtons) {
+      ob.classList.toggle('active', ob.dataset.outfitStyle === settings.outfitStyle);
+    }
+    if (colOutfitShirt) colOutfitShirt.value = settings.outfitShirtColor || '#f8fafc';
+    if (colOutfitPants) colOutfitPants.value = settings.outfitPantsColor || '#cbd5e1';
 
     chkGlass.checked = settings.showGlass;
     chkPlants.checked = settings.showPlants;
@@ -299,6 +423,9 @@ export function createSystemCustomizer({ windowEl, onApply, onReturnPodium, onFo
 
     for (const lb of layoutButtons) {
       lb.classList.toggle('active', lb.dataset.roomLayout === settings.roomLayout);
+    }
+    for (const hb of hubModeButtons) {
+      hb.classList.toggle('active', hb.dataset.hubMode === (settings.hubMode || 'software'));
     }
     if (chkMeetingProps) chkMeetingProps.checked = settings.showMeetingProps;
     if (chkAutoMeetingBoard) chkAutoMeetingBoard.checked = settings.autoMeetingBoard;
@@ -333,6 +460,44 @@ export function createSystemCustomizer({ windowEl, onApply, onReturnPodium, onFo
     if (chkOpsRadar) chkOpsRadar.checked = settings.opsShowRadar;
     if (chkOpsAiFeed) chkOpsAiFeed.checked = settings.opsShowAiFeed;
     if (chkOpsDeptGrid) chkOpsDeptGrid.checked = settings.opsShowDeptGrid;
+
+    for (const sb of opsStyleButtons) {
+      sb.classList.toggle('active', sb.dataset.opsStyle === (settings.opsScreenStyle || 'flat'));
+    }
+    for (const wb of opsWallScaleButtons) {
+      wb.classList.toggle('active', Number(wb.dataset.opsWallScale) === Number(settings.opsWallScale || 1));
+    }
+    for (const bb of opsBrandStyleButtons) {
+      bb.classList.toggle('active', bb.dataset.opsBrandStyle === (settings.opsBrandStyle || 'neon'));
+    }
+    if (chkOpsCustomColors) chkOpsCustomColors.checked = Boolean(settings.opsUseCustomColors);
+    if (colOpsBg) colOpsBg.value = settings.opsBgColor || '#030812';
+    if (colOpsAccent) colOpsAccent.value = settings.opsAccentColor || '#38bdf8';
+    if (colOpsText) colOpsText.value = settings.opsTextColor || '#f8fafc';
+    if (colOpsFrame) colOpsFrame.value = settings.opsFrameColor || '#11151d';
+    if (chkOpsBrandSign) chkOpsBrandSign.checked = settings.opsShowBrandSign !== false;
+    if (chkOpsClock) chkOpsClock.checked = settings.opsShowClock !== false;
+    if (chkOpsMarquee) chkOpsMarquee.checked = Boolean(settings.opsShowMarquee);
+    if (opsMarqueeInput && opsMarqueeInput.value !== (settings.opsMarqueeText || '')) {
+      opsMarqueeInput.value = settings.opsMarqueeText || '';
+    }
+    if (opsImageFitSel) opsImageFitSel.value = settings.opsImageFit || 'contain';
+
+    for (const pb of wpPresetButtons) {
+      pb.classList.toggle('active', pb.dataset.wpPreset === (settings.wallPanelPreset || 'service'));
+    }
+    for (const sb of wpStyleButtons) {
+      sb.classList.toggle('active', sb.dataset.wpStyle === (settings.wallPanelStyle || 'luxury-dark'));
+    }
+    if (wpCategoryInput && wpCategoryInput.value !== (settings.wallPanelCategory || '')) {
+      wpCategoryInput.value = settings.wallPanelCategory || '';
+    }
+    const texts = Array.isArray(settings.wallPanelTexts) ? settings.wallPanelTexts : DEFAULT_WALL_PANEL_CONFIG.wallPanelTexts;
+    wpTextInputs.forEach((inp, idx) => {
+      if (inp && inp.value !== (texts[idx] || '')) {
+        inp.value = texts[idx] || '';
+      }
+    });
   }
 
   function applyToCss() {
@@ -366,7 +531,12 @@ export function createSystemCustomizer({ windowEl, onApply, onReturnPodium, onFo
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
     } catch {
-      // Ignore storage quota issues
+      try {
+        const slim = { ...settings, opsImageDataUrl: '' };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(slim));
+      } catch {
+        // Ignore storage quota issues
+      }
     }
     onApply?.({ ...settings, themeCfg: UI_THEMES[settings.theme] });
   }
@@ -403,6 +573,23 @@ export function createSystemCustomizer({ windowEl, onApply, onReturnPodium, onFo
     });
   }
 
+  for (const ob of outfitButtons) {
+    ob.addEventListener('click', () => {
+      settings.outfitStyle = ob.dataset.outfitStyle;
+      applyAndPersist();
+    });
+  }
+  for (const [el, key] of [
+    [colOutfitShirt, 'outfitShirtColor'],
+    [colOutfitPants, 'outfitPantsColor'],
+  ]) {
+    el?.addEventListener('input', () => {
+      settings.outfitStyle = 'custom';
+      settings[key] = el.value;
+      applyAndPersist();
+    });
+  }
+
   const checkBindings = [
     [chkGlass, 'showGlass'],
     [chkPlants, 'showPlants'],
@@ -426,6 +613,10 @@ export function createSystemCustomizer({ windowEl, onApply, onReturnPodium, onFo
     [chkOpsRadar, 'opsShowRadar'],
     [chkOpsAiFeed, 'opsShowAiFeed'],
     [chkOpsDeptGrid, 'opsShowDeptGrid'],
+    [chkOpsCustomColors, 'opsUseCustomColors'],
+    [chkOpsBrandSign, 'opsShowBrandSign'],
+    [chkOpsClock, 'opsShowClock'],
+    [chkOpsMarquee, 'opsShowMarquee'],
   ];
   for (const [el, key] of checkBindings) {
     el?.addEventListener('change', () => {
@@ -433,6 +624,142 @@ export function createSystemCustomizer({ windowEl, onApply, onReturnPodium, onFo
       applyAndPersist();
     });
   }
+
+  for (const pb of opsPresetButtons) {
+    pb.addEventListener('click', () => {
+      const pid = pb.dataset.opsPreset;
+      if (pid === 'noc') {
+        Object.assign(settings, {
+          opsTheme: 'cyber',
+          opsMode: 'sdlc',
+          opsScreenStyle: 'curved',
+          opsWallScale: 1,
+          opsUseCustomColors: false,
+          opsShowLeft: true,
+          opsShowRight: true,
+          opsBrandStyle: 'neon',
+          opsShowMarquee: false,
+          opsFrameColor: '#11151d',
+        });
+      } else if (pid === 'vip-meeting') {
+        Object.assign(settings, {
+          opsTheme: 'white-red',
+          opsMode: 'meeting',
+          opsScreenStyle: 'flat',
+          opsWallScale: 1,
+          opsUseCustomColors: false,
+          opsShowLeft: true,
+          opsShowRight: true,
+          opsBrandStyle: 'white-red',
+          opsShowMarquee: true,
+          opsFrameColor: '#d9b87a',
+        });
+      } else if (pid === 'kpi-gold') {
+        Object.assign(settings, {
+          opsTheme: 'executive',
+          opsMode: 'kpi',
+          opsScreenStyle: 'curved',
+          opsWallScale: 1.12,
+          opsUseCustomColors: false,
+          opsShowLeft: true,
+          opsShowRight: true,
+          opsBrandStyle: 'gold',
+          opsShowMarquee: true,
+          opsFrameColor: '#3a2c18',
+        });
+      } else if (pid === 'slide-cinema') {
+        Object.assign(settings, {
+          opsTheme: 'cyber',
+          opsMode: 'media',
+          opsScreenStyle: 'cinema',
+          opsWallScale: 1.12,
+          opsUseCustomColors: false,
+          opsBrandStyle: 'neon',
+          opsFrameColor: '#090d14',
+        });
+      }
+      applyAndPersist();
+    });
+  }
+
+  for (const sb of opsStyleButtons) {
+    sb.addEventListener('click', () => {
+      settings.opsScreenStyle = sb.dataset.opsStyle;
+      applyAndPersist();
+    });
+  }
+  for (const wb of opsWallScaleButtons) {
+    wb.addEventListener('click', () => {
+      settings.opsWallScale = Number(wb.dataset.opsWallScale);
+      applyAndPersist();
+    });
+  }
+  for (const bb of opsBrandStyleButtons) {
+    bb.addEventListener('click', () => {
+      settings.opsBrandStyle = bb.dataset.opsBrandStyle;
+      applyAndPersist();
+    });
+  }
+
+  for (const [el, key, enableCustom] of [
+    [colOpsBg, 'opsBgColor', true],
+    [colOpsAccent, 'opsAccentColor', true],
+    [colOpsText, 'opsTextColor', true],
+    [colOpsFrame, 'opsFrameColor', false],
+  ]) {
+    el?.addEventListener('input', () => {
+      if (enableCustom) settings.opsUseCustomColors = true;
+      settings[key] = el.value;
+      applyAndPersist();
+    });
+  }
+
+  opsMarqueeInput?.addEventListener('input', () => {
+    settings.opsMarqueeText = opsMarqueeInput.value;
+    applyAndPersist();
+  });
+
+  opsImageFitSel?.addEventListener('change', () => {
+    settings.opsImageFit = opsImageFitSel.value;
+    applyAndPersist();
+  });
+
+  btnOpsUploadImg?.addEventListener('click', () => {
+    opsImageFileInput?.click();
+  });
+
+  opsImageFileInput?.addEventListener('change', () => {
+    const file = opsImageFileInput.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const rawUrl = String(reader.result || '');
+      const img = new Image();
+      img.onload = () => {
+        const maxW = 1600;
+        const scale = img.width > maxW ? maxW / img.width : 1;
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.width * scale));
+        c.height = Math.max(1, Math.round(img.height * scale));
+        const cCtx = c.getContext('2d');
+        cCtx.drawImage(img, 0, 0, c.width, c.height);
+        settings.opsImageDataUrl = c.toDataURL('image/jpeg', 0.86);
+        settings.opsMode = 'media';
+        applyAndPersist();
+      };
+      img.src = rawUrl;
+    };
+    reader.readAsDataURL(file);
+    opsImageFileInput.value = '';
+  });
+
+  btnOpsClearImg?.addEventListener('click', () => {
+    settings.opsImageDataUrl = '';
+    if (settings.opsMode === 'media') {
+      settings.opsMode = 'sdlc';
+    }
+    applyAndPersist();
+  });
 
   opsTitleInput?.addEventListener('input', () => {
     settings.opsTitle = opsTitleInput.value;
@@ -463,12 +790,58 @@ export function createSystemCustomizer({ windowEl, onApply, onReturnPodium, onFo
     onFocusOpsBoard?.();
   });
 
+  // Wall Panel Listeners
+  for (const pb of wpPresetButtons) {
+    pb.addEventListener('click', () => {
+      const preset = WALL_PANEL_PRESETS[pb.dataset.wpPreset];
+      if (!preset) return;
+      settings.wallPanelPreset = preset.id;
+      settings.wallPanelCategory = preset.category;
+      settings.wallPanelTexts = [...preset.items];
+      applyAndPersist();
+    });
+  }
+  for (const sb of wpStyleButtons) {
+    sb.addEventListener('click', () => {
+      settings.wallPanelStyle = sb.dataset.wpStyle;
+      applyAndPersist();
+    });
+  }
+  wpCategoryInput?.addEventListener('input', () => {
+    settings.wallPanelPreset = 'custom';
+    settings.wallPanelCategory = wpCategoryInput.value;
+    applyAndPersist();
+  });
+  wpTextInputs.forEach((inp, idx) => {
+    inp?.addEventListener('input', () => {
+      settings.wallPanelPreset = 'custom';
+      const next = Array.isArray(settings.wallPanelTexts)
+        ? [...settings.wallPanelTexts]
+        : [...DEFAULT_WALL_PANEL_CONFIG.wallPanelTexts];
+      next[idx] = inp.value;
+      settings.wallPanelTexts = next;
+      applyAndPersist();
+    });
+  });
+  btnCamWallPanels?.addEventListener('click', () => {
+    onFocusWallPanels?.();
+  });
+  btnWpResetService?.addEventListener('click', () => {
+    settings.wallPanelPreset = 'service';
+    settings.wallPanelCategory = WALL_PANEL_PRESETS.service.category;
+    settings.wallPanelTexts = [...WALL_PANEL_PRESETS.service.items];
+    applyAndPersist();
+  });
+
   btnReturnPodium.addEventListener('click', () => {
     onReturnPodium?.();
   });
 
   btnResetDefaults.addEventListener('click', () => {
-    settings = { ...DEFAULT_SETTINGS };
+    settings = {
+      ...DEFAULT_SETTINGS,
+      wallPanelTexts: [...DEFAULT_WALL_PANEL_CONFIG.wallPanelTexts],
+    };
     applyAndPersist();
   });
 
@@ -478,5 +851,7 @@ export function createSystemCustomizer({ windowEl, onApply, onReturnPodium, onFo
     openTab: (tabKey) => selectTab(tabKey),
     setRoomLayout: (layoutId) => applyLayoutChange(layoutId),
     toggleMeetingQuick: () => applyLayoutChange(settings.roomLayout === 'work' ? 'boardroom' : 'work'),
+    setHubMode: (mode) => applyHubMode(mode),
+    toggleSpaceMode: () => applyHubMode(settings.hubMode === 'space' ? 'software' : 'space'),
   };
 }

@@ -71,13 +71,32 @@ export const OPS_BOARD_THEMES = {
     textMuted: '#fcd34d',
     isLight: false,
   },
+  space: {
+    id: 'space',
+    label: '🚀 Không gian',
+    bg: '#020614',
+    sideBg: '#03081a',
+    cardBg: 'rgba(6, 15, 36, 0.92)',
+    subCardBg: 'rgba(12, 26, 58, 0.78)',
+    brightCardBg: '#0c1936',
+    brightText: '#e0f2fe',
+    headerBg: 'rgba(5, 13, 30, 0.95)',
+    accent: '#22d3ee',
+    border: 'rgba(34, 211, 238, 0.42)',
+    grid: 'rgba(34, 211, 238, 0.1)',
+    text: '#f0f9ff',
+    textMuted: '#7dd3fc',
+    isLight: false,
+  },
 };
 
 export const OPS_BOARD_MODES = [
   { id: 'sdlc', label: 'SDLC 6 Bước' },
+  { id: 'space', label: '🚀 Vũ trụ & Quỹ đạo' },
   { id: 'meeting', label: 'Họp & Nghị sự' },
   { id: 'kpi', label: 'KPI Tổng quan' },
   { id: 'kanban', label: 'Kanban Lớn' },
+  { id: 'media', label: 'Trình Chiếu Ảnh' },
 ];
 
 export const DEFAULT_OPS_BOARD_CONFIG = {
@@ -94,7 +113,57 @@ export const DEFAULT_OPS_BOARD_CONFIG = {
   opsShowDeptGrid: true,
   opsBrightness: 100,
   opsTextScale: 1,
+  opsScreenStyle: 'flat', // 'flat' | 'curved' | 'cinema'
+  opsWallScale: 1, // 0.88 | 1 | 1.12
+  opsFrameColor: '#11151d',
+  opsUseCustomColors: false,
+  opsBgColor: '#030812',
+  opsAccentColor: '#38bdf8',
+  opsTextColor: '#f8fafc',
+  opsShowBrandSign: true,
+  opsBrandStyle: 'neon', // 'neon' | 'white-red' | 'gold'
+  opsShowClock: true,
+  opsShowMarquee: false,
+  opsMarqueeText: 'CHÀO MỪNG ĐẾN VỚI MRT SOFT HUB • 19 AI AGENTS ĐANG VẬN HÀNH 24/7 • SLA 99.98%',
+  opsImageDataUrl: '',
+  opsImageFit: 'contain', // 'contain' | 'cover'
 };
+
+function isHexLight(hex) {
+  const clean = String(hex || '').replace('#', '');
+  if (clean.length !== 6) return false;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return (r * 0.299 + g * 0.587 + b * 0.114) > 155;
+}
+
+function resolveTheme(boardCfg) {
+  const base = OPS_BOARD_THEMES[boardCfg?.opsTheme] || OPS_BOARD_THEMES.cyber;
+  if (!boardCfg?.opsUseCustomColors) return base;
+
+  const bg = boardCfg.opsBgColor || base.bg;
+  const accent = boardCfg.opsAccentColor || base.accent;
+  const text = boardCfg.opsTextColor || base.text;
+  const isLight = isHexLight(bg);
+  return {
+    ...base,
+    id: 'custom',
+    bg,
+    sideBg: bg,
+    cardBg: isLight ? 'rgba(255, 255, 255, 0.92)' : 'rgba(8, 17, 31, 0.86)',
+    subCardBg: isLight ? 'rgba(241, 245, 249, 0.9)' : 'rgba(15, 23, 42, 0.72)',
+    brightCardBg: isLight ? '#ffffff' : '#e8eef5',
+    brightText: '#0f172a',
+    headerBg: isLight ? '#ffffff' : 'rgba(8, 19, 36, 0.92)',
+    accent,
+    border: accent,
+    grid: isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(255, 255, 255, 0.08)',
+    text,
+    textMuted: isLight ? '#475569' : '#cbd5e1',
+    isLight,
+  };
+}
 
 function drawCornerBrackets(ctx, x, y, w, h, color, len = 18, lw = 2.5) {
   ctx.strokeStyle = color;
@@ -128,9 +197,9 @@ function drawCardFrame(ctx, x, y, w, h, accent = '#38bdf8', bg = 'rgba(8, 17, 31
  * Left LED Panel (512 x 680): Active Project, 6-Stage SDLC Tracker & Live Console Logs
  */
 function renderLeftPanel(ctx, w, h, t, alertMode, simState, agentState, _supremeOrder, boardCfg) {
-  const th = OPS_BOARD_THEMES[boardCfg?.opsTheme] || OPS_BOARD_THEMES.cyber;
+  const th = resolveTheme(boardCfg);
   const sc = Number(boardCfg?.opsTextScale) || 1;
-  const accent = alertMode ? '#f43f5e' : th.id === 'white-red' ? th.accent : simState?.currentDept?.color || th.accent;
+  const accent = alertMode ? '#f43f5e' : th.id === 'white-red' || th.id === 'custom' ? th.accent : simState?.currentDept?.color || th.accent;
   const proj = simState?.project;
   const projName = proj?.name || 'SmartPOS Bán Hàng';
   const platforms = proj?.platforms || ['android', 'windows'];
@@ -146,17 +215,28 @@ function renderLeftPanel(ctx, w, h, t, alertMode, simState, agentState, _supreme
   const pad = 22;
   const innerW = w - pad * 2;
 
-  // 1. Project Header & Platform Chips
+  const isSpace = boardCfg?.opsMode === 'space';
+
+  // 1. Project / Mission Header & Chips
   drawCardFrame(ctx, pad, pad, innerW, 118, accent, th.cardBg, th.border);
   ctx.fillStyle = accent;
   ctx.font = `bold ${Math.round(12 * sc)}px Consolas, monospace`;
-  ctx.fillText(boardCfg?.opsMode === 'meeting' ? 'MEETING BRIEFING TARGET' : 'ACTIVE SOFTWARE PROJECT', pad + 14, pad + 24);
+  ctx.fillText(
+    isSpace
+      ? 'ACTIVE ORBITAL MISSION'
+      : boardCfg?.opsMode === 'meeting'
+        ? 'MEETING BRIEFING TARGET'
+        : 'ACTIVE SOFTWARE PROJECT',
+    pad + 14,
+    pad + 24
+  );
   ctx.fillStyle = th.text;
   ctx.font = `bold ${Math.round(19 * sc)}px Segoe UI, sans-serif`;
-  ctx.fillText(projName.slice(0, 30), pad + 14, pad + 54);
+  ctx.fillText((isSpace ? 'MRT-ORION VII (LEO-421)' : projName).slice(0, 30), pad + 14, pad + 54);
 
+  const chipList = isSpace ? ['LEO 421KM', 'DSN LINK', 'ORION-AI'] : platforms;
   let bx = pad + 14;
-  platforms.forEach((p) => {
+  chipList.forEach((p) => {
     const label = p.toUpperCase();
     const bw = label.length * 10 + 18;
     ctx.fillStyle = th.subCardBg;
@@ -170,19 +250,32 @@ function renderLeftPanel(ctx, w, h, t, alertMode, simState, agentState, _supreme
     bx += bw + 8;
   });
 
-  // 2. 6-Stage Vertical SDLC Pipeline Tracker
+  // 2. 6-Stage Vertical Pipeline / Launch Flight Tracker
   const pipeY = pad + 132;
   const pipeH = 310;
   drawCardFrame(ctx, pad, pipeY, innerW, pipeH, accent, th.cardBg, th.border);
   ctx.fillStyle = accent;
   ctx.font = `bold ${Math.round(13 * sc)}px Segoe UI, sans-serif`;
-  ctx.fillText('QUY TRÌNH 6 GIAI ĐOẠN (SDLC PIPELINE)', pad + 14, pipeY + 24);
+  ctx.fillText(
+    isSpace ? 'LAUNCH & ORBITAL FLIGHT TIMELINE' : 'QUY TRÌNH 6 GIAI ĐOẠN (SDLC PIPELINE)',
+    pad + 14,
+    pipeY + 24
+  );
+
+  const spacePhases = [
+    '1. Kiểm tra Bệ phóng',
+    '2. Đánh lửa & Rời bệ',
+    '3. Max-Q & Tách tầng',
+    '4. Nhập Quỹ đạo LEO',
+    '5. Ghép nối Trạm Vũ trụ',
+    '6. Giám sát Sâu DSN',
+  ];
 
   DEPARTMENTS.forEach((dept, idx) => {
     const ry = pipeY + 42 + idx * 43;
     const st = simState ? simState.stageStatus[idx] : idx === 0 ? 'active' : 'pending';
     const pct = st === 'done' ? 1 : st === 'active' ? simState?.stageProgress || 0.3 : 0;
-    const rowCol = st === 'done' ? '#10b981' : st === 'active' ? (th.id === 'white-red' ? th.accent : dept.color) : '#64748b';
+    const rowCol = st === 'done' ? '#10b981' : st === 'active' ? (th.id === 'white-red' ? th.accent : isSpace ? '#22d3ee' : dept.color) : '#64748b';
 
     ctx.fillStyle = st === 'active' ? th.subCardBg : th.cardBg;
     ctx.fillRect(pad + 14, ry, innerW - 28, 36);
@@ -192,11 +285,13 @@ function renderLeftPanel(ctx, w, h, t, alertMode, simState, agentState, _supreme
 
     ctx.fillStyle = th.text;
     ctx.font = `bold ${Math.round(13 * sc)}px Segoe UI, sans-serif`;
-    ctx.fillText(dept.name, pad + 24, ry + 18);
+    ctx.fillText(isSpace ? spacePhases[idx] : dept.name, pad + 24, ry + 18);
 
     ctx.fillStyle = rowCol;
     ctx.font = 'bold 11px Consolas, monospace';
-    const badge = st === 'done' ? 'DONE 100%' : st === 'active' ? `${Math.round(pct * 100)}%` : 'WAIT';
+    const badge = isSpace
+      ? (st === 'done' ? 'GO 100%' : st === 'active' ? `${Math.round(pct * 100)}%` : 'HOLD')
+      : (st === 'done' ? 'DONE 100%' : st === 'active' ? `${Math.round(pct * 100)}%` : 'WAIT');
     ctx.fillText(badge, pad + innerW - 94, ry + 18);
 
     // Progress bar inside row
@@ -212,11 +307,18 @@ function renderLeftPanel(ctx, w, h, t, alertMode, simState, agentState, _supreme
   drawCardFrame(ctx, pad, logY, innerW, logH, accent, th.cardBg, th.border);
   ctx.fillStyle = accent;
   ctx.font = `bold ${Math.round(13 * sc)}px Segoe UI, sans-serif`;
-  ctx.fillText('LIVE EXECUTION CONSOLE', pad + 14, logY + 24);
+  ctx.fillText(isSpace ? 'FLIGHT TELEMETRY STREAM' : 'LIVE EXECUTION CONSOLE', pad + 14, logY + 24);
 
-  const logs = (simState?.activeLogs || []).slice(-5);
+  const spaceLogs = [
+    '[TELEM] LOX / CH4 TANK PRESSURE NOMINAL',
+    '[GNC  ] ORBITAL INCLINATION 51.64 DEG LOCKED',
+    '[DSN  ] HA NOI - HOUSTON - KOUROU LINK -78 dBm',
+    '[THERM] CABIN TEMP 21.4 C • O2 20.9% NOMINAL',
+    alertMode ? '[WARN ] ANOMALY DETECTED — CONTINGENCY MODE' : '[FLIGHT] ALL STATIONS GO FOR ORBIT OPS',
+  ];
+  const logs = isSpace ? spaceLogs : (simState?.activeLogs || []).slice(-5);
   logs.forEach((line, idx) => {
-    const isErr = line.includes('TICKET') || alertMode;
+    const isErr = line.includes('TICKET') || line.includes('WARN') || alertMode;
     ctx.fillStyle = isErr ? '#f59e0b' : th.isLight ? '#1e293b' : '#cbd5e1';
     ctx.font = '11.5px Consolas, monospace';
     ctx.fillText(line.slice(0, 56), pad + 14, logY + 46 + idx * 22);
@@ -256,13 +358,17 @@ function drawTopBanner(ctx, w, th, sc, primary, alertMode, simState, supremeOrde
 
   const customTitle = (boardCfg?.opsTitle || '').trim();
   const modeDefaultTitle =
-    boardCfg?.opsMode === 'meeting'
-      ? `PHIÊN HỌP ĐIỀU HÀNH // ${projName.toUpperCase()}`
-      : boardCfg?.opsMode === 'kpi'
-        ? `BẢNG KPI VẬN HÀNH // ${projName.toUpperCase()}`
-        : boardCfg?.opsMode === 'kanban'
-          ? `KANBAN TOÀN CÔNG TY // ${projName.toUpperCase()}`
-          : `MRT SOFT HUB // ${projName.toUpperCase()}`;
+    boardCfg?.opsMode === 'space'
+      ? 'MRT SPACE COMMAND // CHIẾN DỊCH QUỸ ĐẠO MRT-ORION VII'
+      : boardCfg?.opsMode === 'meeting'
+        ? `PHIÊN HỌP ĐIỀU HÀNH // ${projName.toUpperCase()}`
+        : boardCfg?.opsMode === 'kpi'
+          ? `BẢNG KPI VẬN HÀNH // ${projName.toUpperCase()}`
+          : boardCfg?.opsMode === 'kanban'
+            ? `KANBAN TOÀN CÔNG TY // ${projName.toUpperCase()}`
+            : boardCfg?.opsMode === 'media'
+              ? `TRÌNH CHIẾU & SỰ KIỆN // ${projName.toUpperCase()}`
+              : `MRT SOFT HUB // ${projName.toUpperCase()}`;
   const headline = customTitle ? customTitle.toUpperCase() : modeDefaultTitle;
 
   ctx.fillStyle = th.text;
@@ -277,30 +383,49 @@ function drawTopBanner(ctx, w, th, sc, primary, alertMode, simState, supremeOrde
   ctx.fillStyle = alertMode ? '#fb7185' : th.text;
   ctx.font = `bold ${Math.round(15 * sc)}px Consolas, monospace`;
   const pillLabel =
-    boardCfg?.opsMode === 'meeting'
-      ? '● CHẾ ĐỘ HỌP • LEADER MRT CHỦ TRÌ'
-      : `● BƯỚC ${activeIdx + 1}/6: ${(simState?.currentDept?.shortName || '').toUpperCase()}`;
+    boardCfg?.opsMode === 'space'
+      ? '● FLIGHT STATUS: ALL SYSTEMS GO'
+      : boardCfg?.opsMode === 'meeting'
+        ? '● CHẾ ĐỘ HỌP • LEADER MRT CHỦ TRÌ'
+        : boardCfg?.opsMode === 'media'
+          ? '● CHẾ ĐỘ TRÌNH CHIẾU HD'
+          : `● BƯỚC ${activeIdx + 1}/6: ${(simState?.currentDept?.shortName || '').toUpperCase()}`;
   ctx.fillText(alertMode ? '● ALERT P1 DETECTED' : pillLabel.slice(0, 31), pillX + 14, 58);
 
+  const showClock = boardCfg?.opsShowClock !== false;
+  const subMaxX = showClock ? 1720 : 1880;
   const customSub = (boardCfg?.opsSubtitle || '').trim();
   if (supremeOrder?.prompt) {
     ctx.fillStyle = 'rgba(245, 158, 11, 0.2)';
-    ctx.fillRect(1180, 34, 700, 36);
+    ctx.fillRect(1180, 34, subMaxX - 1180, 36);
     ctx.strokeStyle = '#f59e0b';
-    ctx.strokeRect(1180, 34, 700, 36);
+    ctx.strokeRect(1180, 34, subMaxX - 1180, 36);
     ctx.fillStyle = th.isLight ? '#92400e' : '#fde68a';
     ctx.font = 'bold 15px Segoe UI, sans-serif';
-    ctx.fillText(`★ LỆNH TỐI CAO: ${supremeOrder.prompt.slice(0, 56)}`, 1196, 58);
+    ctx.fillText(`★ LỆNH TỐI CAO: ${supremeOrder.prompt.slice(0, showClock ? 42 : 56)}`, 1194, 58);
   } else {
     ctx.fillStyle = th.textMuted;
-    ctx.font = `${Math.round(15 * sc)}px Consolas, monospace`;
+    ctx.font = `${Math.round(14.5 * sc)}px Consolas, monospace`;
     ctx.fillText(
       customSub
-        ? customSub.slice(0, 62)
-        : `19 AI AGENTS  |  PHIÊN BẢN: ${simState?.version || 'v1.0.0'}  |  BẢO HÀNH: ${proj?.warrantyMonths || 24} THÁNG`,
-      1185,
+        ? customSub.slice(0, showClock ? 46 : 62)
+        : `19 AI AGENTS | ${simState?.version || 'v1.0.0'} | BH ${proj?.warrantyMonths || 24}T`,
+      1182,
       58
     );
+  }
+
+  if (showClock) {
+    const timeStr = new Date().toLocaleTimeString('vi-VN', { hour12: false });
+    ctx.fillStyle = th.subCardBg;
+    ctx.fillRect(1734, 34, 146, 36);
+    ctx.strokeStyle = primary;
+    ctx.strokeRect(1734, 34, 146, 36);
+    ctx.fillStyle = primary;
+    ctx.font = 'bold 18px Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(timeStr, 1807, 59);
+    ctx.textAlign = 'left';
   }
 }
 
@@ -573,14 +698,330 @@ function renderKanbanCenterPanel(ctx, w, h, t, alertMode, simState, boardCfg, th
   });
 }
 
+function renderMediaCenterPanel(ctx, w, h, t, alertMode, simState, boardCfg, th, sc, primary, customImg) {
+  const boxX = 30;
+  const boxY = 94;
+  const boxW = w - 60;
+  const boxH = h - 148;
+  drawCardFrame(ctx, boxX, boxY, boxW, boxH, primary, th.cardBg, th.border);
+
+  if (customImg && customImg.complete && customImg.naturalWidth > 0) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(boxX + 6, boxY + 6, boxW - 12, boxH - 12);
+    ctx.clip();
+
+    const iw = customImg.naturalWidth;
+    const ih = customImg.naturalHeight;
+    const fitCover = boardCfg?.opsImageFit === 'cover';
+    const scale = fitCover
+      ? Math.max((boxW - 12) / iw, (boxH - 12) / ih)
+      : Math.min((boxW - 24) / iw, (boxH - 24) / ih);
+    const dw = iw * scale;
+    const dh = ih * scale;
+    const dx = boxX + (boxW - dw) / 2;
+    const dy = boxY + (boxH - dh) / 2;
+    ctx.drawImage(customImg, dx, dy, dw, dh);
+    ctx.restore();
+    return;
+  }
+
+  // Fallback Executive Welcome / Presentation Slide
+  const proj = simState?.project;
+  const overallPct = Math.round((simState?.overallProgress ?? 0.1) * 100);
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = primary;
+  ctx.font = `bold ${Math.round(20 * sc)}px Consolas, monospace`;
+  ctx.fillText('MÀN HÌNH TRÌNH CHIẾU & THÔNG BÁO SỰ KIỆN', w / 2, 165);
+
+  ctx.fillStyle = th.text;
+  ctx.font = `900 ${Math.round(48 * sc)}px Segoe UI, sans-serif`;
+  const mainTitle = (boardCfg?.opsTitle || '').trim() || proj?.name || 'MRT SOFT HUB — AI SOFTWARE FACTORY';
+  ctx.fillText(mainTitle.toUpperCase().slice(0, 38), w / 2, 236);
+
+  ctx.fillStyle = th.textMuted;
+  ctx.font = `${Math.round(22 * sc)}px Segoe UI, sans-serif`;
+  const subTxt =
+    (boardCfg?.opsSubtitle || '').trim() ||
+    `Tiến độ hiện tại: ${overallPct}% • Đội ngũ 19 AI Agents • SLA 99.98%`;
+  ctx.fillText(subTxt.slice(0, 74), w / 2, 286);
+
+  const lines = (boardCfg?.opsAgenda || DEFAULT_OPS_BOARD_CONFIG.opsAgenda)
+    .split(/\r?\n/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 4);
+
+  lines.forEach((ln, idx) => {
+    const ry = 332 + idx * 54;
+    ctx.fillStyle = th.subCardBg;
+    ctx.fillRect(w / 2 - 540, ry, 1080, 44);
+    ctx.strokeStyle = th.border;
+    ctx.strokeRect(w / 2 - 540, ry, 1080, 44);
+    ctx.fillStyle = th.text;
+    ctx.font = `bold ${Math.round(18 * sc)}px Segoe UI, sans-serif`;
+    ctx.fillText(ln.slice(0, 78), w / 2, ry + 28);
+  });
+
+  ctx.fillStyle = primary;
+  ctx.font = 'bold 14px Consolas, monospace';
+  ctx.fillText('Mở tab 📺 Bảng VH → bấm "📁 Tải ảnh lên LED" để trình chiếu ảnh / slide trực tiếp', w / 2, boxY + boxH - 22);
+  ctx.textAlign = 'left';
+}
+
+function drawMarqueeTicker(ctx, w, h, t, boardCfg, th, primary) {
+  if (!boardCfg?.opsShowMarquee) return;
+  const text = (boardCfg.opsMarqueeText || DEFAULT_OPS_BOARD_CONFIG.opsMarqueeText).trim();
+  if (!text) return;
+
+  const barY = h - 40;
+  ctx.fillStyle = th.id === 'white-red' ? primary : '#0b1528';
+  ctx.fillRect(16, barY, w - 32, 28);
+  ctx.strokeStyle = primary;
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(16, barY, w - 32, 28);
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(22, barY, w - 44, 28);
+  ctx.clip();
+
+  ctx.font = 'bold 15px Consolas, monospace';
+  ctx.fillStyle = th.id === 'white-red' ? '#ffffff' : primary;
+  const full = `${text}   ★   ${text}   ★   `;
+  const m = ctx.measureText(full).width / 2 || 800;
+  const offset = (t * 110) % m;
+  ctx.fillText(full, 24 - offset, barY + 19);
+  ctx.fillText(full, 24 - offset + m * 2, barY + 19);
+  ctx.restore();
+}
+
+function renderSpaceCenterPanel(ctx, w, h, t, alertMode, simState, _agentState, _boardCfg, th, sc, primary) {
+  const accent = alertMode ? '#fb7185' : '#22d3ee';
+
+  // Left: Orbital Ground-Track World Map (1160 x 540)
+  const mapX = 30;
+  const mapY = 92;
+  const mapW = 1140;
+  const mapH = 540;
+  drawCardFrame(ctx, mapX, mapY, mapW, mapH, accent, th.cardBg, th.border);
+
+  ctx.fillStyle = accent;
+  ctx.font = `bold ${Math.round(16 * sc)}px Consolas, monospace`;
+  ctx.fillText('ORBITAL GROUND TRACK • MRT-ORION VII & DEEP SPACE TELEMETRY MAP', mapX + 20, mapY + 28);
+
+  const plotX = mapX + 20;
+  const plotY = mapY + 46;
+  const plotW = mapW - 40;
+  const plotH = mapH - 96;
+
+  // Map ocean backdrop + lat/lon grid
+  ctx.fillStyle = '#030b1e';
+  ctx.fillRect(plotX, plotY, plotW, plotH);
+  ctx.strokeStyle = 'rgba(34, 211, 238, 0.14)';
+  ctx.lineWidth = 1;
+  for (let gx = plotX; gx <= plotX + plotW; gx += plotW / 12) {
+    ctx.beginPath();
+    ctx.moveTo(gx, plotY);
+    ctx.lineTo(gx, plotY + plotH);
+    ctx.stroke();
+  }
+  for (let gy = plotY; gy <= plotY + plotH; gy += plotH / 6) {
+    ctx.beginPath();
+    ctx.moveTo(plotX, gy);
+    ctx.lineTo(plotX + plotW, gy);
+    ctx.stroke();
+  }
+
+  // Stylized world continent outlines mapped to plotX..plotX+plotW, plotY..plotY+plotH
+  const worldPolys = [
+    [[0.12, 0.18], [0.24, 0.15], [0.29, 0.28], [0.23, 0.44], [0.16, 0.42], [0.11, 0.28]],
+    [[0.23, 0.49], [0.31, 0.54], [0.33, 0.72], [0.28, 0.88], [0.24, 0.8], [0.22, 0.62]],
+    [[0.44, 0.18], [0.55, 0.16], [0.57, 0.3], [0.47, 0.33], [0.44, 0.27]],
+    [[0.45, 0.38], [0.56, 0.4], [0.59, 0.56], [0.54, 0.8], [0.49, 0.78], [0.46, 0.58]],
+    [[0.56, 0.15], [0.81, 0.14], [0.89, 0.28], [0.83, 0.46], [0.73, 0.52], [0.64, 0.46], [0.58, 0.35]],
+    [[0.77, 0.62], [0.88, 0.64], [0.89, 0.82], [0.8, 0.84], [0.76, 0.72]],
+  ];
+  ctx.fillStyle = 'rgba(20, 184, 166, 0.22)';
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.58)';
+  ctx.lineWidth = 2;
+  for (const poly of worldPolys) {
+    ctx.beginPath();
+    poly.forEach(([nx, ny], idx) => {
+      const px = plotX + nx * plotW;
+      const py = plotY + ny * plotH;
+      if (idx === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Sine-wave orbital ground track
+  const phase = t * 0.22;
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  for (let i = 0; i <= 120; i++) {
+    const u = i / 120;
+    const px = plotX + u * plotW;
+    const py = plotY + plotH * (0.5 - 0.32 * Math.sin(u * Math.PI * 2 + phase));
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+
+  // Secondary orbit
+  ctx.strokeStyle = 'rgba(129, 140, 248, 0.65)';
+  ctx.setLineDash([7, 6]);
+  ctx.beginPath();
+  for (let i = 0; i <= 120; i++) {
+    const u = i / 120;
+    const px = plotX + u * plotW;
+    const py = plotY + plotH * (0.5 + 0.26 * Math.sin(u * Math.PI * 2 - phase * 0.7));
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Ground Stations
+  const stations = [
+    [0.74, 0.41, 'HÀ NỘI DSN', '#fbbf24'],
+    [0.22, 0.34, 'HOUSTON MCC', '#34d399'],
+    [0.31, 0.51, 'KOUROU', '#38bdf8'],
+    [0.85, 0.34, 'TANEGASHIMA', '#38bdf8'],
+  ];
+  for (const [sx, sy, label, col] of stations) {
+    const px = plotX + sx * plotW;
+    const py = plotY + sy * plotH;
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.arc(px, py, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.font = 'bold 12px Consolas, monospace';
+    ctx.fillText(label, px + 10, py + 4);
+  }
+
+  // Active Spacecraft Markers moving along sine ground track
+  const u1 = (t * 0.055) % 1;
+  const satX = plotX + u1 * plotW;
+  const satY = plotY + plotH * (0.5 - 0.32 * Math.sin(u1 * Math.PI * 2 + phase));
+  const footprintR = 52 + Math.sin(t * 3) * 6;
+  ctx.strokeStyle = 'rgba(34, 211, 238, 0.55)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(satX, satY, footprintR, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = '#22d3ee';
+  ctx.beginPath();
+  ctx.arc(satX, satY, 8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 13px Consolas, monospace';
+  ctx.fillText('MRT-ORION VII', satX + 14, satY - 8);
+
+  const u2 = (u1 + 0.42) % 1;
+  const s2x = plotX + u2 * plotW;
+  const s2y = plotY + plotH * (0.5 + 0.26 * Math.sin(u2 * Math.PI * 2 - phase * 0.7));
+  ctx.fillStyle = '#a78bfa';
+  ctx.beginPath();
+  ctx.arc(s2x, s2y, 6.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillText('MRT-SAT-01', s2x + 10, s2y - 6);
+
+  ctx.fillStyle = th.textMuted;
+  ctx.font = '13px Consolas, monospace';
+  ctx.fillText('INCLINATION: 51.64°  •  ORBIT PERIOD: 92.8 MIN  •  SOLAR ARRAY: 142 kW NOMINAL', plotX, mapY + mapH - 18);
+
+  // Right Column: Live Flight Telemetry & 6 Flight Control Consoles (700 x 540)
+  const rightX = mapX + mapW + 20;
+  const rightW = w - rightX - 30;
+  drawCardFrame(ctx, rightX, mapY, rightW, 252, accent, th.cardBg, th.border);
+  ctx.fillStyle = accent;
+  ctx.font = `bold ${Math.round(15 * sc)}px Consolas, monospace`;
+  ctx.fillText('SPACECRAFT TELEMETRY', rightX + 18, mapY + 28);
+
+  const altVal = (421.4 + Math.sin(t * 0.6) * 0.9).toFixed(1);
+  const velVal = Math.round(27580 + Math.cos(t * 0.8) * 14).toLocaleString('vi-VN');
+  const fuelPct = Math.max(64, Math.round(92 - (simState?.overallProgress || 0.2) * 18));
+  const stats = [
+    ['VẬN TỐC QUỸ ĐẠO', `${velVal} km/h`, '#22d3ee'],
+    ['ĐỘ CAO HIỆN TẠI', `${altVal} km`, '#38bdf8'],
+    ['NHIÊN LIỆU LOX/CH4', `${fuelPct}% NOMINAL`, '#10b981'],
+    ['GIA TỐC TRỌNG LỰC', `${(1.02 + Math.sin(t * 1.1) * 0.02).toFixed(2)} G`, '#a78bfa'],
+  ];
+  const cw = (rightW - 50) / 2;
+  stats.forEach(([lbl, val, col], idx) => {
+    const colIdx = idx % 2;
+    const rowIdx = Math.floor(idx / 2);
+    const bx = rightX + 18 + colIdx * (cw + 14);
+    const by = mapY + 46 + rowIdx * 96;
+    ctx.fillStyle = th.subCardBg;
+    ctx.fillRect(bx, by, cw, 84);
+    ctx.strokeStyle = th.border;
+    ctx.strokeRect(bx, by, cw, 84);
+    ctx.fillStyle = th.textMuted;
+    ctx.font = 'bold 11.5px Consolas, monospace';
+    ctx.fillText(lbl, bx + 12, by + 26);
+    ctx.fillStyle = col;
+    ctx.font = `bold ${Math.round(22 * sc)}px Consolas, monospace`;
+    ctx.fillText(val, bx + 12, by + 62);
+  });
+
+  // Flight Control Director Consoles GO / NO-GO Matrix
+  const fcY = mapY + 268;
+  const fcH = mapH - 268;
+  drawCardFrame(ctx, rightX, fcY, rightW, fcH, accent, th.cardBg, th.border);
+  ctx.fillStyle = accent;
+  ctx.font = `bold ${Math.round(15 * sc)}px Consolas, monospace`;
+  ctx.fillText('FLIGHT CONTROL POSITIONS (GO / NO-GO)', rightX + 18, fcY + 28);
+
+  const consoles = [
+    ['FLIGHT', 'Flight Director (MRT)'],
+    ['FIDO', 'Quỹ đạo & Đánh lửa'],
+    ['GUIDO', 'Dẫn đường & Tách tầng'],
+    ['EECOM', 'Điện & Hệ thống Sống'],
+    ['CAPCOM', 'Liên lạc Phi hành đoàn'],
+    ['INCO', 'Telemetry & Mạng DSN'],
+  ];
+  const fcW = (rightW - 50) / 2;
+  consoles.forEach(([code, role], idx) => {
+    const cIdx = idx % 2;
+    const rIdx = Math.floor(idx / 2);
+    const fx = rightX + 18 + cIdx * (fcW + 14);
+    const fy = fcY + 46 + rIdx * 70;
+    ctx.fillStyle = th.subCardBg;
+    ctx.fillRect(fx, fy, fcW, 58);
+    ctx.strokeStyle = alertMode && idx === 3 ? '#f43f5e' : '#10b981';
+    ctx.strokeRect(fx, fy, fcW, 58);
+
+    ctx.fillStyle = th.text;
+    ctx.font = 'bold 14px Consolas, monospace';
+    ctx.fillText(code, fx + 12, fy + 24);
+    ctx.fillStyle = th.textMuted;
+    ctx.font = '12px Segoe UI, sans-serif';
+    ctx.fillText(role, fx + 12, fy + 44);
+
+    const statusTxt = alertMode && idx === 3 ? 'CHECK' : 'GO';
+    ctx.fillStyle = alertMode && idx === 3 ? '#f43f5e' : '#10b981';
+    ctx.font = 'bold 14px Consolas, monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(`● ${statusTxt}`, fx + fcW - 12, fy + 24);
+    ctx.textAlign = 'left';
+  });
+}
+
 /**
- * Center Hero Panel (1920 x 675): Software Factory Core + Customizable Modes (SDLC / Meeting / KPI / Kanban)
+ * Center Hero Panel (1920 x 675): Software Factory Core + Customizable Modes (SDLC / Space / Meeting / KPI / Kanban / Media)
  */
-function renderCenterPanel(ctx, w, h, t, alertMode, simState, agentState, supremeOrder, boardCfg) {
-  const th = OPS_BOARD_THEMES[boardCfg?.opsTheme] || OPS_BOARD_THEMES.cyber;
+function renderCenterPanel(ctx, w, h, t, alertMode, simState, agentState, supremeOrder, boardCfg, customImg) {
+  const th = resolveTheme(boardCfg);
   const sc = Number(boardCfg?.opsTextScale) || 1;
   const deptColor = simState?.currentDept?.color || th.accent;
-  const primary = alertMode ? '#fb7185' : th.id === 'white-red' ? th.accent : deptColor;
+  const primary = alertMode ? '#fb7185' : th.id === 'white-red' || th.id === 'custom' ? th.accent : deptColor;
   const proj = simState?.project;
   const activeIdx = simState?.stageIndex ?? 0;
   const overallPct = Math.round((simState?.overallProgress ?? 0.1) * 100);
@@ -595,16 +1036,29 @@ function renderCenterPanel(ctx, w, h, t, alertMode, simState, agentState, suprem
 
   drawTopBanner(ctx, w, th, sc, primary, alertMode, simState, supremeOrder, boardCfg);
 
+  if (boardCfg?.opsMode === 'space') {
+    renderSpaceCenterPanel(ctx, w, h, t, alertMode, simState, agentState, boardCfg, th, sc, primary);
+    drawMarqueeTicker(ctx, w, h, t, boardCfg, th, primary);
+    return;
+  }
   if (boardCfg?.opsMode === 'meeting') {
     renderMeetingCenterPanel(ctx, w, h, t, alertMode, simState, agentState, supremeOrder, boardCfg, th, sc, primary);
+    drawMarqueeTicker(ctx, w, h, t, boardCfg, th, primary);
     return;
   }
   if (boardCfg?.opsMode === 'kpi') {
     renderKpiCenterPanel(ctx, w, h, t, alertMode, simState, boardCfg, th, sc, primary);
+    drawMarqueeTicker(ctx, w, h, t, boardCfg, th, primary);
     return;
   }
   if (boardCfg?.opsMode === 'kanban') {
     renderKanbanCenterPanel(ctx, w, h, t, alertMode, simState, boardCfg, th, sc, primary);
+    drawMarqueeTicker(ctx, w, h, t, boardCfg, th, primary);
+    return;
+  }
+  if (boardCfg?.opsMode === 'media') {
+    renderMediaCenterPanel(ctx, w, h, t, alertMode, simState, boardCfg, th, sc, primary, customImg);
+    drawMarqueeTicker(ctx, w, h, t, boardCfg, th, primary);
     return;
   }
 
@@ -966,15 +1420,17 @@ function renderCenterPanel(ctx, w, h, t, alertMode, simState, agentState, suprem
     ctx.font = '12px Segoe UI, sans-serif';
     ctx.fillText(detail, latX + 122, py + 19);
   });
+
+  drawMarqueeTicker(ctx, w, h, t, boardCfg, th, primary);
 }
 
 /**
  * Right LED Panel (700 x 680): Distribution Packages, 6-Column Kanban, Warranty SLA Desk
  */
 function renderRightPanel(ctx, w, h, t, alertMode, simState, _agentState, _supremeOrder, boardCfg) {
-  const th = OPS_BOARD_THEMES[boardCfg?.opsTheme] || OPS_BOARD_THEMES.cyber;
+  const th = resolveTheme(boardCfg);
   const sc = Number(boardCfg?.opsTextScale) || 1;
-  const accent = alertMode ? '#fb7185' : th.id === 'white-red' ? th.accent : simState?.currentDept?.color || th.accent;
+  const accent = alertMode ? '#fb7185' : th.id === 'white-red' || th.id === 'custom' ? th.accent : simState?.currentDept?.color || th.accent;
   ctx.fillStyle = th.sideBg;
   ctx.fillRect(0, 0, w, h);
 
@@ -987,6 +1443,94 @@ function renderRightPanel(ctx, w, h, t, alertMode, simState, _agentState, _supre
   const innerW = w - pad * 2;
   const gap = 14;
   const cardH = (h - pad * 2 - gap * 2) / 3;
+
+  if (boardCfg?.opsMode === 'space') {
+    // 1. Spacecraft Subsystems Health
+    let cy = pad;
+    drawCardFrame(ctx, pad, cy, innerW, cardH, accent, th.cardBg, th.border);
+    ctx.fillStyle = accent;
+    ctx.font = `bold ${Math.round(14 * sc)}px Segoe UI, sans-serif`;
+    ctx.fillText('PHÂN HỆ TÀU VŨ TRỤ & TRẠM QUỸ ĐẠO', pad + 14, cy + 24);
+
+    const subsystems = [
+      ['ĐẨY CHÍNH', 'RAPTOR-X • 100%'],
+      ['SỰ SỐNG ECLSS', 'O2 20.9% • 101 kPa'],
+      ['PIN MẶT TRỜI', '142.4 kW CHARGING'],
+      ['KHIÊN NHIỆT', 'PICA-X • READY'],
+      ['KA-BAND LINK', '1.8 Gbps LOCK'],
+    ];
+    subsystems.forEach(([k, v], idx) => {
+      const sy = cy + 44 + idx * 30;
+      ctx.fillStyle = '#10b981';
+      ctx.font = 'bold 12px Consolas, monospace';
+      ctx.fillText('[GO   ]', pad + 16, sy + 12);
+      ctx.fillStyle = th.text;
+      ctx.font = 'bold 13px Consolas, monospace';
+      ctx.fillText(k, pad + 88, sy + 12);
+      ctx.fillStyle = accent;
+      ctx.textAlign = 'right';
+      ctx.fillText(v, pad + innerW - 16, sy + 12);
+      ctx.textAlign = 'left';
+    });
+
+    // 2. Real-time Signal Waveform
+    cy += cardH + gap;
+    drawCardFrame(ctx, pad, cy, innerW, cardH, accent, th.cardBg, th.border);
+    ctx.fillStyle = accent;
+    ctx.font = `bold ${Math.round(14 * sc)}px Segoe UI, sans-serif`;
+    ctx.fillText('BIỂU ĐỒ SÓNG TÍN HIỆU DEEP SPACE NETWORK', pad + 14, cy + 24);
+
+    const waveX = pad + 16;
+    const waveW = innerW - 32;
+    const waveY = cy + cardH * 0.56;
+    ctx.strokeStyle = 'rgba(34, 211, 238, 0.25)';
+    ctx.beginPath();
+    ctx.moveTo(waveX, waveY);
+    ctx.lineTo(waveX + waveW, waveY);
+    ctx.stroke();
+
+    ctx.strokeStyle = alertMode ? '#f43f5e' : '#22d3ee';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    for (let x = 0; x <= waveW; x += 6) {
+      const u = x / waveW;
+      const amp = Math.sin(u * 18 + t * 5.2) * 28 + Math.cos(u * 7 - t * 3.1) * 14;
+      const px = waveX + x;
+      const py = waveY + amp;
+      if (x === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+
+    // 3. DSN Antenna Dishes & Deep Space Relay
+    cy += cardH + gap;
+    drawCardFrame(ctx, pad, cy, innerW, cardH, accent, th.cardBg, th.border);
+    ctx.fillStyle = accent;
+    ctx.font = `bold ${Math.round(14 * sc)}px Segoe UI, sans-serif`;
+    ctx.fillText('TRẠM ANTEN MẠNG KHÔNG GIAN SÂU (DSN)', pad + 14, cy + 24);
+
+    const dsnCards = [
+      ['HÀ NỘI DSN', 'SNR 42.8 dB', '#10b981'],
+      ['GOLDSTONE', '70M DISH OK', accent],
+      ['MADRID', 'STANDBY', '#34d399'],
+    ];
+    const dW = (innerW - 28 - 16) / 3;
+    dsnCards.forEach(([lbl, val, col], idx) => {
+      const mx = pad + 14 + idx * (dW + 8);
+      const my = cy + 44;
+      ctx.fillStyle = th.subCardBg;
+      ctx.fillRect(mx, my, dW, 78);
+      ctx.strokeStyle = th.border;
+      ctx.strokeRect(mx, my, dW, 78);
+      ctx.fillStyle = th.textMuted;
+      ctx.font = 'bold 11.5px Consolas, monospace';
+      ctx.fillText(lbl, mx + 10, my + 26);
+      ctx.fillStyle = col;
+      ctx.font = 'bold 15px Consolas, monospace';
+      ctx.fillText(val, mx + 10, my + 54);
+    });
+    return;
+  }
 
   // 1. Release & Distribution Packages (bright card)
   let cy = pad;
@@ -1152,9 +1696,19 @@ export function createLedWall(materials) {
 
   const panels = [];
 
-  // Glowing 3D LED Sign (customizable brand name & accent) mounted above the giant LED video wall
+  // Glowing 3D LED Sign (customizable brand name, accent & style) mounted above the giant LED video wall
   let currentBrandName = 'MRT SOFT HUB';
   let currentBrandColor = '#38bdf8';
+  let currentBrandStyle = 'neon';
+
+  const frameMat = new THREE.MeshStandardMaterial({
+    color: 0x11151d,
+    roughness: 0.45,
+    metalness: 0.32,
+  });
+
+  const signGroup = new THREE.Group();
+  group.add(signGroup);
 
   const signCanvas = document.createElement('canvas');
   signCanvas.width = 1400;
@@ -1171,18 +1725,18 @@ export function createLedWall(materials) {
 
   const signHousing = new THREE.Mesh(
     new THREE.BoxGeometry(signW + 0.14, signH + 0.1, 0.1),
-    materials.matteBlack
+    frameMat
   );
   signHousing.position.set(signX, signY, wallZ - 0.04);
   signHousing.castShadow = true;
-  group.add(signHousing);
+  signGroup.add(signHousing);
 
   const trimMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
   const topTrim = new THREE.Mesh(new THREE.BoxGeometry(signW + 0.14, 0.018, 0.11), trimMat);
   topTrim.position.set(signX, signY + signH / 2 + 0.048, wallZ - 0.036);
   const botTrim = new THREE.Mesh(new THREE.BoxGeometry(signW + 0.14, 0.018, 0.11), trimMat);
   botTrim.position.set(signX, signY - signH / 2 - 0.048, wallZ - 0.036);
-  group.add(topTrim, botTrim);
+  signGroup.add(topTrim, botTrim);
 
   const signMat = new THREE.MeshStandardMaterial({
     map: signTex,
@@ -1194,47 +1748,81 @@ export function createLedWall(materials) {
   });
   const signFace = new THREE.Mesh(new THREE.PlaneGeometry(signW, signH), signMat);
   signFace.position.set(signX, signY, wallZ + 0.014);
-  group.add(signFace);
+  signGroup.add(signFace);
 
   const signLight = new THREE.PointLight(0x38bdf8, 0.35, 6, 1.5);
   signLight.position.set(signX, signY, wallZ + 0.65);
-  group.add(signLight);
+  signGroup.add(signLight);
 
-  function renderBrandSign(text, accentColor) {
+  function renderBrandSign(text, accentColor, brandStyle = currentBrandStyle) {
     currentBrandName = (text || 'MRT SOFT HUB').toUpperCase().slice(0, 22);
     currentBrandColor = accentColor || '#38bdf8';
+    currentBrandStyle = brandStyle || 'neon';
 
-    sCtx.fillStyle = '#060c18';
-    sCtx.fillRect(0, 0, 1400, 160);
+    if (currentBrandStyle === 'white-red') {
+      sCtx.fillStyle = '#ffffff';
+      sCtx.fillRect(0, 0, 1400, 160);
+      drawCornerBrackets(sCtx, 14, 12, 1372, 136, '#dc2626', 28, 5);
+      sCtx.save();
+      sCtx.textAlign = 'center';
+      sCtx.textBaseline = 'middle';
+      const fontSize = currentBrandName.length > 14 ? 66 : 84;
+      sCtx.font = `900 ${fontSize}px Segoe UI, system-ui, sans-serif`;
+      sCtx.fillStyle = '#dc2626';
+      sCtx.fillText(currentBrandName, 700, 82);
+      sCtx.restore();
+      trimMat.color.set('#dc2626');
+      signLight.color.set('#dc2626');
+    } else if (currentBrandStyle === 'gold') {
+      sCtx.fillStyle = '#120d08';
+      sCtx.fillRect(0, 0, 1400, 160);
+      drawCornerBrackets(sCtx, 18, 14, 1364, 132, '#f59e0b', 28, 4.5);
+      sCtx.save();
+      sCtx.textAlign = 'center';
+      sCtx.textBaseline = 'middle';
+      const fontSize = currentBrandName.length > 14 ? 66 : 84;
+      sCtx.font = `900 ${fontSize}px Segoe UI, system-ui, sans-serif`;
+      sCtx.shadowColor = '#f59e0b';
+      sCtx.shadowBlur = 24;
+      sCtx.fillStyle = '#fde68a';
+      sCtx.fillText(currentBrandName, 700, 82);
+      sCtx.restore();
+      trimMat.color.set('#f59e0b');
+      signLight.color.set('#f59e0b');
+    } else {
+      sCtx.fillStyle = '#060c18';
+      sCtx.fillRect(0, 0, 1400, 160);
 
-    sCtx.fillStyle = 'rgba(56, 189, 248, 0.08)';
-    for (let gx = 16; gx < 1400; gx += 16) {
-      for (let gy = 12; gy < 160; gy += 16) {
-        sCtx.fillRect(gx, gy, 3, 3);
+      sCtx.fillStyle = 'rgba(56, 189, 248, 0.08)';
+      for (let gx = 16; gx < 1400; gx += 16) {
+        for (let gy = 12; gy < 160; gy += 16) {
+          sCtx.fillRect(gx, gy, 3, 3);
+        }
       }
+
+      drawCornerBrackets(sCtx, 18, 14, 1364, 132, currentBrandColor, 28, 4);
+
+      sCtx.save();
+      sCtx.textAlign = 'center';
+      sCtx.textBaseline = 'middle';
+      const fontSize = currentBrandName.length > 14 ? 66 : 84;
+      sCtx.font = `900 ${fontSize}px Segoe UI, system-ui, sans-serif`;
+      sCtx.shadowColor = currentBrandColor;
+      sCtx.shadowBlur = 26;
+      sCtx.fillStyle = currentBrandColor;
+      sCtx.fillText(currentBrandName, 700, 82);
+      sCtx.shadowBlur = 10;
+      sCtx.fillStyle = '#f8fafc';
+      sCtx.fillText(currentBrandName, 700, 82);
+      sCtx.restore();
+
+      trimMat.color.set(currentBrandColor);
+      signLight.color.set(currentBrandColor);
     }
 
-    drawCornerBrackets(sCtx, 18, 14, 1364, 132, currentBrandColor, 28, 4);
-
-    sCtx.save();
-    sCtx.textAlign = 'center';
-    sCtx.textBaseline = 'middle';
-    const fontSize = currentBrandName.length > 14 ? 66 : 84;
-    sCtx.font = `900 ${fontSize}px Segoe UI, system-ui, sans-serif`;
-    sCtx.shadowColor = currentBrandColor;
-    sCtx.shadowBlur = 26;
-    sCtx.fillStyle = currentBrandColor;
-    sCtx.fillText(currentBrandName, 700, 82);
-    sCtx.shadowBlur = 10;
-    sCtx.fillStyle = '#f8fafc';
-    sCtx.fillText(currentBrandName, 700, 82);
-    sCtx.restore();
-
     signTex.needsUpdate = true;
-    trimMat.color.set(currentBrandColor);
-    signLight.color.set(currentBrandColor);
   }
-  renderBrandSign(currentBrandName, currentBrandColor);
+  renderBrandSign(currentBrandName, currentBrandColor, currentBrandStyle);
 
   let opsBoardCfg = { ...DEFAULT_OPS_BOARD_CONFIG };
   let lastElapsed = 0;
@@ -1243,25 +1831,31 @@ export function createLedWall(materials) {
   let lastAgentState = null;
   let lastSupremeOrder = null;
   let currentNightFactor = 0;
+  let lastImageDataUrl = '';
+  let loadedCustomImg = null;
 
   for (const cfg of panelConfigs) {
     const canvas = document.createElement('canvas');
     canvas.width = cfg.cw;
     canvas.height = cfg.ch;
     const ctx = canvas.getContext('2d');
-    cfg.render(ctx, cfg.cw, cfg.ch, 0, false, null, null, null, opsBoardCfg);
+    cfg.render(ctx, cfg.cw, cfg.ch, 0, false, null, null, null, opsBoardCfg, null);
 
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 8;
 
+    const panelGroup = new THREE.Group();
+    panelGroup.position.set(cfg.x, centerY, wallZ);
+    group.add(panelGroup);
+
     const frameDepth = 0.14;
     const frameW = cfg.w + 0.1;
     const frameH = panelH + 0.1;
-    const housing = new THREE.Mesh(new THREE.BoxGeometry(frameW, frameH, frameDepth), materials.matteBlack);
-    housing.position.set(cfg.x, centerY, wallZ - frameDepth / 2);
+    const housing = new THREE.Mesh(new THREE.BoxGeometry(frameW, frameH, frameDepth), frameMat);
+    housing.position.set(0, 0, -frameDepth / 2);
     housing.castShadow = true;
-    group.add(housing);
+    panelGroup.add(housing);
 
     const screenMat = new THREE.MeshStandardMaterial({
       map: texture,
@@ -1272,7 +1866,7 @@ export function createLedWall(materials) {
       metalness: 0.05,
     });
     const screenMesh = new THREE.Mesh(new THREE.PlaneGeometry(cfg.w, panelH), screenMat);
-    screenMesh.position.set(cfg.x, centerY, wallZ + 0.006);
+    screenMesh.position.set(0, 0, 0.006);
     screenMesh.userData = {
       interactable: true,
       kind: 'LED VIDEO WALL',
@@ -1285,10 +1879,10 @@ export function createLedWall(materials) {
       focusTarget: cfg.focusTarget,
       getMetrics: cfg.getMetrics,
     };
-    group.add(screenMesh);
+    panelGroup.add(screenMesh);
     interactables.push(screenMesh);
 
-    panels.push({ cfg, ctx, texture, screenMat, housing, screenMesh });
+    panels.push({ cfg, ctx, texture, screenMat, housing, screenMesh, panelGroup });
   }
 
   function redrawPanels() {
@@ -1302,21 +1896,77 @@ export function createLedWall(materials) {
         lastSimState,
         lastAgentState,
         lastSupremeOrder,
-        opsBoardCfg
+        opsBoardCfg,
+        loadedCustomImg
       );
       p.texture.needsUpdate = true;
     }
   }
 
+  function applyPhysicalLayout() {
+    frameMat.color.set(opsBoardCfg.opsFrameColor || '#11151d');
+    signGroup.visible = opsBoardCfg.opsShowBrandSign !== false;
+
+    const s = THREE.MathUtils.clamp(Number(opsBoardCfg.opsWallScale) || 1, 0.8, 1.18);
+    const style = opsBoardCfg.opsScreenStyle || 'flat';
+
+    const leftPanel = panels.find((p) => p.cfg.id === 'led-left');
+    const centerPanel = panels.find((p) => p.cfg.id === 'led-center');
+    const rightPanel = panels.find((p) => p.cfg.id === 'led-right');
+
+    if (style === 'cinema') {
+      if (leftPanel) leftPanel.panelGroup.visible = false;
+      if (rightPanel) rightPanel.panelGroup.visible = false;
+      if (centerPanel) {
+        centerPanel.panelGroup.visible = true;
+        centerPanel.panelGroup.position.set(0, centerY, wallZ + 0.08);
+        centerPanel.panelGroup.rotation.y = 0;
+        centerPanel.panelGroup.scale.set(1.36 * s, 1.12 * s, 1);
+      }
+      signGroup.position.set(0, style === 'cinema' ? 0.16 : 0, 0);
+      return;
+    }
+
+    signGroup.position.set(0, 0, 0);
+    if (leftPanel) leftPanel.panelGroup.visible = opsBoardCfg.opsShowLeft !== false;
+    if (rightPanel) rightPanel.panelGroup.visible = opsBoardCfg.opsShowRight !== false;
+
+    if (style === 'curved') {
+      if (centerPanel) {
+        centerPanel.panelGroup.visible = true;
+        centerPanel.panelGroup.position.set(-0.38, centerY, wallZ);
+        centerPanel.panelGroup.rotation.y = 0;
+        centerPanel.panelGroup.scale.set(s, s, 1);
+      }
+      if (leftPanel) {
+        leftPanel.panelGroup.position.set(-5.48, centerY, wallZ + 0.34);
+        leftPanel.panelGroup.rotation.y = THREE.MathUtils.degToRad(16);
+        leftPanel.panelGroup.scale.set(s, s, 1);
+      }
+      if (rightPanel) {
+        rightPanel.panelGroup.position.set(5.15, centerY, wallZ + 0.44);
+        rightPanel.panelGroup.rotation.y = -THREE.MathUtils.degToRad(16);
+        rightPanel.panelGroup.scale.set(s, s, 1);
+      }
+    } else {
+      for (const p of panels) {
+        p.panelGroup.position.set(p.cfg.x, centerY, wallZ);
+        p.panelGroup.rotation.y = 0;
+        p.panelGroup.scale.set(s, s, 1);
+      }
+    }
+  }
+
   function applyEmissiveBrightness() {
     const brightMult = THREE.MathUtils.clamp((Number(opsBoardCfg.opsBrightness) || 100) / 100, 0.5, 1.65);
-    const th = OPS_BOARD_THEMES[opsBoardCfg.opsTheme] || OPS_BOARD_THEMES.cyber;
+    const th = resolveTheme(opsBoardCfg);
     const lightDamp = th.isLight ? 0.78 : 1.0;
     const intensity = THREE.MathUtils.lerp(1.06, 1.42, currentNightFactor) * brightMult * lightDamp;
     for (const p of panels) {
       p.screenMat.emissiveIntensity = intensity;
     }
-    signMat.emissiveIntensity = THREE.MathUtils.lerp(1.38, 2.2, currentNightFactor);
+    signMat.emissiveIntensity =
+      (currentBrandStyle === 'white-red' ? 0.75 : THREE.MathUtils.lerp(1.38, 2.2, currentNightFactor));
     signLight.intensity = THREE.MathUtils.lerp(0.35, 1.4, currentNightFactor);
   }
 
@@ -1340,8 +1990,8 @@ export function createLedWall(materials) {
     applyEmissiveBrightness();
   }
 
-  function setBrandSign(text, accentColor) {
-    renderBrandSign(text, accentColor);
+  function setBrandSign(text, accentColor, brandStyle) {
+    renderBrandSign(text, accentColor, brandStyle);
   }
 
   function setOpsBoardConfig(cfg = {}) {
@@ -1350,18 +2000,27 @@ export function createLedWall(materials) {
       ...opsBoardCfg,
       ...cfg,
     };
-    const leftPanel = panels.find((p) => p.cfg.id === 'led-left');
-    const rightPanel = panels.find((p) => p.cfg.id === 'led-right');
-    if (leftPanel) {
-      const show = opsBoardCfg.opsShowLeft !== false;
-      leftPanel.housing.visible = show;
-      leftPanel.screenMesh.visible = show;
+
+    const nextImgUrl = opsBoardCfg.opsImageDataUrl || '';
+    if (nextImgUrl !== lastImageDataUrl) {
+      lastImageDataUrl = nextImgUrl;
+      if (nextImgUrl) {
+        const img = new Image();
+        img.onload = () => {
+          loadedCustomImg = img;
+          redrawPanels();
+        };
+        img.src = nextImgUrl;
+      } else {
+        loadedCustomImg = null;
+      }
     }
-    if (rightPanel) {
-      const show = opsBoardCfg.opsShowRight !== false;
-      rightPanel.housing.visible = show;
-      rightPanel.screenMesh.visible = show;
+
+    if (cfg.opsBrandStyle && cfg.opsBrandStyle !== currentBrandStyle) {
+      renderBrandSign(currentBrandName, currentBrandColor, cfg.opsBrandStyle);
     }
+
+    applyPhysicalLayout();
     applyEmissiveBrightness();
     redrawPanels();
   }

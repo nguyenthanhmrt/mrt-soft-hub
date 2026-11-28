@@ -250,8 +250,61 @@ function paintWindowSky(ctx, w, h, nightFactor) {
   }
 }
 
+function paintWindowSpace(ctx, w, h) {
+  // Deep orbital cosmos vista
+  const bg = ctx.createLinearGradient(0, 0, w, h);
+  bg.addColorStop(0, '#02040d');
+  bg.addColorStop(0.55, '#071128');
+  bg.addColorStop(1, '#0c2348');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, w, h);
+
+  // Subtle purple & cyan nebula
+  const neb = ctx.createRadialGradient(w * 0.25, h * 0.28, 10, w * 0.25, h * 0.28, 280);
+  neb.addColorStop(0, 'rgba(139, 92, 246, 0.28)');
+  neb.addColorStop(0.5, 'rgba(56, 189, 248, 0.14)');
+  neb.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = neb;
+  ctx.fillRect(0, 0, w, h);
+
+  // Stars
+  for (let i = 0; i < 160; i++) {
+    const sx = ((i * 211 + 17) % (w - 16)) + 8;
+    const sy = ((i * 113 + 29) % (h - 90)) + 8;
+    const r = (i % 5 === 0) ? 2.1 : 1.1;
+    ctx.fillStyle = i % 7 === 0 ? '#7dd3fc' : '#f8fafc';
+    ctx.beginPath();
+    ctx.arc(sx, sy, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Curved glowing Earth limb along bottom right
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(w * 0.62, h * 2.15, h * 1.48, 0, Math.PI * 2);
+  const earthGrad = ctx.createLinearGradient(0, h * 0.55, 0, h);
+  earthGrad.addColorStop(0, '#38bdf8');
+  earthGrad.addColorStop(0.18, '#0284c7');
+  earthGrad.addColorStop(1, '#082f49');
+  ctx.fillStyle = earthGrad;
+  ctx.fill();
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = 'rgba(125, 211, 252, 0.72)';
+  ctx.stroke();
+  ctx.restore();
+
+  // Orbital station silhouette
+  ctx.fillStyle = '#cbd5e1';
+  ctx.fillRect(w * 0.68, h * 0.26, 92, 8);
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillRect(w * 0.69, h * 0.2, 22, 42);
+  ctx.fillRect(w * 0.74, h * 0.2, 22, 42);
+}
+
 export function createBiophilicDecor(materials) {
   const group = new THREE.Group();
+  const greeneryGroup = new THREE.Group();
+  group.add(greeneryGroup);
 
   // 1. Warm Light-Oak Wood-Slat Accent Panels flanking the Giant LED Wall on the Back Wall
   const feltMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 });
@@ -267,14 +320,14 @@ export function createBiophilicDecor(materials) {
     const midX = (zone.xStart + zone.xEnd) / 2;
     const felt = new THREE.Mesh(new THREE.BoxGeometry(zoneW, slatH, 0.016), feltMat);
     felt.position.set(midX, 0.1 + slatH / 2, -6.985);
-    group.add(felt);
+    greeneryGroup.add(felt);
 
     for (let x = zone.xStart + 0.06; x <= zone.xEnd - 0.04; x += 0.125) {
       const slat = new THREE.Mesh(slatGeo, materials.oakWood);
       slat.position.set(x, 0.1 + slatH / 2, -6.96);
       slat.castShadow = true;
       slat.receiveShadow = true;
-      group.add(slat);
+      greeneryGroup.add(slat);
     }
   }
 
@@ -288,7 +341,7 @@ export function createBiophilicDecor(materials) {
   for (const [px, py, pz, sc, seed] of cornerPlants) {
     const plant = buildIndoorPlant(materials, sc, seed);
     plant.position.set(px, py, pz);
-    group.add(plant);
+    greeneryGroup.add(plant);
   }
 
   // 3. 3 Living Green Vertical Garden Walls (zero collision with clocks, lockers, or glass door)
@@ -301,10 +354,10 @@ export function createBiophilicDecor(materials) {
     const garden = buildLivingWall(lw.w, lw.h, materials, lw.seed);
     garden.position.set(lw.x, lw.y, lw.z);
     garden.rotation.y = lw.rotY;
-    group.add(garden);
+    greeneryGroup.add(garden);
   }
 
-  // 4. Panoramic Daylight Sky & City Window on Left Forward Wall (x = -8.94, z = 4.65)
+  // 4. Panoramic Sky / Orbital Space Observation Window on Left Forward Wall (x = -8.94, z = 4.65)
   const winW = 3.5;
   const winH = 3.0;
   const winCanvas = document.createElement('canvas');
@@ -350,7 +403,26 @@ export function createBiophilicDecor(materials) {
   group.add(winGroup);
 
   let lastBucket = -1;
+  let lastNightVal = 0;
+  let isSpaceMode = false;
+
+  function redrawWindow() {
+    if (isSpaceMode) {
+      paintWindowSpace(winCtx, winCanvas.width, winCanvas.height);
+      winTex.needsUpdate = true;
+      winMat.emissiveIntensity = 0.95;
+      return;
+    }
+    paintWindowSky(winCtx, winCanvas.width, winCanvas.height, lastNightVal);
+    winTex.needsUpdate = true;
+  }
+
   function setLightingMode(nightFactor) {
+    lastNightVal = nightFactor;
+    if (isSpaceMode) {
+      winMat.emissiveIntensity = 0.95;
+      return;
+    }
     winMat.emissiveIntensity = THREE.MathUtils.lerp(0.95, 0.52, nightFactor);
     // Redraw window sky smoothly in 20 quantized steps during transition
     const bucket = Math.round(nightFactor * 20);
@@ -361,5 +433,17 @@ export function createBiophilicDecor(materials) {
     }
   }
 
-  return { group, setLightingMode };
+  function setPlantsVisible(visible) {
+    greeneryGroup.visible = Boolean(visible);
+  }
+
+  function setSpaceMode(enabled) {
+    const next = Boolean(enabled);
+    if (isSpaceMode === next) return;
+    isSpaceMode = next;
+    lastBucket = -1;
+    redrawWindow();
+  }
+
+  return { group, setLightingMode, setPlantsVisible, setSpaceMode };
 }

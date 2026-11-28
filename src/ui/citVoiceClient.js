@@ -1,5 +1,5 @@
 import {
-  AI_MODEL_CATALOG,
+  getAllModels,
   GEMINI_TTS_MODELS,
   GEMINI_VOICE_CATALOG,
   getAgentAssignment,
@@ -223,7 +223,7 @@ export function createCitVoiceController({
       const genderBadge = assign.gender === 'female' ? '♀ Nữ' : '♂ Nam';
       const deptLabel = p.stationIndex === LEADER_STATION_IDX ? 'Điều hành' : p.dept.shortName;
 
-      const modelOpts = AI_MODEL_CATALOG.map(
+      const modelOpts = getAllModels().map(
         (m) => `<option value="${m.id}" ${m.id === assign.modelId ? 'selected' : ''}>${m.name}</option>`
       ).join('');
 

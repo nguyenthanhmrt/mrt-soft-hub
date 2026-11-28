@@ -389,10 +389,15 @@ export function createRoom(materials) {
     materials.downlightGlow.emissive.copy(dlDay).lerp(dlNight, nightFactor);
 
     biophilic.setLightingMode(nightFactor);
+    roomDecor.setLightingMode(nightFactor);
   }
 
   function setBiophilicVisible(visible) {
-    biophilic.group.visible = Boolean(visible);
+    biophilic.setPlantsVisible(Boolean(visible));
+  }
+
+  function setSpaceMode(enabled) {
+    biophilic.setSpaceMode(Boolean(enabled));
   }
 
   function applySpaceTheme(themeCfg) {
@@ -440,9 +445,11 @@ export function createRoom(materials) {
 
   return {
     group,
+    interactables: roomDecor.interactables,
     updateClocks,
     setLightingMode,
     setBiophilicVisible,
+    setSpaceMode,
     applySpaceTheme,
     applyCustomColors,
     applyDecorConfig,

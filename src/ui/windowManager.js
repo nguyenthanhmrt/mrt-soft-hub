@@ -167,6 +167,12 @@ export function initWindowControls() {
       expandTitle: 'Mở rộng Màn hình Báo cáo Tiến độ',
     },
     {
+      el: document.getElementById('ai-models-window'),
+      btn: document.getElementById('btn-min-aim'),
+      collapseTitle: 'Thu nhỏ bảng Model AI',
+      expandTitle: 'Mở rộng bảng Model AI',
+    },
+    {
       el: document.querySelector('.hud-controls'),
       btn: document.getElementById('btn-min-controls'),
       collapseTitle: 'Thu nhỏ thanh điều khiển',
@@ -206,6 +212,12 @@ export function initWindowControls() {
   const reportHandle = reportWin?.querySelector('.report-header');
   if (reportWin && reportHandle) {
     makeDraggable(reportWin, reportHandle);
+  }
+
+  const aimWin = document.getElementById('ai-models-window');
+  const aimHandle = aimWin?.querySelector('.aim-header');
+  if (aimWin && aimHandle) {
+    makeDraggable(aimWin, aimHandle);
   }
 
   const tickerEl = document.getElementById('agent-ticker');

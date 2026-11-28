@@ -536,6 +536,36 @@ export function createLeaderMrt(materials) {
     }
   }
 
+  function setOutfitStyle(styleId = 'classic', customCfg = {}) {
+    if (styleId === 'light') {
+      suitMat.color.setHex(0xe2e8f0);
+      shirtMat.color.setHex(0xffffff);
+      tieMat.color.setHex(0x0284c7);
+      tieMat.emissive.setHex(0x0369a1);
+    } else if (styleId === 'white-uniform') {
+      suitMat.color.setHex(0xf1f5f9);
+      shirtMat.color.setHex(0xffffff);
+      tieMat.color.setHex(0xdc2626);
+      tieMat.emissive.setHex(0xb91c1c);
+    } else if (styleId === 'pastel-dept') {
+      suitMat.color.setHex(0xf5f5f4);
+      shirtMat.color.setHex(0xffffff);
+      tieMat.color.setHex(0xf59e0b);
+      tieMat.emissive.setHex(0xd97706);
+    } else if (styleId === 'custom') {
+      suitMat.color.set(customCfg.outfitShirtColor || '#f1f5f9');
+      shirtMat.color.setHex(0xffffff);
+      const tieCol = customCfg.accent || '#0284c7';
+      tieMat.color.set(tieCol);
+      tieMat.emissive.set(tieCol);
+    } else {
+      suitMat.color.setHex(0x0f172a);
+      shirtMat.color.setHex(0xf8fafc);
+      tieMat.color.setHex(0xf59e0b);
+      tieMat.emissive.setHex(0xd97706);
+    }
+  }
+
   return {
     group,
     interactables: [hitMesh],
@@ -546,6 +576,7 @@ export function createLeaderMrt(materials) {
     isAutoWalkEnabled,
     setWalkSpeed,
     getLiveCameraView,
+    setOutfitStyle,
     update,
   };
 }

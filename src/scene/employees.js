@@ -1,5 +1,45 @@
 import * as THREE from 'three';
 
+export const OUTFIT_PRESETS = {
+  classic: {
+    id: 'classic',
+    label: 'Công sở tối',
+    pants: 0x1e242c,
+  },
+  light: {
+    id: 'light',
+    label: 'Trang phục màu sáng',
+    pants: 0xcbd5e1,
+    shirts: [
+      0xf8fafc, 0xe0f2fe, 0xf1f5f9,
+      0xe0e7ff, 0xf8fafc, 0xfce7f3,
+      0xd1fae5, 0xf1f5f9, 0xecfeff,
+      0xdbeafe, 0xf8fafc, 0xe0f2fe,
+      0xfef3c7, 0xfdf2f8, 0xfef9c3,
+      0xccfbf1, 0xf8fafc, 0xe0f2fe,
+    ],
+  },
+  'white-uniform': {
+    id: 'white-uniform',
+    label: 'Đồng phục trắng',
+    shirt: 0xf8fafc,
+    pants: 0x94a3b8,
+  },
+  'pastel-dept': {
+    id: 'pastel-dept',
+    label: 'Pastel theo phòng',
+    pants: 0xe7e5e4,
+    deptShirts: {
+      intake: 0x7dd3fc,
+      planning: 0xc4b5fd,
+      build: 0x93c5fd,
+      testing: 0xfde68a,
+      release: 0x6ee7b7,
+      warranty: 0x99f6e4,
+    },
+  },
+};
+
 export function makeDeptBadgeTexture(dept, status, progress) {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
@@ -280,6 +320,8 @@ export function createStylizedEmployee(empSpec, deptColorHex) {
     headGroup,
     leftForearm,
     rightForearm,
+    shirtMat,
+    pantsMat,
     badgeMat,
     empSpec,
     phase,
@@ -423,6 +465,30 @@ export function createEmployeeSystem(deptAnchors, employeeRigs, stationWorldPosi
     for (const z of zones) {
       if (z.strip) z.strip.visible = show;
       if (z.pad) z.pad.visible = show;
+    }
+  }
+
+  function setOutfitStyle(styleId = 'classic', customCfg = {}) {
+    for (const rig of employeeRigs) {
+      const idx = rig.empSpec.stationIndex;
+      if (styleId === 'custom') {
+        rig.shirtMat.color.set(customCfg.outfitShirtColor || '#f8fafc');
+        rig.pantsMat.color.set(customCfg.outfitPantsColor || '#cbd5e1');
+      } else if (styleId === 'light') {
+        const shirts = OUTFIT_PRESETS.light.shirts;
+        rig.shirtMat.color.setHex(shirts[idx % shirts.length]);
+        rig.pantsMat.color.setHex(OUTFIT_PRESETS.light.pants);
+      } else if (styleId === 'white-uniform') {
+        rig.shirtMat.color.setHex(OUTFIT_PRESETS['white-uniform'].shirt);
+        rig.pantsMat.color.setHex(OUTFIT_PRESETS['white-uniform'].pants);
+      } else if (styleId === 'pastel-dept') {
+        const deptHex = OUTFIT_PRESETS['pastel-dept'].deptShirts[rig.empSpec.deptId] || 0xe0f2fe;
+        rig.shirtMat.color.setHex(deptHex);
+        rig.pantsMat.color.setHex(OUTFIT_PRESETS['pastel-dept'].pants);
+      } else {
+        rig.shirtMat.color.setHex(rig.empSpec.shirt);
+        rig.pantsMat.color.setHex(OUTFIT_PRESETS.classic.pants);
+      }
     }
   }
 
@@ -582,5 +648,5 @@ export function createEmployeeSystem(deptAnchors, employeeRigs, stationWorldPosi
     }
   }
 
-  return { group, update, setBubblesVisible, setMeetingMode, setFloorZonesVisible };
+  return { group, update, setBubblesVisible, setMeetingMode, setFloorZonesVisible, setOutfitStyle };
 }

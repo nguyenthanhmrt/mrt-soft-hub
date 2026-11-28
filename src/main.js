@@ -6,6 +6,7 @@ import { createLedWall } from './scene/ledWall.js';
 import { createWorkstations } from './scene/workstations.js';
 import { createSurveillanceSystem } from './scene/surveillance.js';
 import { createLeaderMrt } from './scene/leaderMrt.js';
+import { createSpaceCenter } from './scene/spaceCenter.js';
 import {
   DEPARTMENTS,
   PROJECT_TEMPLATES,
@@ -13,7 +14,7 @@ import {
 } from './sim/softwareCompany.js';
 import { createAgentNetwork, LEADER_STATION_IDX } from './sim/agentNetwork.js';
 import {
-  AI_MODEL_CATALOG,
+  getAllModels,
   getAgentAssignment,
   updateAgentAssignment,
   filterVoicesByGender,
@@ -27,6 +28,7 @@ import { createSystemCustomizer } from './ui/customizer.js';
 import { createCitVoiceController } from './ui/citVoiceClient.js';
 import { createReportScreen } from './ui/reportScreen.js';
 import { createScreenZoomViewer } from './ui/screenZoom.js';
+import { createAiModelAdvisor } from './ui/modelAdvisor.js';
 import {
   fetchFactoryStatus,
   fetchFactoryProjects,
@@ -129,6 +131,8 @@ const supremeHistoryEl = document.getElementById('supreme-history');
 const btnYoutube = document.getElementById('btn-youtube');
 const btnVoice = document.getElementById('btn-voice');
 const voiceWindowEl = document.getElementById('voice-window');
+const btnAiModels = document.getElementById('btn-ai-models');
+const aiModelsWindowEl = document.getElementById('ai-models-window');
 const btnReport = document.getElementById('btn-report');
 const reportWindowEl = document.getElementById('report-window');
 const btnAgentSpeak = document.getElementById('btn-agent-speak');
@@ -139,6 +143,8 @@ const selInspectorVoice = document.getElementById('sel-inspector-voice');
 const btnSettings = document.getElementById('btn-settings');
 const btnMeetingMode = document.getElementById('btn-meeting-mode');
 const meetingModeLabel = document.getElementById('meeting-mode-label');
+const btnSpaceMode = document.getElementById('btn-space-mode');
+const spaceModeLabel = document.getElementById('space-mode-label');
 const btnOpsBoard = document.getElementById('btn-ops-board');
 const btnZoomScreen = document.getElementById('btn-zoom-screen');
 const btnInspectorZoom = document.getElementById('btn-inspector-zoom');
@@ -239,18 +245,22 @@ const ledWall = createLedWall(materials);
 const leaderMrt = createLeaderMrt(materials);
 const workstations = createWorkstations(materials, leaderMrt.worldPos);
 const surveillance = createSurveillanceSystem(materials);
+const spaceCenter = createSpaceCenter(materials);
 
 scene.add(room.group);
 scene.add(ledWall.group);
 scene.add(leaderMrt.group);
 scene.add(workstations.group);
 scene.add(surveillance.group);
+scene.add(spaceCenter.group);
 
 const allInteractables = [
   ...ledWall.interactables,
   ...leaderMrt.interactables,
   ...workstations.interactables,
   ...surveillance.interactables,
+  ...(spaceCenter.interactables || []),
+  ...(room.interactables || []),
 ];
 const stationInteractableByIdx = new Map();
 for (const mesh of [...leaderMrt.interactables, ...workstations.interactables]) {
@@ -284,6 +294,10 @@ const PRESETS = {
   meeting: {
     pos: new THREE.Vector3(0, 3.65, 6.95),
     target: new THREE.Vector3(0, 1.05, 0.4),
+  },
+  wallPanels: {
+    pos: new THREE.Vector3(0, 2.65, 1.35),
+    target: new THREE.Vector3(0, 2.7, 7.93),
   },
 };
 
@@ -448,12 +462,36 @@ function switchDrawerTab(tabKey) {
 }
 
 let prevRoomLayout = null;
+let prevHubMode = null;
 const windowCtrl = initWindowControls();
 const customizer = createSystemCustomizer({
   windowEl: settingsWindowEl,
   onApply: (cfg) => {
+    const isSpace = cfg.hubMode === 'space';
     hudTitleEl.textContent = cfg.brandName;
-    ledWall.setBrandSign(cfg.brandName, cfg.accent);
+    if (isSpace) {
+      headerProjectNameEl.textContent = 'Hệ thống Vận hành Vũ trụ • Quỹ đạo MRT-ORION VII';
+    } else if (prevHubMode === 'space') {
+      headerProjectNameEl.textContent = sim.getState().project?.name || 'SmartPOS Bán Hàng Đa Chi Nhánh';
+    }
+
+    spaceCenter.setEnabled(isSpace);
+    room.setSpaceMode(isSpace);
+    btnSpaceMode?.classList.toggle('active', isSpace);
+    if (spaceModeLabel) {
+      spaceModeLabel.textContent = isSpace ? '🌌 Đang: Vũ trụ' : '🚀 Vũ trụ';
+    }
+
+    if (prevHubMode !== cfg.hubMode) {
+      if (isSpace) {
+        setNightMode(true);
+      } else if (prevHubMode === 'space') {
+        setNightMode(false);
+      }
+      prevHubMode = cfg.hubMode;
+    }
+
+    ledWall.setBrandSign(cfg.brandName, cfg.accent, cfg.opsBrandStyle);
     ledWall.setOpsBoardConfig(cfg);
     room.setBiophilicVisible(cfg.showPlants);
     room.applySpaceTheme(cfg.themeCfg);
@@ -465,6 +503,8 @@ const customizer = createSystemCustomizer({
     }
     workstations.setGlassVisible(cfg.showGlass);
     workstations.setBubblesVisible(cfg.showBubbles);
+    workstations.setOutfitStyle(cfg.outfitStyle, cfg);
+    leaderMrt.setOutfitStyle(cfg.outfitStyle, cfg);
     workstations.setLayoutMode(cfg.roomLayout, {
       showMeetingProps: cfg.showMeetingProps,
       showGlass: cfg.showGlass,
@@ -507,6 +547,12 @@ const customizer = createSystemCustomizer({
   },
   onFocusOpsBoard: () => {
     applyPreset('led');
+  },
+  onFocusWallPanels: () => {
+    if (flycamMode) toggleFlycamMode(false);
+    closeInspector(false);
+    setActivePresetButton('');
+    flyTo(PRESETS.wallPanels.pos, PRESETS.wallPanels.target, 0.9);
   },
 });
 customizer.init();
@@ -563,6 +609,14 @@ const citVoice = createCitVoiceController({
   },
 });
 citVoice.init();
+
+const aiModelAdvisor = createAiModelAdvisor({
+  windowEl: aiModelsWindowEl,
+  onStateChange: (st) => {
+    btnAiModels?.classList.toggle('active', st.isOpen);
+  },
+});
+aiModelAdvisor.init();
 
 let lastSupremeOrder = null;
 const supremeReceipts = [];
@@ -1355,7 +1409,7 @@ function populateInspectorAiControls(stationIndex) {
     inspectorAgentGenderEl.textContent = assign.gender === 'female' ? '♀ Nữ' : '♂ Nam';
   }
   if (selInspectorModel) {
-    selInspectorModel.innerHTML = AI_MODEL_CATALOG.map(
+    selInspectorModel.innerHTML = getAllModels().map(
       (m) => `<option value="${m.id}" ${m.id === assign.modelId ? 'selected' : ''}>${m.name}</option>`
     ).join('');
   }
@@ -1558,6 +1612,9 @@ btnSettings.addEventListener('click', () => toggleSettingsWindow());
 btnMeetingMode?.addEventListener('click', () => {
   customizer.toggleMeetingQuick();
 });
+btnSpaceMode?.addEventListener('click', () => {
+  customizer.toggleSpaceMode();
+});
 btnOpsBoard?.addEventListener('click', () => {
   toggleSettingsWindow(true, 'opsboard');
   applyPreset('led');
@@ -1581,6 +1638,7 @@ btnOpsZoomHd?.addEventListener('click', () => {
 btnCloseSettings.addEventListener('click', () => toggleSettingsWindow(false));
 btnYoutube.addEventListener('click', () => ytMini.toggle());
 btnVoice?.addEventListener('click', () => citVoice.toggle());
+btnAiModels?.addEventListener('click', () => aiModelAdvisor.toggle());
 btnReport?.addEventListener('click', () => reportScreen.toggle());
 btnInspectorYt.addEventListener('click', () => ytMini.open());
 btnFlycam.addEventListener('click', () => toggleFlycamMode());
@@ -1608,6 +1666,7 @@ window.addEventListener('keydown', (e) => {
   else if (e.key.toLowerCase() === 'p') toggleSupremeWindow();
   else if (e.key.toLowerCase() === 't') toggleSettingsWindow();
   else if (e.key.toLowerCase() === 'b') customizer.toggleMeetingQuick();
+  else if (e.key.toLowerCase() === 'u') customizer.toggleSpaceMode();
   else if (e.key.toLowerCase() === 'o') {
     toggleSettingsWindow(true, 'opsboard');
     applyPreset('led');
@@ -1617,6 +1676,7 @@ window.addEventListener('keydown', (e) => {
     screenZoom.toggle(selectedScreen?.userData?.canvas ? selectedScreen.userData : 'led-center');
   }
   else if (e.key.toLowerCase() === 'v') citVoice.toggle();
+  else if (e.key.toLowerCase() === 'a') aiModelAdvisor.toggle();
   else if (e.key.toLowerCase() === 'r') reportScreen.toggle();
   else if (e.key.toLowerCase() === 'f') toggleFlycamMode();
   else if (e.key.toLowerCase() === 'n') toggleNightMode();
@@ -1721,6 +1781,7 @@ function animate() {
   leaderMrt.update(elapsed, delta, alertMode, simState, agentState, workstations.deptAnchors, lastSupremeOrder);
   workstations.update(elapsed, delta, alertMode, simState, agentState, agentNet);
   surveillance.update(elapsed, delta, simState, currentNightFactor);
+  spaceCenter.update(elapsed, delta, alertMode, simState);
   screenZoom.update(delta);
 
   domSyncAccum += delta;

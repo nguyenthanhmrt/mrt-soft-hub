@@ -1335,6 +1335,10 @@ export function createWorkstations(materials, leaderWorldPos = null) {
     employeeSystem.setBubblesVisible(visible);
   }
 
+  function setOutfitStyle(styleId, customCfg) {
+    employeeSystem.setOutfitStyle(styleId, customCfg);
+  }
+
   return {
     group,
     interactables,
@@ -1344,5 +1348,6 @@ export function createWorkstations(materials, leaderWorldPos = null) {
     setGlassVisible,
     setBubblesVisible,
     setLayoutMode,
+    setOutfitStyle,
   };
 }
