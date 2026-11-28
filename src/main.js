@@ -41,6 +41,7 @@ import {
   pushRealProjectToGithub,
   openRealProjectFolder,
   launchRealProjectTest,
+  dispatchCloudViaLocalBridge,
 } from './ui/factoryClient.js';
 import {
   openBrowserOutputPreview,
@@ -51,6 +52,7 @@ import {
   setCloudConfig,
   listCloudReleases,
   triggerCloudBuild,
+  verifyCloudToken,
 } from './ui/cloudBuilder.js';
 
 const appEl = document.getElementById('app');
@@ -1145,7 +1147,7 @@ function showBuildCompleteToast(buildResult, projectName) {
   if (buildToastSummaryEl) {
     buildToastSummaryEl.textContent = ok
       ? `Đã đóng gói xong tại ${buildResult.projectDir}. Chọn nền tảng bên dưới để chạy test hoặc copy đường dẫn:`
-      : 'Quá trình build gặp cảnh báo/lỗi. Mở Xưởng Thật để xem chi tiết log.';
+      : buildResult.error || 'Quá trình build gặp cảnh báo/lỗi. Mở Xưởng Thật để xem chi tiết log.';
   }
 
   const outputs = buildResult.outputs || [];
@@ -1235,6 +1237,20 @@ function renderRealProjectsList() {
   }
 }
 
+let lastVerifiedCloudKey = '';
+let lastVerifiedCloudStatus = null;
+
+async function getCachedCloudTokenCheck(cCfg) {
+  const key = `${cCfg.repo}|${cCfg.token || ''}`;
+  if (key === lastVerifiedCloudKey && lastVerifiedCloudStatus) {
+    return lastVerifiedCloudStatus;
+  }
+  const status = await verifyCloudToken(cCfg);
+  lastVerifiedCloudKey = key;
+  lastVerifiedCloudStatus = status;
+  return status;
+}
+
 async function refreshFactoryState(opts = {}) {
   const fCfg = getFactoryConfig();
   const cCfg = getCloudConfig();
@@ -1296,8 +1312,15 @@ async function refreshFactoryState(opts = {}) {
     }
 
     if (status.engineMode === 'cloud') {
+      const tokenCheck = await getCachedCloudTokenCheck(cCfg);
+      const tokenPill = tokenCheck.ok
+        ? `<span class="tool-pill">✓ ${tokenCheck.message}</span>`
+        : `<span class="tool-pill off">⚠ ${tokenCheck.message}</span>`;
+      const isLocalOrigin = ['localhost', '127.0.0.1'].includes(window.location.hostname);
       factoryToolsEl.innerHTML = [
         '<span class="tool-pill">☁ GitHub Actions Cloud Build (0đ/tháng)</span>',
+        tokenPill,
+        ...(isLocalOrigin ? ['<span class="tool-pill">🖥 Có cầu nối PC Local (gh CLI)</span>'] : []),
         '<span class="tool-pill">📱 Xuất .APK + .EXE + Web trực tiếp</span>',
       ].join('');
     } else if (status.engineMode === 'browser') {
@@ -1383,18 +1406,32 @@ factoryRemoteUrlInput?.addEventListener('input', () => {
 function syncCloudInputsToStorage() {
   const repo = factoryCloudRepoInput?.value.trim() || 'nguyenthanhmrt/mrt-soft-hub';
   const token = factoryCloudTokenInput?.value.trim() || '';
-  return setCloudConfig({ repo, token });
+  const saved = setCloudConfig({ repo, token });
+  if (factoryCloudRepoInput && document.activeElement !== factoryCloudRepoInput) {
+    factoryCloudRepoInput.value = saved.repo;
+  }
+  return saved;
 }
 
-factoryCloudRepoInput?.addEventListener('change', syncCloudInputsToStorage);
+let cloudTokenVerifyTimer = null;
+factoryCloudRepoInput?.addEventListener('change', () => {
+  lastVerifiedCloudKey = '';
+  syncCloudInputsToStorage();
+  refreshFactoryState();
+});
 factoryCloudTokenInput?.addEventListener('change', syncCloudInputsToStorage);
 factoryCloudTokenInput?.addEventListener('input', () => {
+  clearTimeout(cloudTokenVerifyTimer);
   const val = factoryCloudTokenInput.value.trim();
   if (val.length >= 20) {
-    const saved = syncCloudInputsToStorage();
-    setFactoryConfig({ mode: 'cloud' });
-    appendFactoryLog(`[CLOUD] Đã tự lưu Token & chuyển sang chế độ Cloud Build (${saved.repo}).`);
-    refreshFactoryState();
+    cloudTokenVerifyTimer = setTimeout(async () => {
+      const saved = syncCloudInputsToStorage();
+      lastVerifiedCloudKey = '';
+      setFactoryConfig({ mode: 'cloud' });
+      const check = await getCachedCloudTokenCheck(saved);
+      appendFactoryLog(`[CLOUD] ${check.ok ? '✓' : '⚠'} ${check.message}`);
+      refreshFactoryState();
+    }, 450);
   }
 });
 
@@ -1410,12 +1447,12 @@ function triggerAutoReconnect() {
 window.addEventListener('focus', triggerAutoReconnect);
 window.addEventListener('online', triggerAutoReconnect);
 
-btnFactorySaveCloud?.addEventListener('click', () => {
+btnFactorySaveCloud?.addEventListener('click', async () => {
   const saved = syncCloudInputsToStorage();
+  lastVerifiedCloudKey = '';
   setFactoryConfig({ mode: 'cloud' });
-  appendFactoryLog(
-    `[CLOUD] Đã lưu cấu hình repo ${saved.repo}${saved.token ? ' (có GitHub Token)' : ' (chưa nhập Token)'}.`
-  );
+  const check = await getCachedCloudTokenCheck(saved);
+  appendFactoryLog(`[CLOUD] Đã lưu repo ${saved.repo} — ${check.message}`);
   refreshFactoryState();
 });
 
@@ -1438,6 +1475,7 @@ async function runCloudBuildFlow(cfg) {
     const built = await triggerCloudBuild({
       ...cfg,
       onLog: (line) => appendFactoryLog(line),
+      localDispatchFn: dispatchCloudViaLocalBridge,
     });
 
     if (built.ok) {
@@ -1457,7 +1495,10 @@ async function runCloudBuildFlow(cfg) {
     showBuildCompleteToast(built, cfg.name);
   } catch (err) {
     appendFactoryLog(`[LỖI CLOUD] ${err.message}`);
-    showBuildCompleteToast({ ok: false, slug: cfg.name, projectDir: '', outputs: [] }, cfg.name);
+    showBuildCompleteToast(
+      { ok: false, slug: cfg.name, projectDir: '', outputs: [], error: err.message },
+      cfg.name
+    );
   } finally {
     btnRealBuild.disabled = false;
     btnRealBuild.textContent = prevBuildBtnText;
@@ -1539,7 +1580,10 @@ async function triggerRealFactoryPipeline(cfg) {
     showBuildCompleteToast(built, cfg.name);
   } catch (err) {
     appendFactoryLog(`[LỖI] ${err.message}`);
-    showBuildCompleteToast({ ok: false, slug: cfg.name, projectDir: '', outputs: [] }, cfg.name);
+    showBuildCompleteToast(
+      { ok: false, slug: cfg.name, projectDir: '', outputs: [], error: err.message },
+      cfg.name
+    );
   } finally {
     btnRealBuild.disabled = false;
     btnRealBuild.textContent = prevBuildBtnText;
@@ -1582,6 +1626,10 @@ btnRealBuild.addEventListener('click', async () => {
     showBuildCompleteToast(res, activeRealProject.name);
   } catch (err) {
     appendFactoryLog(`[LỖI BUILD] ${err.message}`);
+    showBuildCompleteToast(
+      { ok: false, slug: activeRealProject?.slug || '', projectDir: '', outputs: [], error: err.message },
+      activeRealProject?.name || 'Build Thật'
+    );
   } finally {
     btnRealBuild.disabled = false;
   }

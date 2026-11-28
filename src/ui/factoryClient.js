@@ -313,3 +313,34 @@ export async function launchRealProjectTest({ slug, platform }) {
     body: JSON.stringify({ slug, platform }),
   });
 }
+
+/**
+ * Dispatch Cloud Build via local/tunnel PC bridge (`gh workflow run`) so Cloud Build
+ * works from a local browser or paired HTTPS page without requiring a GitHub PAT.
+ */
+export async function dispatchCloudViaLocalBridge(payload) {
+  if (isLocalHostEnv() || isRemoteConfigured() || getEffectiveServerBaseUrl()) {
+    return apiRequest('/api/factory/cloud-dispatch', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      timeoutMs: 25000,
+    });
+  }
+
+  let lastErr = null;
+  for (const localBase of ['http://localhost:5173', 'http://127.0.0.1:5173']) {
+    try {
+      const res = await apiRequest('/api/factory/cloud-dispatch', {
+        method: 'POST',
+        baseUrlOverride: localBase,
+        body: JSON.stringify(payload),
+        timeoutMs: 15000,
+      });
+      autoDetectedBaseUrl = localBase;
+      return res;
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw lastErr || new Error('Không kết nối được cầu nối PC Local (localhost:5173).');
+}

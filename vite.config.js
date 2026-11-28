@@ -12,6 +12,7 @@ import {
   openProjectFolder,
   launchProjectTest,
   resolveReleaseFilePath,
+  dispatchCloudBuildViaGh,
 } from './server/factoryEngine.js';
 import {
   getCitVoiceStatus,
@@ -207,6 +208,9 @@ function mrtFactoryPlugin() {
             }
             if (route === '/api/factory/open-folder') {
               return sendJson(res, 200, await openProjectFolder(body));
+            }
+            if (route === '/api/factory/cloud-dispatch') {
+              return sendJson(res, 200, await dispatchCloudBuildViaGh(body));
             }
           }
           return sendJson(res, 404, { ok: false, error: `Route không tồn tại: ${route}` });

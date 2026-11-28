@@ -9,6 +9,7 @@ export const DEFAULT_PROJECTS_DIR = path.resolve(process.cwd(), 'projects');
 
 function toSlug(name) {
   const s = (name || 'mrt-app')
+    .replace(/[đĐ]/g, 'd')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-zA-Z0-9]+/g, '-')
@@ -1021,4 +1022,100 @@ export async function listProjects(baseDir = DEFAULT_PROJECTS_DIR) {
     }
   }
   return list.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+}
+
+/**
+ * Trigger GitHub Actions cloud-build.yml via local authenticated `gh` CLI
+ * as a zero-config fallback when the browser lacks a GitHub PAT.
+ */
+export async function dispatchCloudBuildViaGh({
+  repo = 'nguyenthanhmrt/mrt-soft-hub',
+  branch = 'main',
+  appName = 'MRT Cloud App',
+  slug = '',
+  platforms = 'android,windows,web',
+  description = '',
+  warrantyMonths = 24,
+  buildId = '',
+} = {}) {
+  const cleanRepo = String(repo || '')
+    .trim()
+    .replace(/^https?:\/\/github\.com\//i, '')
+    .replace(/\.git$/i, '')
+    .replace(/^\/+|\/+$/g, '');
+  const cleanBranch = String(branch || 'main').trim() || 'main';
+  const cleanAppName = String(appName || 'MRT Cloud App').trim().slice(0, 80) || 'MRT Cloud App';
+  const cleanSlug = (String(slug || '').trim().toLowerCase() || toSlug(cleanAppName)).slice(0, 36);
+  const cleanBuildId = String(buildId || Date.now().toString(36)).trim().toLowerCase();
+
+  const badArgError = (msg) => {
+    const err = new Error(msg);
+    err.statusCode = 400;
+    return err;
+  };
+
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(cleanRepo)) {
+    throw badArgError(`Repo GitHub không hợp lệ: "${repo}" (dạng chuẩn: owner/repo).`);
+  }
+  if (!/^[A-Za-z0-9._/-]+$/.test(cleanBranch)) {
+    throw badArgError(`Nhánh Git không hợp lệ: "${branch}".`);
+  }
+  if (!/^[a-z0-9-]+$/.test(cleanSlug)) {
+    throw badArgError(`Slug dự án không hợp lệ: "${cleanSlug}".`);
+  }
+  if (!/^[a-z0-9_-]+$/.test(cleanBuildId)) {
+    throw badArgError(`Mã build_id không hợp lệ: "${buildId}".`);
+  }
+
+  const rawPlats = Array.isArray(platforms)
+    ? platforms
+    : String(platforms || 'android,windows,web').split(',');
+  const platStr =
+    rawPlats
+      .map((p) => String(p).trim().toLowerCase())
+      .filter((p) => ['android', 'windows', 'web'].includes(p))
+      .join(',') || 'android,windows,web';
+
+  const desc = String(description || cleanAppName).slice(0, 500);
+  const warranty = String(Number(warrantyMonths) || 24);
+
+  const res = await runTool(
+    'gh',
+    [
+      'workflow',
+      'run',
+      'cloud-build.yml',
+      '-R',
+      cleanRepo,
+      '--ref',
+      cleanBranch,
+      '-f',
+      `app_name=${cleanAppName}`,
+      '-f',
+      `slug=${cleanSlug}`,
+      '-f',
+      `platforms=${platStr}`,
+      '-f',
+      `description=${desc}`,
+      '-f',
+      `warranty_months=${warranty}`,
+      '-f',
+      `build_id=${cleanBuildId}`,
+    ],
+    process.cwd(),
+    30000
+  );
+
+  if (!res.ok) {
+    throw new Error(res.stderr || res.stdout || 'Không thể chạy gh workflow run trên PC Local.');
+  }
+
+  return {
+    ok: true,
+    via: 'local-gh',
+    repo: cleanRepo,
+    branch: cleanBranch,
+    slug: cleanSlug,
+    buildId: cleanBuildId,
+  };
 }

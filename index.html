@@ -198,11 +198,11 @@
         <div id="factory-cloud-card" class="voice-gemini-card">
           <div class="voice-conn-head">
             <span class="field-label">☁ Cloud Build GitHub (.APK &amp; .EXE miễn phí)</span>
-            <a href="https://github.com/settings/tokens?type=beta" target="_blank" rel="noopener" class="mini-ctrl-btn" style="text-decoration:none;">🔑 Tạo Token</a>
+            <a href="https://github.com/settings/tokens/new?scopes=repo,workflow&amp;description=MRT-Cloud-Build" target="_blank" rel="noopener" class="mini-ctrl-btn" style="text-decoration:none;" title="Mở GitHub tạo Classic Token đã tự động tích sẵn quyền repo + workflow">🔑 Tạo Token</a>
           </div>
           <input id="factory-cloud-repo" type="text" class="voice-mini-select" value="nguyenthanhmrt/mrt-soft-hub" placeholder="owner/repo (VD: nguyenthanhmrt/mrt-soft-hub)" />
           <div class="voice-url-row">
-            <input id="factory-cloud-token" type="password" placeholder="GitHub Token (quyền Actions: Read &amp; Write)" />
+            <input id="factory-cloud-token" type="password" placeholder="GitHub Token (bấm 🔑 Tạo Token → Generate → dán vào đây)" />
             <button id="btn-factory-save-cloud" type="button" class="mini-ctrl-btn send-btn">Lưu</button>
           </div>
           <div class="factory-actions">
