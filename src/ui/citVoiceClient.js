@@ -17,6 +17,7 @@ import {
 } from '../sim/agentNetwork.js';
 
 const STORAGE_KEY = 'mrt_cit_voice_cfg_v1';
+const LOCAL_DIRECT_CANDIDATES = ['http://127.0.0.1:8002', 'http://127.0.0.1:8001'];
 
 const DEFAULT_CONFIG = {
   enabled: true,
@@ -163,6 +164,8 @@ export function createCitVoiceController({
   const audioPlayer = document.getElementById('voice-audio-player');
 
   const config = loadConfig();
+  let detectedDirectUrl = '';
+  let hasLocalBridge = false;
   let serverState = {
     installed: false,
     serverReachable: false,
@@ -170,7 +173,7 @@ export function createCitVoiceController({
     status: 'offline',
     voices: [],
     health: null,
-    dir: 'E:\\New\\SOFT\\cit voice',
+    dir: 'E:\\New\\SOFT\\cit-voice-clone',
   };
   let activeAbort = null;
   let currentObjectUrl = null;
@@ -308,7 +311,8 @@ export function createCitVoiceController({
     statusBadgeEl.classList.remove('online', 'loading', 'offline');
     if (serverState.ready) {
       statusBadgeEl.classList.add('online');
-      statusBadgeEl.textContent = remote ? '● CIT TUNNEL' : '● CIT VOICE';
+      const isClone = detectedDirectUrl.endsWith(':8002') || String(serverState.dir || '').includes('cit-voice-clone');
+      statusBadgeEl.textContent = remote ? '● CIT TUNNEL' : isClone ? '● CIT CLONE' : '● CIT VOICE';
     } else if (serverState.status === 'loading' || serverState.status === 'starting') {
       statusBadgeEl.classList.add('loading');
       statusBadgeEl.textContent =
@@ -325,14 +329,15 @@ export function createCitVoiceController({
     }
 
     if (dirPathEl) {
-      dirPathEl.textContent = remote || serverState.dir || 'E:\\New\\SOFT\\cit voice';
+      dirPathEl.textContent = remote || detectedDirectUrl || serverState.dir || 'E:\\New\\SOFT\\cit-voice-clone';
     }
 
     if (engineInfoEl) {
       if (activeEng === 'cit' && serverState.ready && serverState.health) {
         const h = serverState.health;
         const srKhz = h.sample_rate ? `${Math.round(h.sample_rate / 1000)} kHz` : '48 kHz';
-        engineInfoEl.textContent = `${h.engine || 'CIT Voice Studio'} • ${srKhz} • ${(serverState.voices || []).length} giọng (${remote ? 'Tunnel' : 'Local'})`;
+        const modeLabel = remote ? 'Tunnel' : detectedDirectUrl ? 'Direct Local' : 'Local';
+        engineInfoEl.textContent = `${h.engine || 'CIT Voice Clone'} • ${srKhz} • ${(serverState.voices || []).length} giọng (${modeLabel})`;
       } else if (serverState.status === 'loading' || serverState.status === 'starting') {
         engineInfoEl.textContent =
           serverState.health?.message || 'Đang tải VieNeu-TTS vào RAM, vui lòng chờ vài giây...';
@@ -348,13 +353,15 @@ export function createCitVoiceController({
       } else {
         engineInfoEl.textContent = remote
           ? `Không kết nối được CIT Server tại ${remote}`
-          : 'Chưa bật CIT Voice Local (hoặc hãy dùng Gemini / Web Voice).';
+          : !hasLocalBridge
+            ? 'Chưa thấy CIT Voice Clone (127.0.0.1:8002). Hãy mở E:\\New\\SOFT\\cit-voice-clone\\run.bat trên máy rồi bấm ↻ Kiểm tra.'
+            : 'Chưa bật CIT Voice Local (hoặc hãy dùng Gemini / Web Voice).';
       }
     }
 
     const isRemote = Boolean(remote);
-    if (btnStart) btnStart.disabled = isRemote || serverState.ready || serverState.status === 'starting';
-    if (btnStop) btnStop.disabled = isRemote || !serverState.managedByHub;
+    if (btnStart) btnStart.disabled = isRemote || !hasLocalBridge || serverState.ready || serverState.status === 'starting';
+    if (btnStop) btnStop.disabled = isRemote || !hasLocalBridge || !serverState.managedByHub;
     if (btnSpeak) btnSpeak.disabled = !canSpeak;
     if (btnConvo) btnConvo.disabled = !canSpeak;
 
@@ -373,22 +380,41 @@ export function createCitVoiceController({
     }, intervalMs);
   }
 
+  async function fetchDirectVoices(baseUrl) {
+    try {
+      const vRes = await fetch(`${baseUrl}/voices`);
+      if (vRes.ok) {
+        const vData = await vRes.json();
+        if (Array.isArray(vData)) return vData;
+        if (Array.isArray(vData?.voices)) return vData.voices;
+      }
+    } catch {
+      // fallback below
+    }
+    try {
+      const apiRes = await fetch(`${baseUrl}/api/voices`);
+      if (apiRes.ok) {
+        const apiData = await apiRes.json();
+        if (Array.isArray(apiData)) return apiData;
+        if (Array.isArray(apiData?.voices)) return apiData.voices;
+      }
+    } catch {
+      // ignore
+    }
+    return [];
+  }
+
   async function refreshStatus() {
     const remote = normalizeBaseUrl(config.remoteUrl);
     try {
       if (remote) {
+        hasLocalBridge = false;
+        detectedDirectUrl = '';
         const healthRes = await fetch(`${remote}/health`);
         if (!healthRes.ok) throw new Error(`HTTP ${healthRes.status}`);
         const health = await healthRes.json();
         const ready = health?.status === 'ok';
-        let voices = [];
-        if (ready) {
-          const vRes = await fetch(`${remote}/voices`);
-          if (vRes.ok) {
-            const vData = await vRes.json();
-            if (Array.isArray(vData)) voices = vData;
-          }
-        }
+        const voices = ready ? await fetchDirectVoices(remote) : [];
         serverState = {
           installed: true,
           serverReachable: true,
@@ -403,17 +429,66 @@ export function createCitVoiceController({
         return serverState;
       }
 
-      const res = await fetch('/api/voice/status');
-      const data = await res.json();
-      if (res.ok && data.ok !== false) {
-        const prevStatus = serverState.status;
-        serverState = data;
-        renderStatus();
-        if (prevStatus !== serverState.status) {
-          schedulePolling();
+      try {
+        const res = await fetch('/api/voice/status');
+        const ctype = res.headers.get('content-type') || '';
+        if (res.ok && ctype.includes('application/json')) {
+          const data = await res.json();
+          if (data && typeof data === 'object' && 'serverReachable' in data) {
+            hasLocalBridge = true;
+            detectedDirectUrl = '';
+            const prevStatus = serverState.status;
+            serverState = data;
+            renderStatus();
+            if (prevStatus !== serverState.status) {
+              schedulePolling();
+            }
+            return serverState;
+          }
+        }
+      } catch {
+        // Static hosted site (e.g., https://nguyenthanhazt.tech/mrt-soft-hub/) has no /api/voice/status
+      }
+
+      hasLocalBridge = false;
+      for (const candidate of LOCAL_DIRECT_CANDIDATES) {
+        try {
+          const healthRes = await fetch(`${candidate}/health`);
+          if (!healthRes.ok) continue;
+          const health = await healthRes.json();
+          if (!health || typeof health !== 'object') continue;
+          detectedDirectUrl = candidate;
+          const ready = health.status === 'ok';
+          const voices = ready ? await fetchDirectVoices(candidate) : [];
+          const prevStatus = serverState.status;
+          serverState = {
+            installed: true,
+            serverReachable: true,
+            ready,
+            status: health.status || 'ok',
+            managedByHub: false,
+            dir: candidate,
+            health,
+            voices,
+          };
+          renderStatus();
+          if (prevStatus !== serverState.status) {
+            schedulePolling();
+          }
+          return serverState;
+        } catch {
+          // Try next local candidate
         }
       }
+
+      detectedDirectUrl = '';
+      serverState.ready = false;
+      serverState.serverReachable = false;
+      serverState.status = 'offline';
+      serverState.voices = [];
+      renderStatus();
     } catch {
+      detectedDirectUrl = '';
       serverState.ready = false;
       serverState.serverReachable = false;
       serverState.status = 'offline';
@@ -550,8 +625,9 @@ export function createCitVoiceController({
     }
 
     const remote = normalizeBaseUrl(config.remoteUrl);
-    const url = remote
-      ? `${remote}${pathSuffix === 'speak' ? '/api/tts/generate' : '/api/tts/conversation'}`
+    const directBase = remote || detectedDirectUrl;
+    const url = directBase
+      ? `${directBase}${pathSuffix === 'speak' ? '/api/tts/generate' : '/api/tts/conversation'}`
       : `/api/voice/${pathSuffix}`;
 
     try {
@@ -564,7 +640,7 @@ export function createCitVoiceController({
 
       if (!res.ok) {
         const errJson = await res.json().catch(() => ({}));
-        throw new Error(errJson.error || `HTTP ${res.status}`);
+        throw new Error(errJson.detail || errJson.error || `HTTP ${res.status}`);
       }
 
       const blob = await res.blob();
@@ -687,7 +763,7 @@ export function createCitVoiceController({
     });
   }
 
-  function speak(text, { voiceId = 'Hải Đăng', speakerLabel = 'Leader MRT', stationIndex = LEADER_STATION_IDX } = {}) {
+  function speak(text, { voiceId = serverState.voices?.[0]?.id || 'Giọng của tôi', speakerLabel = 'Leader MRT', stationIndex = LEADER_STATION_IDX } = {}) {
     const clean = String(text || '').trim();
     if (!clean) return Promise.resolve(false);
 

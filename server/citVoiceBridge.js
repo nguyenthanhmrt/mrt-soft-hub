@@ -5,8 +5,8 @@ import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
 
-export const DEFAULT_CIT_VOICE_DIR = 'E:\\New\\SOFT\\cit voice';
-export const DEFAULT_CIT_VOICE_URL = 'http://127.0.0.1:8001';
+export const DEFAULT_CIT_VOICE_DIR = 'E:\\New\\SOFT\\cit-voice-clone';
+export const DEFAULT_CIT_VOICE_URL = 'http://127.0.0.1:8002';
 
 let managedChild = null;
 let lastStartError = '';
@@ -57,9 +57,20 @@ async function probeHealth() {
 async function probeVoices() {
   try {
     const res = await fetchWithTimeout(`${DEFAULT_CIT_VOICE_URL}/voices`, {}, 3500);
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data)) return data;
+      if (Array.isArray(data?.voices)) return data.voices;
+    }
+  } catch {
+    // fallback below
+  }
+  try {
+    const res = await fetchWithTimeout(`${DEFAULT_CIT_VOICE_URL}/api/voices`, {}, 3500);
     if (!res.ok) return [];
     const data = await res.json();
-    return Array.isArray(data) ? data : [];
+    if (Array.isArray(data)) return data;
+    return Array.isArray(data?.voices) ? data.voices : [];
   } catch {
     return [];
   }
@@ -119,8 +130,8 @@ export async function startCitVoiceServer() {
 
   if (!managedChild) {
     lastStartError = '';
-    pushLog(`[HUB] Đang khởi động CIT Voice Studio từ ${DEFAULT_CIT_VOICE_DIR}...`);
-    const child = spawn(pythonPath, ['-m', 'apps.web_stream'], {
+    pushLog(`[HUB] Đang khởi động CIT Voice Clone từ ${DEFAULT_CIT_VOICE_DIR}...`);
+    const child = spawn(pythonPath, ['-m', 'app.server'], {
       cwd: DEFAULT_CIT_VOICE_DIR,
       windowsHide: true,
       stdio: ['ignore', 'pipe', 'pipe'],

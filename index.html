@@ -777,7 +777,7 @@
           <select id="voice-engine-mode" title="Chọn nguồn đọc giọng nói">
             <option value="auto">⚡ Tự động (CIT → Gemini → Web)</option>
             <option value="gemini">✨ Model Gemini TTS (24 kHz)</option>
-            <option value="cit">🎙 CIT Voice Studio (48 kHz)</option>
+            <option value="cit">🎙 CIT Voice Clone (48 kHz)</option>
             <option value="browser">🌐 Giọng Nam/Nữ Trình Duyệt (Web)</option>
           </select>
         </div>
@@ -804,14 +804,14 @@
         <div class="voice-conn-card">
           <div class="voice-conn-head">
             <span id="voice-status-badge" class="voice-status-badge offline">○ CHƯA BẬT</span>
-            <span id="voice-dir-path" class="voice-dir-path">E:\New\SOFT\cit voice</span>
+            <span id="voice-dir-path" class="voice-dir-path">E:\New\SOFT\cit-voice-clone</span>
           </div>
-          <div id="voice-engine-info" class="voice-engine-info">Đang kiểm tra trạng thái CIT Voice Studio...</div>
+          <div id="voice-engine-info" class="voice-engine-info">Đang kiểm tra trạng thái CIT Voice Clone...</div>
           <div class="voice-url-row">
             <input
               id="voice-remote-url"
               type="url"
-              placeholder="URL CIT Voice (trống = Local, hoặc Tunnel https://...)"
+              placeholder="URL CIT Voice Clone (trống = Tự dò 127.0.0.1:8002, hoặc Tunnel https://...)"
             />
             <button id="btn-voice-connect-url" type="button" class="mini-ctrl-btn">Kết nối</button>
           </div>
