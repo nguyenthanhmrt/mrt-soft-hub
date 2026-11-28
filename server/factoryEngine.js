@@ -1002,7 +1002,19 @@ export async function listProjects(baseDir = DEFAULT_PROJECTS_DIR) {
     if (await pathExists(metaPath)) {
       try {
         const meta = JSON.parse(await fs.readFile(metaPath, 'utf8'));
-        list.push({ ...meta, projectDir: path.join(root, ent.name) });
+        const outputs = (meta.outputs || []).map((o) => {
+          if (o.status === 'BUILT' && !o.testUrl) {
+            if (o.platform === 'web') {
+              return { ...o, testUrl: `/preview/${meta.slug || ent.name}/` };
+            }
+            return {
+              ...o,
+              testUrl: `/api/factory/download?slug=${encodeURIComponent(meta.slug || ent.name)}&file=${encodeURIComponent(o.file)}`,
+            };
+          }
+          return o;
+        });
+        list.push({ ...meta, outputs, projectDir: path.join(root, ent.name) });
       } catch {
         // Skip malformed metadata
       }

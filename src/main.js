@@ -1040,8 +1040,14 @@ async function handleTestOutput(slug, platform, testUrl, isBrowserBuilt = false)
 function buildOutputCardHtml(slug, o, cardClass = 'build-out-card') {
   const sizeLabel = o.sizeBytes > 0 ? `${Math.round(o.sizeBytes / 1024)} KB` : o.status;
   const webAbs = !o.isBrowserBuilt && o.platform === 'web' && o.testUrl ? resolveFactoryAssetUrl(o.testUrl) : '';
-  const dlAbs = !o.isBrowserBuilt && o.testUrl && o.platform !== 'web' ? resolveFactoryAssetUrl(o.testUrl) : '';
-  const pathToCopy = webAbs || o.fullPath || o.file;
+  const rawBinaryUrl =
+    !o.isBrowserBuilt && o.platform !== 'web' && o.status === 'BUILT'
+      ? o.testUrl || `/api/factory/download?slug=${encodeURIComponent(slug)}&file=${encodeURIComponent(o.file || '')}`
+      : '';
+  const dlAbs = rawBinaryUrl ? resolveFactoryAssetUrl(rawBinaryUrl) : '';
+  const fileName = String(o.file || '').split('/').pop() || `${slug}-${o.platform}`;
+  const binaryLabel = o.platform === 'android' ? '⬇ Tải file .APK' : o.platform === 'windows' ? '⬇ Tải file .EXE' : '⬇ Tải về';
+  const pathToCopy = webAbs || dlAbs || o.fullPath || o.file;
   const testLabel = o.isBrowserBuilt
     ? o.platform === 'web'
       ? '🌐 Chạy thử App'
@@ -1051,6 +1057,10 @@ function buildOutputCardHtml(slug, o, cardClass = 'build-out-card') {
       : o.platform === 'windows'
         ? '▶ Chạy thử .EXE'
         : '📱 Mở / Cài APK';
+  const browserWarn =
+    o.isBrowserBuilt && (o.platform === 'android' || o.platform === 'windows')
+      ? '<div class="build-out-path" style="color:#fbbf24;">⚠ Trình duyệt chỉ xuất mã nguồn mẫu (.txt). Để biên dịch &amp; tải file .APK/.EXE thật, mở bản Local (localhost:5173) hoặc dán URL Server Tunnel ở trên.</div>'
+      : '';
   return `
     <div class="${cardClass}">
       <div class="build-out-head">
@@ -1058,15 +1068,16 @@ function buildOutputCardHtml(slug, o, cardClass = 'build-out-card') {
         <span>${sizeLabel}</span>
       </div>
       <div class="build-out-path">${o.fullPath || o.file}</div>
+      ${browserWarn}
       ${webAbs ? `<a class="build-out-url" href="${webAbs}" target="_blank" rel="noopener">${webAbs}</a>` : ''}
       <div class="build-out-actions">
-        <button type="button" class="mini-ctrl-btn send-btn" data-test-slug="${slug}" data-test-plat="${o.platform}" data-test-url="${o.testUrl || ''}" data-test-browser="${o.isBrowserBuilt ? '1' : '0'}">${testLabel}</button>
+        ${dlAbs ? `<a class="mini-ctrl-btn send-btn" href="${dlAbs}" download="${fileName}">${binaryLabel}</a>` : ''}
+        <button type="button" class="mini-ctrl-btn ${dlAbs ? '' : 'send-btn'}" data-test-slug="${slug}" data-test-plat="${o.platform}" data-test-url="${o.testUrl || ''}" data-test-browser="${o.isBrowserBuilt ? '1' : '0'}">${testLabel}</button>
         ${
           o.isBrowserBuilt
             ? `<button type="button" class="mini-ctrl-btn" data-dl-browser-slug="${slug}" data-dl-browser-plat="${o.platform}">⬇ Tải về máy</button>`
             : `<button type="button" class="mini-ctrl-btn" data-copy-path="${pathToCopy}">📋 Copy đường dẫn</button>`
         }
-        ${dlAbs ? `<a class="mini-ctrl-btn" href="${dlAbs}" download>⬇ Tải về</a>` : ''}
       </div>
     </div>
   `;
