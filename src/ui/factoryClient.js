@@ -4,11 +4,14 @@ import {
   buildBrowserProject,
   openBrowserOutputPreview,
 } from './browserBuilder.js';
+import {
+  listCloudReleases,
+} from './cloudBuilder.js';
 
 const FACTORY_CFG_KEY = 'mrt_factory_remote_cfg_v1';
 
 const DEFAULT_FACTORY_CFG = {
-  mode: 'auto', // 'auto' | 'browser' | 'remote'
+  mode: 'auto', // 'auto' | 'cloud' | 'browser' | 'remote'
   remoteUrl: '',
   apiKey: '',
 };
@@ -97,6 +100,15 @@ function isRemoteConfigured() {
 
 export async function fetchFactoryStatus() {
   const cfg = getFactoryConfig();
+  if (cfg.mode === 'cloud') {
+    activeEngineCache = 'cloud';
+    return {
+      engineMode: 'cloud',
+      cloudReady: true,
+      isRemote: false,
+      projectsDir: 'github://actions/releases',
+    };
+  }
   if (cfg.mode === 'browser') {
     activeEngineCache = 'browser';
     return {
@@ -133,6 +145,10 @@ export async function fetchFactoryStatus() {
 
 export async function fetchFactoryProjects() {
   const cfg = getFactoryConfig();
+  if (cfg.mode === 'cloud' || activeEngineCache === 'cloud') {
+    const projects = await listCloudReleases().catch(() => []);
+    return { projects, engineMode: 'cloud' };
+  }
   if (cfg.mode === 'browser' || activeEngineCache === 'browser') {
     return { projects: listBrowserProjects(), engineMode: 'browser' };
   }

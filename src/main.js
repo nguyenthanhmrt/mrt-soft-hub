@@ -45,6 +45,12 @@ import {
   openBrowserOutputPreview,
   downloadBrowserOutput,
 } from './ui/browserBuilder.js';
+import {
+  getCloudConfig,
+  setCloudConfig,
+  listCloudReleases,
+  triggerCloudBuild,
+} from './ui/cloudBuilder.js';
 
 const appEl = document.getElementById('app');
 const tooltipEl = document.getElementById('tooltip');
@@ -92,6 +98,11 @@ const factoryModeSel = document.getElementById('factory-mode-sel');
 const factoryRemoteUrlInput = document.getElementById('factory-remote-url');
 const btnFactoryConnect = document.getElementById('btn-factory-connect');
 const factoryApiKeyInput = document.getElementById('factory-api-key');
+const factoryCloudRepoInput = document.getElementById('factory-cloud-repo');
+const factoryCloudTokenInput = document.getElementById('factory-cloud-token');
+const btnFactorySaveCloud = document.getElementById('btn-factory-save-cloud');
+const btnCloudBuildNow = document.getElementById('btn-cloud-build-now');
+const btnCloudReleases = document.getElementById('btn-cloud-releases');
 const factoryToolsEl = document.getElementById('factory-tools');
 const factoryActiveCardEl = document.getElementById('factory-active-card');
 const btnRealBuild = document.getElementById('btn-real-build');
@@ -1019,6 +1030,11 @@ async function handleTestOutput(slug, platform, testUrl, isBrowserBuilt = false)
     );
     return;
   }
+  if (/^https?:\/\/github\.com\//i.test(testUrl || '')) {
+    window.open(testUrl, '_blank', 'noopener');
+    appendFactoryLog(`[CLOUD] Đang tải / mở sản phẩm từ GitHub Release: ${testUrl}`);
+    return;
+  }
   if (platform === 'web' && testUrl) {
     const absUrl = resolveFactoryAssetUrl(testUrl);
     window.open(absUrl, '_blank', 'noopener');
@@ -1218,6 +1234,7 @@ function renderRealProjectsList() {
 
 async function refreshFactoryState() {
   const fCfg = getFactoryConfig();
+  const cCfg = getCloudConfig();
   if (factoryModeSel) factoryModeSel.value = fCfg.mode || 'auto';
   if (factoryRemoteUrlInput && document.activeElement !== factoryRemoteUrlInput) {
     factoryRemoteUrlInput.value = fCfg.remoteUrl || '';
@@ -1225,10 +1242,21 @@ async function refreshFactoryState() {
   if (factoryApiKeyInput && document.activeElement !== factoryApiKeyInput) {
     factoryApiKeyInput.value = fCfg.apiKey || '';
   }
+  if (factoryCloudRepoInput && document.activeElement !== factoryCloudRepoInput) {
+    factoryCloudRepoInput.value = cCfg.repo || 'nguyenthanhmrt/mrt-soft-hub';
+  }
+  if (factoryCloudTokenInput && document.activeElement !== factoryCloudTokenInput) {
+    factoryCloudTokenInput.value = cCfg.token || '';
+  }
 
   try {
     const [status, listRes] = await Promise.all([fetchFactoryStatus(), fetchFactoryProjects()]);
-    if (status.engineMode === 'browser') {
+    if (status.engineMode === 'cloud') {
+      factoryToolsEl.innerHTML = [
+        '<span class="tool-pill">☁ GitHub Actions Cloud Build (0đ/tháng)</span>',
+        '<span class="tool-pill">📱 Xuất .APK + .EXE + Web trực tiếp</span>',
+      ].join('');
+    } else if (status.engineMode === 'browser') {
       factoryToolsEl.innerHTML = [
         '<span class="tool-pill">🌐 Web App Builder (Trình duyệt • 24/7)</span>',
         '<span class="tool-pill">⬇ Xuất .HTML &amp; Mã nguồn</span>',
@@ -1276,7 +1304,92 @@ btnFactoryConnect?.addEventListener('click', () => {
   refreshFactoryState();
 });
 
+btnFactorySaveCloud?.addEventListener('click', () => {
+  const repo = factoryCloudRepoInput?.value.trim() || 'nguyenthanhmrt/mrt-soft-hub';
+  const token = factoryCloudTokenInput?.value.trim() || '';
+  setCloudConfig({ repo, token });
+  setFactoryConfig({ mode: 'cloud' });
+  appendFactoryLog(`[CLOUD] Đã lưu cấu hình repo ${repo}${token ? ' (có GitHub Token)' : ' (chưa nhập Token)'}.`);
+  refreshFactoryState();
+});
+
+async function runCloudBuildFlow(cfg) {
+  const prevBuildBtnText = btnRealBuild.textContent;
+  const prevCloudBtnText = btnCloudBuildNow?.textContent || '☁ Build .APK/.EXE Cloud';
+  try {
+    btnRealBuild.disabled = true;
+    btnRealBuild.textContent = '☁ Đang Cloud Build...';
+    if (btnCloudBuildNow) {
+      btnCloudBuildNow.disabled = true;
+      btnCloudBuildNow.textContent = '⏳ Đang build Cloud...';
+    }
+
+    sim.jumpToStage(2);
+    if (leaderMrt.isAutoWalkEnabled()) leaderMrt.walkToDepartment(2);
+    syncPipelineDom(true);
+
+    const built = await triggerCloudBuild({
+      ...cfg,
+      onLog: (line) => appendFactoryLog(line),
+    });
+
+    if (built.ok) {
+      sim.jumpToStage(4);
+      if (leaderMrt.isAutoWalkEnabled()) leaderMrt.walkToDepartment(4);
+    }
+
+    activeRealProject = { ...built.meta, projectDir: built.projectDir };
+    agentNet.broadcastDirective(
+      `Đã Cloud Build "${cfg.name}" thành công (${built.outputs.map((o) => o.file).join(', ')})`,
+      sim.getState()
+    );
+    syncAgentFeedDom(true);
+    syncPipelineDom(true);
+    setFactoryConfig({ mode: 'cloud' });
+    await refreshFactoryState();
+    showBuildCompleteToast(built, cfg.name);
+  } catch (err) {
+    appendFactoryLog(`[LỖI CLOUD] ${err.message}`);
+    showBuildCompleteToast({ ok: false, slug: cfg.name, projectDir: '', outputs: [] }, cfg.name);
+  } finally {
+    btnRealBuild.disabled = false;
+    btnRealBuild.textContent = prevBuildBtnText;
+    if (btnCloudBuildNow) {
+      btnCloudBuildNow.disabled = false;
+      btnCloudBuildNow.textContent = prevCloudBtnText;
+    }
+  }
+}
+
+btnCloudBuildNow?.addEventListener('click', () => {
+  const checkedPlatforms = Array.from(
+    projectFormEl.querySelectorAll('input[name="platform"]:checked')
+  ).map((el) => el.value);
+  const cfg = {
+    name: activeRealProject?.name || inputProjName.value || 'SmartPOS Cloud App',
+    platforms: activeRealProject?.platforms?.length ? activeRealProject.platforms : (checkedPlatforms.length ? checkedPlatforms : ['android', 'windows', 'web']),
+    description: activeRealProject?.description || inputProjDesc.value || '',
+    warrantyMonths: Number(activeRealProject?.warrantyMonths || inputWarranty.value) || 24,
+  };
+  runCloudBuildFlow(cfg);
+});
+
+btnCloudReleases?.addEventListener('click', async () => {
+  try {
+    setFactoryConfig({ mode: 'cloud' });
+    appendFactoryLog('[CLOUD] Đang tải danh sách bản build từ GitHub Releases...');
+    await refreshFactoryState();
+    appendFactoryLog(`[CLOUD] Đã tải ${realProjectsCache.length} bản Cloud Release.`);
+  } catch (err) {
+    appendFactoryLog(`[LỖI CLOUD] ${err.message}`);
+  }
+});
+
 async function triggerRealFactoryPipeline(cfg) {
+  if (getFactoryConfig().mode === 'cloud') {
+    await runCloudBuildFlow(cfg);
+    return;
+  }
   const prevBuildBtnText = btnRealBuild.textContent;
   try {
     btnRealBuild.disabled = true;

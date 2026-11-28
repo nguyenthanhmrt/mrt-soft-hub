@@ -180,6 +180,7 @@
           <span class="field-label">Chế độ Build &amp; Kết nối Server (Tunnel / Local)</span>
           <select id="factory-mode-sel" class="voice-mini-select" title="Chọn động cơ build ứng dụng">
             <option value="auto">Tự động (Server Tunnel → Web Builder)</option>
+            <option value="cloud">☁ Cloud Build GitHub (.APK / .EXE — 0đ)</option>
             <option value="browser">🌐 Build trên Trình duyệt (Chạy 24/7)</option>
             <option value="remote">🖥 Chỉ dùng Server Local / Tunnel (.EXE/.APK)</option>
           </select>
@@ -188,6 +189,19 @@
             <button id="btn-factory-connect" type="button" class="mini-ctrl-btn send-btn">Kết nối</button>
           </div>
           <input id="factory-api-key" type="password" class="voice-mini-select" placeholder="Mã PIN Server (tùy chọn, nếu bật MRT_FACTORY_KEY)" />
+        </div>
+
+        <div id="factory-cloud-card" class="voice-gemini-card">
+          <span class="field-label">☁ Cloud Build GitHub Actions (.APK &amp; .EXE miễn phí)</span>
+          <input id="factory-cloud-repo" type="text" class="voice-mini-select" value="nguyenthanhmrt/mrt-soft-hub" placeholder="owner/repo (VD: nguyenthanhmrt/mrt-soft-hub)" />
+          <div class="voice-url-row">
+            <input id="factory-cloud-token" type="password" placeholder="GitHub Token (quyền Actions: Read &amp; Write)" />
+            <button id="btn-factory-save-cloud" type="button" class="mini-ctrl-btn send-btn">Lưu</button>
+          </div>
+          <div class="factory-actions">
+            <button id="btn-cloud-build-now" type="button" class="mini-ctrl-btn send-btn">☁ Build .APK/.EXE Cloud</button>
+            <button id="btn-cloud-releases" type="button" class="mini-ctrl-btn">📦 Bản Cloud đã build</button>
+          </div>
         </div>
 
         <div class="field-label">Công cụ Build &amp; Trạng thái Xưởng</div>
