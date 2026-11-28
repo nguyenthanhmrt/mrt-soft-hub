@@ -1,3 +1,5 @@
+import { OPS_BOARD_THEMES, OPS_BOARD_MODES, DEFAULT_OPS_BOARD_CONFIG } from '../scene/ledWall.js';
+
 export const UI_THEMES = {
   fresh: {
     id: 'fresh',
@@ -71,6 +73,11 @@ export const DEFAULT_SETTINGS = {
   showLockers: true,
   showClocks: true,
   autoWalkLeader: true,
+  roomLayout: 'work',
+  showMeetingProps: true,
+  autoMeetingBoard: true,
+  autoFocusLayout: true,
+  ...DEFAULT_OPS_BOARD_CONFIG,
 };
 
 const STORAGE_KEY = 'mrt_soft_hub_settings_v1';
@@ -94,7 +101,7 @@ function loadSettings() {
   }
 }
 
-export function createSystemCustomizer({ windowEl, onApply, onReturnPodium }) {
+export function createSystemCustomizer({ windowEl, onApply, onReturnPodium, onFocusMeeting, onFocusOpsBoard }) {
   let settings = loadSettings();
 
   const setTabBtns = Array.from(windowEl.querySelectorAll('[data-set-tab]'));
@@ -102,6 +109,8 @@ export function createSystemCustomizer({ windowEl, onApply, onReturnPodium }) {
     colors: windowEl.querySelector('#set-tab-colors'),
     decor: windowEl.querySelector('#set-tab-decor'),
     equip: windowEl.querySelector('#set-tab-equip'),
+    layout: windowEl.querySelector('#set-tab-layout'),
+    opsboard: windowEl.querySelector('#set-tab-opsboard'),
   };
 
   const themeGridEl = windowEl.querySelector('#set-themes');
@@ -135,14 +144,39 @@ export function createSystemCustomizer({ windowEl, onApply, onReturnPodium }) {
   const btnReturnPodium = windowEl.querySelector('#btn-return-podium');
   const btnResetDefaults = windowEl.querySelector('#btn-reset-settings');
 
-  // Wire 3 Settings Tabs
+  // Layout & Operations Board Customizer Elements
+  const layoutButtons = Array.from(windowEl.querySelectorAll('[data-room-layout]'));
+  const chkMeetingProps = windowEl.querySelector('#chk-meeting-props');
+  const chkAutoMeetingBoard = windowEl.querySelector('#chk-auto-meeting-board');
+  const chkAutoFocusLayout = windowEl.querySelector('#chk-auto-focus-layout');
+  const btnCamMeeting = windowEl.querySelector('#btn-cam-meeting');
+
+  const opsThemesEl = windowEl.querySelector('#ops-themes');
+  const opsModesEl = windowEl.querySelector('#ops-modes');
+  const opsTitleInput = windowEl.querySelector('#ops-cfg-title');
+  const opsSubtitleInput = windowEl.querySelector('#ops-cfg-subtitle');
+  const opsAgendaInput = windowEl.querySelector('#ops-cfg-agenda');
+  const opsBrightnessInput = windowEl.querySelector('#ops-cfg-brightness');
+  const opsBrightnessVal = windowEl.querySelector('#ops-cfg-brightness-val');
+  const opsScaleButtons = Array.from(windowEl.querySelectorAll('[data-ops-scale]'));
+  const chkOpsLeft = windowEl.querySelector('#chk-ops-left');
+  const chkOpsRight = windowEl.querySelector('#chk-ops-right');
+  const chkOpsRadar = windowEl.querySelector('#chk-ops-radar');
+  const chkOpsAiFeed = windowEl.querySelector('#chk-ops-aifeed');
+  const chkOpsDeptGrid = windowEl.querySelector('#chk-ops-deptgrid');
+  const btnCamOpsBoard = windowEl.querySelector('#btn-cam-opsboard');
+
+  function selectTab(target) {
+    for (const b of setTabBtns) b.classList.toggle('active', b.dataset.setTab === target);
+    Object.entries(setTabPanes).forEach(([k, pane]) => {
+      pane?.classList.toggle('hidden', k !== target);
+    });
+  }
+
+  // Wire 5 Settings Tabs
   for (const tb of setTabBtns) {
     tb.addEventListener('click', () => {
-      const target = tb.dataset.setTab;
-      for (const b of setTabBtns) b.classList.toggle('active', b === tb);
-      Object.entries(setTabPanes).forEach(([k, pane]) => {
-        pane?.classList.toggle('hidden', k !== target);
-      });
+      selectTab(tb.dataset.setTab);
     });
   }
 
@@ -176,6 +210,56 @@ export function createSystemCustomizer({ windowEl, onApply, onReturnPodium }) {
     });
     accentRowEl.appendChild(btn);
   });
+
+  // Build Operations Board Themes & Modes
+  if (opsThemesEl) {
+    Object.values(OPS_BOARD_THEMES).forEach((ot) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'set-theme-btn';
+      btn.dataset.opsTheme = ot.id;
+      btn.textContent = ot.label;
+      btn.addEventListener('click', () => {
+        settings.opsTheme = ot.id;
+        applyAndPersist();
+      });
+      opsThemesEl.appendChild(btn);
+    });
+  }
+
+  if (opsModesEl) {
+    OPS_BOARD_MODES.forEach((om) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'set-theme-btn';
+      btn.dataset.opsMode = om.id;
+      btn.textContent = om.label;
+      btn.addEventListener('click', () => {
+        settings.opsMode = om.id;
+        applyAndPersist();
+      });
+      opsModesEl.appendChild(btn);
+    });
+  }
+
+  function applyLayoutChange(nextLayout) {
+    const prevLayout = settings.roomLayout || 'work';
+    settings.roomLayout = nextLayout;
+    if (settings.autoMeetingBoard) {
+      if (prevLayout === 'work' && nextLayout !== 'work') {
+        settings.opsMode = 'meeting';
+      } else if (prevLayout !== 'work' && nextLayout === 'work' && settings.opsMode === 'meeting') {
+        settings.opsMode = 'sdlc';
+      }
+    }
+    applyAndPersist();
+  }
+
+  for (const lb of layoutButtons) {
+    lb.addEventListener('click', () => {
+      applyLayoutChange(lb.dataset.roomLayout);
+    });
+  }
 
   function syncDom() {
     for (const btn of themeGridEl.querySelectorAll('.set-theme-btn')) {
@@ -212,6 +296,43 @@ export function createSystemCustomizer({ windowEl, onApply, onReturnPodium }) {
     if (chkLockers) chkLockers.checked = settings.showLockers;
     if (chkClocks) chkClocks.checked = settings.showClocks;
     chkAutowalk.checked = settings.autoWalkLeader;
+
+    for (const lb of layoutButtons) {
+      lb.classList.toggle('active', lb.dataset.roomLayout === settings.roomLayout);
+    }
+    if (chkMeetingProps) chkMeetingProps.checked = settings.showMeetingProps;
+    if (chkAutoMeetingBoard) chkAutoMeetingBoard.checked = settings.autoMeetingBoard;
+    if (chkAutoFocusLayout) chkAutoFocusLayout.checked = settings.autoFocusLayout;
+
+    if (opsThemesEl) {
+      for (const btn of opsThemesEl.querySelectorAll('[data-ops-theme]')) {
+        btn.classList.toggle('active', btn.dataset.opsTheme === settings.opsTheme);
+      }
+    }
+    if (opsModesEl) {
+      for (const btn of opsModesEl.querySelectorAll('[data-ops-mode]')) {
+        btn.classList.toggle('active', btn.dataset.opsMode === settings.opsMode);
+      }
+    }
+    if (opsTitleInput && opsTitleInput.value !== (settings.opsTitle || '')) {
+      opsTitleInput.value = settings.opsTitle || '';
+    }
+    if (opsSubtitleInput && opsSubtitleInput.value !== (settings.opsSubtitle || '')) {
+      opsSubtitleInput.value = settings.opsSubtitle || '';
+    }
+    if (opsAgendaInput && opsAgendaInput.value !== (settings.opsAgenda || '')) {
+      opsAgendaInput.value = settings.opsAgenda || '';
+    }
+    if (opsBrightnessInput) opsBrightnessInput.value = String(settings.opsBrightness);
+    if (opsBrightnessVal) opsBrightnessVal.textContent = `${settings.opsBrightness}%`;
+    for (const sb of opsScaleButtons) {
+      sb.classList.toggle('active', Number(sb.dataset.opsScale) === Number(settings.opsTextScale));
+    }
+    if (chkOpsLeft) chkOpsLeft.checked = settings.opsShowLeft;
+    if (chkOpsRight) chkOpsRight.checked = settings.opsShowRight;
+    if (chkOpsRadar) chkOpsRadar.checked = settings.opsShowRadar;
+    if (chkOpsAiFeed) chkOpsAiFeed.checked = settings.opsShowAiFeed;
+    if (chkOpsDeptGrid) chkOpsDeptGrid.checked = settings.opsShowDeptGrid;
   }
 
   function applyToCss() {
@@ -297,6 +418,14 @@ export function createSystemCustomizer({ windowEl, onApply, onReturnPodium }) {
     [chkLockers, 'showLockers'],
     [chkClocks, 'showClocks'],
     [chkAutowalk, 'autoWalkLeader'],
+    [chkMeetingProps, 'showMeetingProps'],
+    [chkAutoMeetingBoard, 'autoMeetingBoard'],
+    [chkAutoFocusLayout, 'autoFocusLayout'],
+    [chkOpsLeft, 'opsShowLeft'],
+    [chkOpsRight, 'opsShowRight'],
+    [chkOpsRadar, 'opsShowRadar'],
+    [chkOpsAiFeed, 'opsShowAiFeed'],
+    [chkOpsDeptGrid, 'opsShowDeptGrid'],
   ];
   for (const [el, key] of checkBindings) {
     el?.addEventListener('change', () => {
@@ -304,6 +433,35 @@ export function createSystemCustomizer({ windowEl, onApply, onReturnPodium }) {
       applyAndPersist();
     });
   }
+
+  opsTitleInput?.addEventListener('input', () => {
+    settings.opsTitle = opsTitleInput.value;
+    applyAndPersist();
+  });
+  opsSubtitleInput?.addEventListener('input', () => {
+    settings.opsSubtitle = opsSubtitleInput.value;
+    applyAndPersist();
+  });
+  opsAgendaInput?.addEventListener('input', () => {
+    settings.opsAgenda = opsAgendaInput.value;
+    applyAndPersist();
+  });
+  opsBrightnessInput?.addEventListener('input', () => {
+    settings.opsBrightness = Number(opsBrightnessInput.value);
+    applyAndPersist();
+  });
+  for (const sb of opsScaleButtons) {
+    sb.addEventListener('click', () => {
+      settings.opsTextScale = Number(sb.dataset.opsScale);
+      applyAndPersist();
+    });
+  }
+  btnCamMeeting?.addEventListener('click', () => {
+    onFocusMeeting?.();
+  });
+  btnCamOpsBoard?.addEventListener('click', () => {
+    onFocusOpsBoard?.();
+  });
 
   btnReturnPodium.addEventListener('click', () => {
     onReturnPodium?.();
@@ -317,5 +475,8 @@ export function createSystemCustomizer({ windowEl, onApply, onReturnPodium }) {
   return {
     init: () => applyAndPersist(),
     getSettings: () => ({ ...settings }),
+    openTab: (tabKey) => selectTab(tabKey),
+    setRoomLayout: (layoutId) => applyLayoutChange(layoutId),
+    toggleMeetingQuick: () => applyLayoutChange(settings.roomLayout === 'work' ? 'boardroom' : 'work'),
   };
 }

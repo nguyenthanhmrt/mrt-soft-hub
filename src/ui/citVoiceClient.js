@@ -1,10 +1,13 @@
 import {
   AI_MODEL_CATALOG,
+  GEMINI_TTS_MODELS,
+  GEMINI_VOICE_CATALOG,
   getAgentAssignment,
   updateAgentAssignment,
   resetAllAgentAssignments,
   filterVoicesByGender,
   resolveVoiceForStation,
+  resolveGeminiVoiceForStation,
   onAgentAssignmentChange,
 } from '../sim/agentModels.js';
 import {
@@ -21,6 +24,10 @@ const DEFAULT_CONFIG = {
   autoReadSupreme: true,
   autoReadAgent: true,
   autoReadStage: false,
+  engineMode: 'auto', // 'auto' | 'gemini' | 'cit' | 'browser'
+  geminiModel: GEMINI_TTS_MODELS[0].id,
+  geminiApiKey: '',
+  remoteUrl: '',
 };
 
 function loadConfig() {
@@ -41,6 +48,81 @@ function saveConfig(cfg) {
   }
 }
 
+function normalizeBaseUrl(raw) {
+  return String(raw || '')
+    .trim()
+    .replace(/\/+$/, '');
+}
+
+function pcmBase64ToAudioBlob(base64Data, mimeType = '') {
+  const binStr = atob(base64Data);
+  const bytes = new Uint8Array(binStr.length);
+  for (let i = 0; i < binStr.length; i++) {
+    bytes[i] = binStr.charCodeAt(i);
+  }
+
+  const lowerMime = String(mimeType || '').toLowerCase();
+  if (
+    lowerMime &&
+    !lowerMime.includes('l16') &&
+    !lowerMime.includes('pcm') &&
+    (lowerMime.includes('wav') || lowerMime.includes('mpeg') || lowerMime.includes('mp3') || lowerMime.includes('ogg'))
+  ) {
+    return new Blob([bytes], { type: mimeType });
+  }
+
+  const rateMatch = lowerMime.match(/rate=(\d+)/);
+  const sampleRate = rateMatch ? Number(rateMatch[1]) : 24000;
+  const numChannels = 1;
+  const bitsPerSample = 16;
+  const byteRate = sampleRate * numChannels * (bitsPerSample / 8);
+  const blockAlign = numChannels * (bitsPerSample / 8);
+  const dataSize = bytes.length;
+
+  const wavBuf = new ArrayBuffer(44 + dataSize);
+  const view = new DataView(wavBuf);
+
+  const writeStr = (offset, str) => {
+    for (let i = 0; i < str.length; i++) {
+      view.setUint8(offset + i, str.charCodeAt(i));
+    }
+  };
+
+  writeStr(0, 'RIFF');
+  view.setUint32(4, 36 + dataSize, true);
+  writeStr(8, 'WAVE');
+  writeStr(12, 'fmt ');
+  view.setUint32(16, 16, true); // PCM chunk size
+  view.setUint16(20, 1, true); // AudioFormat = 1 (PCM)
+  view.setUint16(22, numChannels, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, byteRate, true);
+  view.setUint16(32, blockAlign, true);
+  view.setUint16(34, bitsPerSample, true);
+  writeStr(36, 'data');
+  view.setUint32(40, dataSize, true);
+
+  new Uint8Array(wavBuf, 44).set(bytes);
+  return new Blob([wavBuf], { type: 'audio/wav' });
+}
+
+function getBrowserVietnameseVoice(gender) {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
+  const all = window.speechSynthesis.getVoices() || [];
+  const viVoices = all.filter((v) => String(v.lang || '').toLowerCase().startsWith('vi'));
+  if (viVoices.length === 0) return null;
+
+  const femaleHints = ['hoaimy', 'hoài my', 'linh', 'mai', 'anh', 'ngọc', 'female', 'woman', 'an'];
+  const maleHints = ['namminh', 'nam minh', 'minh', 'tuấn', 'hải', 'male', 'man', 'nam'];
+  const hints = gender === 'female' ? femaleHints : maleHints;
+
+  const exact = viVoices.find((v) => {
+    const n = `${v.name} ${v.voiceURI}`.toLowerCase();
+    return hints.some((h) => n.includes(h));
+  });
+  return exact || viVoices[0];
+}
+
 const ALL_PROFILES = [LEADER_PROFILE, ...AGENT_PROFILES_18];
 
 export function createCitVoiceController({
@@ -55,6 +137,13 @@ export function createCitVoiceController({
   const btnStop = document.getElementById('btn-voice-stop');
   const btnRefresh = document.getElementById('btn-voice-refresh');
   const btnClose = document.getElementById('btn-close-voice');
+
+  const engineModeSel = document.getElementById('voice-engine-mode');
+  const geminiModelSel = document.getElementById('voice-gemini-model');
+  const geminiKeyInput = document.getElementById('voice-gemini-key');
+  const btnSaveGemini = document.getElementById('btn-voice-save-gemini');
+  const remoteUrlInput = document.getElementById('voice-remote-url');
+  const btnConnectUrl = document.getElementById('btn-voice-connect-url');
 
   const rosterEl = document.getElementById('voice-agent-roster');
   const btnResetRoster = document.getElementById('btn-voice-reset-roster');
@@ -86,15 +175,38 @@ export function createCitVoiceController({
   let activeAbort = null;
   let currentObjectUrl = null;
   let pollTimer = null;
+  let speechSessionToken = 0;
+
+  const isBrowserTtsSupported =
+    typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
 
   function isOpen() {
     return Boolean(windowEl && !windowEl.classList.contains('hidden'));
   }
 
+  function resolveActiveEngine() {
+    const mode = config.engineMode || 'auto';
+    if (mode === 'cit') return 'cit';
+    if (mode === 'gemini') return 'gemini';
+    if (mode === 'browser') return 'browser';
+    if (serverState.ready) return 'cit';
+    if (String(config.geminiApiKey || '').trim()) return 'gemini';
+    return 'browser';
+  }
+
+  function isAnyEngineReady() {
+    const eng = resolveActiveEngine();
+    if (eng === 'cit') return Boolean(serverState.ready);
+    if (eng === 'gemini') return Boolean(String(config.geminiApiKey || '').trim());
+    return isBrowserTtsSupported;
+  }
+
   function notifyState() {
     onStateChange?.({
       isOpen: isOpen(),
-      ready: serverState.ready,
+      ready: isAnyEngineReady(),
+      citReady: serverState.ready,
+      activeEngine: resolveActiveEngine(),
       status: serverState.status,
       enabled: config.enabled,
     });
@@ -102,12 +214,12 @@ export function createCitVoiceController({
 
   function renderRoster() {
     if (!rosterEl) return;
-    const allVoices = serverState.voices || [];
+    const allCitVoices = serverState.voices || [];
+    const activeEng = resolveActiveEngine();
+    const canSpeak = isAnyEngineReady();
 
     rosterEl.innerHTML = ALL_PROFILES.map((p) => {
       const assign = getAgentAssignment(p.stationIndex);
-      const genderVoices = filterVoicesByGender(allVoices, assign.gender);
-      const resolvedVoice = resolveVoiceForStation(p.stationIndex, allVoices);
       const genderBadge = assign.gender === 'female' ? '♀ Nữ' : '♂ Nam';
       const deptLabel = p.stationIndex === LEADER_STATION_IDX ? 'Điều hành' : p.dept.shortName;
 
@@ -115,15 +227,29 @@ export function createCitVoiceController({
         (m) => `<option value="${m.id}" ${m.id === assign.modelId ? 'selected' : ''}>${m.name}</option>`
       ).join('');
 
-      const voiceOpts =
-        genderVoices.length > 0
-          ? genderVoices
-              .map(
-                (v) =>
-                  `<option value="${v.id}" ${v.id === resolvedVoice ? 'selected' : ''}>${v.name || v.id} (${assign.genderLabel})</option>`
-              )
-              .join('')
-          : `<option value="${assign.voiceId}" selected>${assign.voiceId} (${assign.genderLabel})</option>`;
+      let voiceOpts = '';
+      if (activeEng === 'gemini') {
+        const gVoices = GEMINI_VOICE_CATALOG.filter((v) => v.gender === assign.gender);
+        const resolvedGemini = resolveGeminiVoiceForStation(p.stationIndex);
+        voiceOpts = gVoices
+          .map(
+            (v) =>
+              `<option value="gemini:${v.id}" ${v.id === resolvedGemini ? 'selected' : ''}>✨ ${v.id} (${assign.genderLabel})</option>`
+          )
+          .join('');
+      } else {
+        const citVoices = filterVoicesByGender(allCitVoices, assign.gender);
+        const resolvedCit = resolveVoiceForStation(p.stationIndex, allCitVoices);
+        voiceOpts =
+          citVoices.length > 0
+            ? citVoices
+                .map(
+                  (v) =>
+                    `<option value="cit:${v.id}" ${v.id === resolvedCit ? 'selected' : ''}>${v.name || v.id} (${assign.genderLabel})</option>`
+                )
+                .join('')
+            : `<option value="cit:${assign.voiceId}" selected>${assign.voiceId} (${assign.genderLabel})</option>`;
+      }
 
       return `
         <div class="voice-roster-row">
@@ -131,7 +257,7 @@ export function createCitVoiceController({
             <span class="voice-roster-name">${p.name}</span>
             <span class="voice-roster-role">${deptLabel} • ${p.role}</span>
             <span class="gender-pill ${assign.gender}">${genderBadge}</span>
-            <button type="button" class="mini-ctrl-btn voice-play-agent" data-test-station="${p.stationIndex}" title="Nghe ${p.name} báo cáo nhiệm vụ" ${serverState.ready ? '' : 'disabled'}>▶</button>
+            <button type="button" class="mini-ctrl-btn voice-play-agent" data-test-station="${p.stationIndex}" title="Nghe ${p.name} báo cáo nhiệm vụ" ${canSpeak ? '' : 'disabled'}>▶</button>
           </div>
           <div class="voice-roster-mission">${assign.mission}</div>
           <div class="voice-roster-selects">
@@ -150,7 +276,15 @@ export function createCitVoiceController({
 
     for (const sel of rosterEl.querySelectorAll('[data-voice-station]')) {
       sel.addEventListener('change', () => {
-        updateAgentAssignment(Number(sel.dataset.voiceStation), { voiceId: sel.value });
+        const stIdx = Number(sel.dataset.voiceStation);
+        const val = sel.value || '';
+        if (val.startsWith('gemini:')) {
+          updateAgentAssignment(stIdx, { geminiVoice: val.slice('gemini:'.length) });
+        } else if (val.startsWith('cit:')) {
+          updateAgentAssignment(stIdx, { voiceId: val.slice('cit:'.length) });
+        } else {
+          updateAgentAssignment(stIdx, { voiceId: val });
+        }
       });
     }
 
@@ -167,42 +301,62 @@ export function createCitVoiceController({
 
   function renderStatus() {
     if (!statusBadgeEl) return;
+    const activeEng = resolveActiveEngine();
+    const canSpeak = isAnyEngineReady();
+    const remote = normalizeBaseUrl(config.remoteUrl);
+
     statusBadgeEl.classList.remove('online', 'loading', 'offline');
     if (serverState.ready) {
       statusBadgeEl.classList.add('online');
-      statusBadgeEl.textContent = '● ĐÃ KẾT NỐI';
+      statusBadgeEl.textContent = remote ? '● CIT TUNNEL' : '● CIT VOICE';
     } else if (serverState.status === 'loading' || serverState.status === 'starting') {
       statusBadgeEl.classList.add('loading');
       statusBadgeEl.textContent =
         serverState.status === 'loading' ? '◐ ĐANG NẠP MODEL...' : '◐ ĐANG KHỞI ĐỘNG...';
+    } else if (activeEng === 'gemini' && String(config.geminiApiKey || '').trim()) {
+      statusBadgeEl.classList.add('online');
+      statusBadgeEl.textContent = '✨ GEMINI TTS';
+    } else if (activeEng === 'browser' && isBrowserTtsSupported) {
+      statusBadgeEl.classList.add('online');
+      statusBadgeEl.textContent = '🌐 WEB VOICE';
     } else {
       statusBadgeEl.classList.add('offline');
-      statusBadgeEl.textContent = '○ CHƯA BẬT';
+      statusBadgeEl.textContent = '○ CHƯA SẴN SÀNG';
     }
 
     if (dirPathEl) {
-      dirPathEl.textContent = serverState.dir || 'E:\\New\\SOFT\\cit voice';
+      dirPathEl.textContent = remote || serverState.dir || 'E:\\New\\SOFT\\cit voice';
     }
 
     if (engineInfoEl) {
-      if (serverState.ready && serverState.health) {
+      if (activeEng === 'cit' && serverState.ready && serverState.health) {
         const h = serverState.health;
-        const srKhz = h.sample_rate ? `${Math.round(h.sample_rate / 1000)} kHz` : '';
-        engineInfoEl.textContent = `${h.engine || 'CIT Voice Studio'} • ${srKhz} • ${(serverState.voices || []).length} giọng đọc`;
+        const srKhz = h.sample_rate ? `${Math.round(h.sample_rate / 1000)} kHz` : '48 kHz';
+        engineInfoEl.textContent = `${h.engine || 'CIT Voice Studio'} • ${srKhz} • ${(serverState.voices || []).length} giọng (${remote ? 'Tunnel' : 'Local'})`;
       } else if (serverState.status === 'loading' || serverState.status === 'starting') {
         engineInfoEl.textContent =
           serverState.health?.message || 'Đang tải VieNeu-TTS vào RAM, vui lòng chờ vài giây...';
-      } else if (!serverState.installed) {
-        engineInfoEl.textContent = 'Không tìm thấy thư mục E:\\New\\SOFT\\cit voice (.venv)';
+      } else if (activeEng === 'gemini') {
+        const hasKey = Boolean(String(config.geminiApiKey || '').trim());
+        engineInfoEl.textContent = hasKey
+          ? `Đang dùng ${config.geminiModel} (24 kHz • 19 giọng Nam/Nữ theo nhân sự)`
+          : 'Hãy dán Gemini API Key ở trên (hoặc chuyển sang Tự động / Web Voice).';
+      } else if (activeEng === 'browser') {
+        engineInfoEl.textContent = isBrowserTtsSupported
+          ? 'Đang dùng Giọng Nam/Nữ Trình Duyệt (chạy ngay trên web • có thể kết nối CIT / Gemini bất cứ lúc nào).'
+          : 'Trình duyệt không hỗ trợ SpeechSynthesis.';
       } else {
-        engineInfoEl.textContent = 'Sẵn sàng khởi động CIT Voice Studio tại cổng 8001';
+        engineInfoEl.textContent = remote
+          ? `Không kết nối được CIT Server tại ${remote}`
+          : 'Chưa bật CIT Voice Local (hoặc hãy dùng Gemini / Web Voice).';
       }
     }
 
-    if (btnStart) btnStart.disabled = serverState.ready || serverState.status === 'starting';
-    if (btnStop) btnStop.disabled = !serverState.managedByHub;
-    if (btnSpeak) btnSpeak.disabled = !serverState.ready;
-    if (btnConvo) btnConvo.disabled = !serverState.ready;
+    const isRemote = Boolean(remote);
+    if (btnStart) btnStart.disabled = isRemote || serverState.ready || serverState.status === 'starting';
+    if (btnStop) btnStop.disabled = isRemote || !serverState.managedByHub;
+    if (btnSpeak) btnSpeak.disabled = !canSpeak;
+    if (btnConvo) btnConvo.disabled = !canSpeak;
 
     renderRoster();
     notifyState();
@@ -220,7 +374,35 @@ export function createCitVoiceController({
   }
 
   async function refreshStatus() {
+    const remote = normalizeBaseUrl(config.remoteUrl);
     try {
+      if (remote) {
+        const healthRes = await fetch(`${remote}/health`);
+        if (!healthRes.ok) throw new Error(`HTTP ${healthRes.status}`);
+        const health = await healthRes.json();
+        const ready = health?.status === 'ok';
+        let voices = [];
+        if (ready) {
+          const vRes = await fetch(`${remote}/voices`);
+          if (vRes.ok) {
+            const vData = await vRes.json();
+            if (Array.isArray(vData)) voices = vData;
+          }
+        }
+        serverState = {
+          installed: true,
+          serverReachable: true,
+          ready,
+          status: health?.status || 'ok',
+          managedByHub: false,
+          dir: remote,
+          health,
+          voices,
+        };
+        renderStatus();
+        return serverState;
+      }
+
       const res = await fetch('/api/voice/status');
       const data = await res.json();
       if (res.ok && data.ok !== false) {
@@ -233,6 +415,7 @@ export function createCitVoiceController({
       }
     } catch {
       serverState.ready = false;
+      serverState.serverReachable = false;
       serverState.status = 'offline';
       renderStatus();
     }
@@ -240,6 +423,10 @@ export function createCitVoiceController({
   }
 
   async function startServer() {
+    if (normalizeBaseUrl(config.remoteUrl)) {
+      refreshStatus();
+      return;
+    }
     if (speakingStatusEl) {
       speakingStatusEl.textContent = 'Đang khởi động CIT Voice Studio (lần đầu nạp model ~15–30s)...';
     }
@@ -291,9 +478,13 @@ export function createCitVoiceController({
   }
 
   function stopSpeaking() {
+    speechSessionToken += 1;
     if (activeAbort) {
       activeAbort.abort();
       activeAbort = null;
+    }
+    if (isBrowserTtsSupported) {
+      window.speechSynthesis.cancel();
     }
     if (audioPlayer) {
       audioPlayer.pause();
@@ -304,24 +495,67 @@ export function createCitVoiceController({
     if (speakingStatusEl) speakingStatusEl.textContent = 'Đã dừng phát âm thanh.';
   }
 
-  async function playAudioEndpoint(endpoint, payload, speakerLabel) {
+  async function playBlobAudio(blob, speakerLabel, durationSec = '', waitForEnd = false) {
+    revokeCurrentUrl();
+    currentObjectUrl = URL.createObjectURL(blob);
+    if (!audioPlayer) return true;
+
+    audioPlayer.src = currentObjectUrl;
+    audioPlayer.playbackRate = Number(config.speed) || 1.05;
+
+    if (speakingStatusEl) {
+      speakingStatusEl.textContent = durationSec
+        ? `Đang phát: ${speakerLabel} (${durationSec}s • Giọng AI)`
+        : `Đang phát: ${speakerLabel} (Giọng AI)`;
+    }
+
+    return new Promise((resolve) => {
+      let settled = false;
+      const done = (ok) => {
+        if (settled) return;
+        settled = true;
+        resolve(ok);
+      };
+      audioPlayer.onended = () => {
+        if (speakingStatusEl) speakingStatusEl.textContent = `Đã đọc xong (${speakerLabel}).`;
+        done(true);
+      };
+      audioPlayer.onerror = () => done(false);
+      audioPlayer
+        .play()
+        .then(() => {
+          if (!waitForEnd) done(true);
+        })
+        .catch(() => {
+          if (speakingStatusEl) {
+            speakingStatusEl.textContent = `Đã tạo audio (${speakerLabel}) — bấm ▶ trên trình phát để nghe.`;
+          }
+          done(true);
+        });
+    });
+  }
+
+  async function playCitEndpoint(pathSuffix, payload, speakerLabel) {
     if (!serverState.ready) {
       await refreshStatus();
       if (!serverState.ready) return false;
     }
 
-    if (activeAbort) {
-      activeAbort.abort();
-    }
+    if (activeAbort) activeAbort.abort();
     const controller = new AbortController();
     activeAbort = controller;
 
     if (speakingStatusEl) {
-      speakingStatusEl.textContent = `Đang tổng hợp giọng "${speakerLabel}"...`;
+      speakingStatusEl.textContent = `Đang tổng hợp CIT Voice "${speakerLabel}"...`;
     }
 
+    const remote = normalizeBaseUrl(config.remoteUrl);
+    const url = remote
+      ? `${remote}${pathSuffix === 'speak' ? '/api/tts/generate' : '/api/tts/conversation'}`
+      : `/api/voice/${pathSuffix}`;
+
     try {
-      const res = await fetch(endpoint, {
+      const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -336,62 +570,161 @@ export function createCitVoiceController({
       const blob = await res.blob();
       if (controller.signal.aborted) return false;
 
-      revokeCurrentUrl();
-      currentObjectUrl = URL.createObjectURL(blob);
-      if (audioPlayer) {
-        audioPlayer.src = currentObjectUrl;
-        audioPlayer.onended = () => {
-          if (speakingStatusEl) speakingStatusEl.textContent = `Đã đọc xong (${speakerLabel}).`;
-        };
-        await audioPlayer.play().catch(() => {
-          if (speakingStatusEl) {
-            speakingStatusEl.textContent = `Đã tạo audio (${speakerLabel}) — bấm ▶ trên trình phát để nghe.`;
-          }
-        });
-      }
-
-      const dur = res.headers.get('X-Duration-Seconds');
-      if (speakingStatusEl) {
-        speakingStatusEl.textContent = dur
-          ? `Đang phát: ${speakerLabel} (${dur}s • Giọng AI)`
-          : `Đang phát: ${speakerLabel} (Giọng AI)`;
-      }
-      return true;
+      const dur = res.headers.get('X-Duration-Seconds') || '';
+      return await playBlobAudio(blob, speakerLabel, dur, false);
     } catch (err) {
       if (err?.name === 'AbortError') return false;
-      if (speakingStatusEl) speakingStatusEl.textContent = `Lỗi tạo giọng: ${err.message}`;
+      if (speakingStatusEl) speakingStatusEl.textContent = `Lỗi tạo giọng CIT: ${err.message}`;
       return false;
     } finally {
-      if (activeAbort === controller) {
-        activeAbort = null;
-      }
+      if (activeAbort === controller) activeAbort = null;
     }
   }
 
-  function speak(text, { voiceId = 'Hải Đăng', speakerLabel = 'Leader MRT' } = {}) {
+  async function speakViaGemini(text, stationIndex, speakerLabel, waitForEnd = false) {
+    const apiKey = String(config.geminiApiKey || '').trim();
+    if (!apiKey) {
+      if (speakingStatusEl) {
+        speakingStatusEl.textContent = 'Chưa có Gemini API Key. Hãy nhập Key trong cửa sổ 🔊 AI Voice.';
+      }
+      return false;
+    }
+
+    if (activeAbort) activeAbort.abort();
+    const controller = new AbortController();
+    activeAbort = controller;
+
+    const voiceName = resolveGeminiVoiceForStation(stationIndex);
+    const modelId = config.geminiModel || GEMINI_TTS_MODELS[0].id;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+    if (speakingStatusEl) {
+      speakingStatusEl.textContent = `✨ Đang tổng hợp ${modelId} (${voiceName}) cho "${speakerLabel}"...`;
+    }
+
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [
+                {
+                  text: `Đọc tự nhiên bằng tiếng Việt rõ ràng, truyền cảm, đúng nhịp điệu chuyên nghiệp: ${text}`,
+                },
+              ],
+            },
+          ],
+          generationConfig: {
+            responseModalities: ['AUDIO'],
+            speechConfig: {
+              voiceConfig: {
+                prebuiltVoiceConfig: {
+                  voiceName,
+                },
+              },
+            },
+          },
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = data?.error?.message || `HTTP ${res.status}`;
+        throw new Error(msg);
+      }
+
+      const parts = data?.candidates?.[0]?.content?.parts || [];
+      const audioPart = parts.find((p) => p?.inlineData?.data);
+      if (!audioPart) {
+        throw new Error('Gemini không trả về dữ liệu audio (kiểm tra model TTS hỗ trợ AUDIO).');
+      }
+
+      if (controller.signal.aborted) return false;
+      const blob = pcmBase64ToAudioBlob(audioPart.inlineData.data, audioPart.inlineData.mimeType);
+      return await playBlobAudio(blob, `${speakerLabel} • ${voiceName}`, '', waitForEnd);
+    } catch (err) {
+      if (err?.name === 'AbortError') return false;
+      if (speakingStatusEl) speakingStatusEl.textContent = `Lỗi Gemini TTS: ${err.message}`;
+      return false;
+    } finally {
+      if (activeAbort === controller) activeAbort = null;
+    }
+  }
+
+  function speakViaBrowser(text, stationIndex, speakerLabel) {
+    if (!isBrowserTtsSupported) {
+      if (speakingStatusEl) speakingStatusEl.textContent = 'Trình duyệt không hỗ trợ đọc giọng nói.';
+      return Promise.resolve(false);
+    }
+
+    const assign = getAgentAssignment(stationIndex);
+    const token = speechSessionToken;
+    window.speechSynthesis.cancel();
+
+    return new Promise((resolve) => {
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = 'vi-VN';
+      utter.rate = Math.min(1.6, Math.max(0.7, Number(config.speed) || 1.05));
+      utter.pitch = assign.gender === 'female' ? 1.12 : 0.86;
+      const picked = getBrowserVietnameseVoice(assign.gender);
+      if (picked) utter.voice = picked;
+
+      if (speakingStatusEl) {
+        speakingStatusEl.textContent = `🌐 Đang đọc Web Voice (${assign.genderLabel}): ${speakerLabel}`;
+      }
+
+      utter.onend = () => {
+        if (speechSessionToken === token && speakingStatusEl) {
+          speakingStatusEl.textContent = `Đã đọc xong (${speakerLabel}).`;
+        }
+        resolve(true);
+      };
+      utter.onerror = () => resolve(false);
+      window.speechSynthesis.speak(utter);
+    });
+  }
+
+  function speak(text, { voiceId = 'Hải Đăng', speakerLabel = 'Leader MRT', stationIndex = LEADER_STATION_IDX } = {}) {
     const clean = String(text || '').trim();
     if (!clean) return Promise.resolve(false);
-    return playAudioEndpoint(
-      '/api/voice/speak',
-      {
-        text: clean,
-        voice_id: voiceId,
-        speed: config.speed,
-        format: 'wav',
-      },
-      speakerLabel
-    );
+
+    const eng = resolveActiveEngine();
+    if (eng === 'cit') {
+      return playCitEndpoint(
+        'speak',
+        {
+          text: clean,
+          voice_id: voiceId,
+          speed: config.speed,
+          format: 'wav',
+        },
+        speakerLabel
+      );
+    }
+    if (eng === 'gemini') {
+      return speakViaGemini(clean, stationIndex, speakerLabel, false);
+    }
+    return speakViaBrowser(clean, stationIndex, speakerLabel);
   }
 
   function speakAsStation(stationIndex, text, force = false) {
-    if (!force && (!config.enabled || !serverState.ready)) return Promise.resolve(false);
+    if (!force && (!config.enabled || !isAnyEngineReady())) return Promise.resolve(false);
     const idx = Number(stationIndex);
     const profile = ALL_PROFILES.find((p) => p.stationIndex === idx) || LEADER_PROFILE;
     const assign = getAgentAssignment(idx);
-    const voiceId = resolveVoiceForStation(idx, serverState.voices);
+    const activeEng = resolveActiveEngine();
+    const voiceId =
+      activeEng === 'gemini'
+        ? resolveGeminiVoiceForStation(idx)
+        : resolveVoiceForStation(idx, serverState.voices);
     const speakerTitle = idx === LEADER_STATION_IDX ? 'Leader MRT' : profile.name;
+
     return speak(text, {
       voiceId,
+      stationIndex: idx,
       speakerLabel: `${speakerTitle} • ${assign.model.name} (${voiceId} • ${assign.genderLabel})`,
     });
   }
@@ -406,8 +739,8 @@ export function createCitVoiceController({
     return speakAsStation(matched ? matched.stationIndex : 0, text, force);
   }
 
-  function playConversation(turns) {
-    if (!Array.isArray(turns) || turns.length === 0) return Promise.resolve(false);
+  async function playConversation(turns) {
+    if (!Array.isArray(turns) || turns.length === 0) return false;
     const mapped = turns.map((t) => {
       let stIdx = Number.isInteger(t.stationIndex) ? t.stationIndex : null;
       if (stIdx === null || stIdx < 0) {
@@ -416,21 +749,40 @@ export function createCitVoiceController({
         stIdx = found ? found.stationIndex : LEADER_STATION_IDX;
       }
       return {
+        stationIndex: stIdx,
         speaker: t.speaker || 'AI',
         text: t.text,
         voice_id: t.voice_id || resolveVoiceForStation(stIdx, serverState.voices),
       };
     });
-    return playAudioEndpoint(
-      '/api/voice/conversation',
-      {
-        turns: mapped,
-        silence_duration: 0.35,
-        speed: config.speed,
-        format: 'wav',
-      },
-      `Hội thoại ${mapped.length} AI Agent`
-    );
+
+    const eng = resolveActiveEngine();
+    if (eng === 'cit') {
+      return playCitEndpoint(
+        'conversation',
+        {
+          turns: mapped.map(({ speaker, text, voice_id }) => ({ speaker, text, voice_id })),
+          silence_duration: 0.35,
+          speed: config.speed,
+          format: 'wav',
+        },
+        `Hội thoại ${mapped.length} AI Agent`
+      );
+    }
+
+    stopSpeaking();
+    const token = ++speechSessionToken;
+    for (const turn of mapped) {
+      if (speechSessionToken !== token) return false;
+      const assign = getAgentAssignment(turn.stationIndex);
+      if (eng === 'gemini') {
+        const ok = await speakViaGemini(turn.text, turn.stationIndex, `${turn.speaker} (${assign.genderLabel})`, true);
+        if (!ok || speechSessionToken !== token) return false;
+      } else {
+        await speakViaBrowser(turn.text, turn.stationIndex, `${turn.speaker} (${assign.genderLabel})`);
+      }
+    }
+    return true;
   }
 
   function toggle(forceOpen) {
@@ -460,9 +812,51 @@ export function createCitVoiceController({
     if (chkAgent) chkAgent.checked = Boolean(config.autoReadAgent);
     if (chkStage) chkStage.checked = Boolean(config.autoReadStage);
 
+    if (engineModeSel) engineModeSel.value = config.engineMode || 'auto';
+    if (geminiModelSel) geminiModelSel.value = config.geminiModel || GEMINI_TTS_MODELS[0].id;
+    if (geminiKeyInput) geminiKeyInput.value = config.geminiApiKey || '';
+    if (remoteUrlInput) remoteUrlInput.value = config.remoteUrl || '';
+
+    engineModeSel?.addEventListener('change', () => {
+      config.engineMode = engineModeSel.value;
+      saveConfig(config);
+      renderStatus();
+    });
+
+    geminiModelSel?.addEventListener('change', () => {
+      config.geminiModel = geminiModelSel.value;
+      saveConfig(config);
+      renderStatus();
+    });
+
+    btnSaveGemini?.addEventListener('click', () => {
+      config.geminiApiKey = (geminiKeyInput?.value || '').trim();
+      saveConfig(config);
+      if (config.geminiApiKey && config.engineMode === 'browser') {
+        config.engineMode = 'gemini';
+        if (engineModeSel) engineModeSel.value = 'gemini';
+        saveConfig(config);
+      }
+      renderStatus();
+      if (speakingStatusEl) {
+        speakingStatusEl.textContent = config.geminiApiKey
+          ? `Đã lưu Gemini API Key (${config.geminiModel}). Sẵn sàng đọc!`
+          : 'Đã xóa Gemini API Key khỏi trình duyệt.';
+      }
+    });
+
+    btnConnectUrl?.addEventListener('click', () => {
+      config.remoteUrl = normalizeBaseUrl(remoteUrlInput?.value || '');
+      saveConfig(config);
+      refreshStatus();
+    });
+
     speedSlider?.addEventListener('input', () => {
       config.speed = Number(speedSlider.value) || 1.05;
       if (speedValEl) speedValEl.textContent = `${config.speed.toFixed(2)}x`;
+      if (audioPlayer && !audioPlayer.paused) {
+        audioPlayer.playbackRate = config.speed;
+      }
       saveConfig(config);
     });
 
@@ -507,6 +901,12 @@ export function createCitVoiceController({
 
     onAgentAssignmentChange(() => renderRoster());
 
+    if (isBrowserTtsSupported) {
+      window.speechSynthesis.onvoiceschanged = () => {
+        if (resolveActiveEngine() === 'browser') renderStatus();
+      };
+    }
+
     refreshStatus();
     schedulePolling();
   }
@@ -525,6 +925,11 @@ export function createCitVoiceController({
     stopSpeaking,
     setAutoEnabled,
     getAvailableVoices: () => [...(serverState.voices || [])],
-    getState: () => ({ ...serverState, config: { ...config } }),
+    getState: () => ({
+      ...serverState,
+      activeEngine: resolveActiveEngine(),
+      ready: isAnyEngineReady(),
+      config: { ...config },
+    }),
   };
 }

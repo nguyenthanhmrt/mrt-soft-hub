@@ -330,7 +330,7 @@ export function createEmployeeSystem(deptAnchors, employeeRigs, stationWorldPosi
     pad.position.set(center.x, 0.005, center.z + 0.15);
     group.add(pad);
 
-    zones.push({ dept, stripMat, padMat, center: center.clone() });
+    zones.push({ dept, strip, pad, stripMat, padMat, center: center.clone() });
   }
 
   // 18 Data-Packet Orbs flowing from active department -> LED Wall & next stage
@@ -403,6 +403,7 @@ export function createEmployeeSystem(deptAnchors, employeeRigs, stationWorldPosi
   const linkCurve = new THREE.QuadraticBezierCurve3(linkStart, linkMid, linkEnd);
 
   let bubblesEnabled = true;
+  let meetingMode = false;
 
   function setBubblesVisible(visible) {
     bubblesEnabled = Boolean(visible);
@@ -410,6 +411,18 @@ export function createEmployeeSystem(deptAnchors, employeeRigs, stationWorldPosi
       for (const slot of bubbleSlots) {
         slot.sprite.visible = false;
       }
+    }
+  }
+
+  function setMeetingMode(isMeeting) {
+    meetingMode = Boolean(isMeeting);
+  }
+
+  function setFloorZonesVisible(visible) {
+    const show = Boolean(visible);
+    for (const z of zones) {
+      if (z.strip) z.strip.visible = show;
+      if (z.pad) z.pad.visible = show;
     }
   }
 
@@ -422,18 +435,29 @@ export function createEmployeeSystem(deptAnchors, employeeRigs, stationWorldPosi
     for (const rig of employeeRigs) {
       const isTeamActive = rig.empSpec.deptId === activeDept.id;
       const isSpeaking = speakingStations.has(rig.empSpec.stationIndex);
-      const speedMul = isTeamActive ? 2.4 : 1.0;
+      const speedMul = meetingMode ? 0.75 : isTeamActive ? 2.4 : 1.0;
       const t = elapsed * speedMul + rig.phase;
 
-      rig.torsoGroup.rotation.x = -0.08 + Math.sin(t * 1.1) * 0.025;
-      rig.leftForearm.rotation.x = Math.sin(t * 6.5) * (isTeamActive ? 0.09 : 0.035);
-      rig.rightForearm.rotation.x = Math.cos(t * 7.1) * (isTeamActive ? 0.09 : 0.035);
+      if (meetingMode) {
+        // Executive meeting posture: relaxed lean, deliberate speaking gestures
+        rig.torsoGroup.rotation.x = -0.02 + Math.sin(t * 1.1) * 0.022;
+        rig.leftForearm.rotation.x = isSpeaking ? -0.22 + Math.sin(t * 4.2) * 0.14 : -0.14;
+        rig.rightForearm.rotation.x = isSpeaking ? -0.26 + Math.cos(t * 4.5) * 0.16 : -0.12;
+        rig.headGroup.rotation.x = isSpeaking ? -0.05 : Math.sin(elapsed * 0.4 + rig.phase) * 0.05;
+        rig.headGroup.rotation.y = isSpeaking
+          ? Math.sin(elapsed * 3.2 + rig.phase) * 0.25
+          : Math.sin(elapsed * 0.55 + rig.phase) * 0.16;
+      } else {
+        rig.torsoGroup.rotation.x = -0.08 + Math.sin(t * 1.1) * 0.025;
+        rig.leftForearm.rotation.x = Math.sin(t * 6.5) * (isTeamActive ? 0.09 : 0.035);
+        rig.rightForearm.rotation.x = Math.cos(t * 7.1) * (isTeamActive ? 0.09 : 0.035);
 
-      const lookCycle = Math.sin(elapsed * 0.45 + rig.phase);
-      rig.headGroup.rotation.x = isSpeaking ? -0.1 : lookCycle > 0.72 ? -0.16 : 0.04;
-      rig.headGroup.rotation.y = isSpeaking
-        ? Math.sin(elapsed * 4.5 + rig.phase) * 0.22
-        : Math.sin(elapsed * 0.55 + rig.phase) * 0.08;
+        const lookCycle = Math.sin(elapsed * 0.45 + rig.phase);
+        rig.headGroup.rotation.x = isSpeaking ? -0.1 : lookCycle > 0.72 ? -0.16 : 0.04;
+        rig.headGroup.rotation.y = isSpeaking
+          ? Math.sin(elapsed * 4.5 + rig.phase) * 0.22
+          : Math.sin(elapsed * 0.55 + rig.phase) * 0.08;
+      }
 
       rig.badgeMat.emissiveIntensity = isSpeaking ? 2.6 : isTeamActive ? 1.8 : 0.45;
     }
@@ -558,5 +582,5 @@ export function createEmployeeSystem(deptAnchors, employeeRigs, stationWorldPosi
     }
   }
 
-  return { group, update, setBubblesVisible };
+  return { group, update, setBubblesVisible, setMeetingMode, setFloorZonesVisible };
 }

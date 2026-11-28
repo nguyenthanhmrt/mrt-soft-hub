@@ -502,11 +502,282 @@ function buildGlassDeptSignboard(dept, glassHeight, materials) {
   };
 }
 
+function buildBoardroomTable(materials) {
+  const tableGroup = new THREE.Group();
+  const topY = 0.74;
+  const centerZ = 0.75;
+
+  // Main executive tabletop (9.2m x 2.5m)
+  const tabletop = new THREE.Mesh(
+    new THREE.BoxGeometry(9.2, 0.046, 2.5),
+    materials.deskTop
+  );
+  tabletop.position.set(0, topY - 0.023, centerZ);
+  tabletop.castShadow = true;
+  tabletop.receiveShadow = true;
+  tableGroup.add(tabletop);
+
+  // Natural oak perimeter trim & brushed champagne-gold accent rim
+  const oakRim = new THREE.Mesh(
+    new THREE.BoxGeometry(9.26, 0.036, 2.56),
+    materials.oakWood
+  );
+  oakRim.position.set(0, topY - 0.03, centerZ);
+  tableGroup.add(oakRim);
+
+  const goldRim = new THREE.Mesh(
+    new THREE.BoxGeometry(9.29, 0.016, 2.59),
+    materials.champagneGold
+  );
+  goldRim.position.set(0, topY - 0.048, centerZ);
+  tableGroup.add(goldRim);
+
+  // Luxury frosted glass central runner + glowing cyan spine
+  const glassRunner = new THREE.Mesh(
+    new THREE.BoxGeometry(7.2, 0.014, 0.82),
+    materials.luxuryGlass
+  );
+  glassRunner.position.set(0, topY + 0.007, centerZ);
+  glassRunner.renderOrder = 2;
+  tableGroup.add(glassRunner);
+
+  const spineLed = new THREE.Mesh(
+    new THREE.BoxGeometry(6.8, 0.008, 0.05),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85 })
+  );
+  spineLed.position.set(0, topY + 0.004, centerZ);
+  tableGroup.add(spineLed);
+
+  // Three architectural pedestal columns
+  for (const px of [-3.1, 0, 3.1]) {
+    const col = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.24, 0.32, topY - 0.06, 20),
+      materials.darkMetal
+    );
+    col.position.set(px, (topY - 0.06) / 2, centerZ);
+    col.castShadow = true;
+    tableGroup.add(col);
+
+    const basePlate = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.56, 0.62, 0.035, 24),
+      materials.champagneGold
+    );
+    basePlate.position.set(px, 0.018, centerZ);
+    basePlate.receiveShadow = true;
+    tableGroup.add(basePlate);
+  }
+
+  return tableGroup;
+}
+
+function buildUShapeTable(materials) {
+  const tableGroup = new THREE.Group();
+  const topY = 0.74;
+
+  const segments = [
+    { x: -3.45, z: 0.35, w: 1.05, d: 5.6, legs: [-1.8, 0.35, 2.3] },
+    { x: 3.45, z: 0.35, w: 1.05, d: 5.6, legs: [-1.8, 0.35, 2.3] },
+    { x: 0, z: 2.85, w: 7.95, d: 1.05, legs: [-2.1, 0, 2.1], isHorizontal: true },
+  ];
+
+  for (const seg of segments) {
+    const slab = new THREE.Mesh(
+      new THREE.BoxGeometry(seg.w, 0.044, seg.d),
+      materials.deskTop
+    );
+    slab.position.set(seg.x, topY - 0.022, seg.z);
+    slab.castShadow = true;
+    slab.receiveShadow = true;
+    tableGroup.add(slab);
+
+    const trim = new THREE.Mesh(
+      new THREE.BoxGeometry(seg.w + 0.04, 0.02, seg.d + 0.04),
+      materials.champagneGold
+    );
+    trim.position.set(seg.x, topY - 0.046, seg.z);
+    tableGroup.add(trim);
+
+    for (const offset of seg.legs) {
+      const lx = seg.isHorizontal ? offset : seg.x;
+      const lz = seg.isHorizontal ? seg.z : offset;
+      const col = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.11, 0.14, topY - 0.05, 14),
+        materials.darkMetal
+      );
+      col.position.set(lx, (topY - 0.05) / 2, lz);
+      col.castShadow = true;
+      tableGroup.add(col);
+
+      const foot = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.28, 0.3, 0.026, 16),
+        materials.chrome
+      );
+      foot.position.set(lx, 0.013, lz);
+      tableGroup.add(foot);
+    }
+  }
+
+  // Center holographic war-room plinth
+  const holoBase = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.58, 0.68, 0.42, 24),
+    materials.matteBlack
+  );
+  holoBase.position.set(0, 0.21, 0.35);
+  holoBase.castShadow = true;
+  const holoRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.48, 0.02, 10, 32),
+    materials.champagneGold
+  );
+  holoRing.rotation.x = Math.PI / 2;
+  holoRing.position.set(0, 0.43, 0.35);
+  const holoGlow = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.42, 0.42, 0.02, 24),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72 })
+  );
+  holoGlow.position.set(0, 0.43, 0.35);
+  tableGroup.add(holoBase, holoRing, holoGlow);
+
+  return tableGroup;
+}
+
+function buildRoundConferenceTable(materials) {
+  const tableGroup = new THREE.Group();
+  const topY = 0.74;
+  const centerZ = 0.85;
+  const outerR = 3.65;
+  const innerR = 2.25;
+
+  const ringShape = new THREE.Shape();
+  ringShape.absarc(0, 0, outerR, 0, Math.PI * 2, false);
+  const hole = new THREE.Path();
+  hole.absarc(0, 0, innerR, 0, Math.PI * 2, true);
+  ringShape.holes.push(hole);
+
+  const ringGeo = new THREE.ExtrudeGeometry(ringShape, {
+    depth: 0.044,
+    bevelEnabled: true,
+    bevelThickness: 0.008,
+    bevelSize: 0.012,
+    bevelSegments: 2,
+    curveSegments: 48,
+  });
+  ringGeo.rotateX(Math.PI / 2);
+
+  const ringTop = new THREE.Mesh(ringGeo, materials.deskTop);
+  ringTop.position.set(0, topY, centerZ);
+  ringTop.castShadow = true;
+  ringTop.receiveShadow = true;
+  tableGroup.add(ringTop);
+
+  // Champagne-gold outer & inner architectural ring rims
+  const outerTrim = new THREE.Mesh(
+    new THREE.TorusGeometry(outerR + 0.015, 0.018, 10, 64),
+    materials.champagneGold
+  );
+  outerTrim.rotation.x = Math.PI / 2;
+  outerTrim.position.set(0, topY - 0.024, centerZ);
+
+  const innerTrim = new THREE.Mesh(
+    new THREE.TorusGeometry(innerR - 0.015, 0.018, 10, 48),
+    materials.champagneGold
+  );
+  innerTrim.rotation.x = Math.PI / 2;
+  innerTrim.position.set(0, topY - 0.024, centerZ);
+  tableGroup.add(outerTrim, innerTrim);
+
+  // Center holographic glass platform
+  const centerGlass = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.15, 1.15, 0.022, 36),
+    materials.luxuryGlass
+  );
+  centerGlass.position.set(0, 0.48, centerZ);
+  centerGlass.renderOrder = 2;
+  const centerPedestal = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.32, 0.44, 0.46, 20),
+    materials.matteBlack
+  );
+  centerPedestal.position.set(0, 0.23, centerZ);
+  const centerRingLed = new THREE.Mesh(
+    new THREE.TorusGeometry(1.16, 0.018, 10, 48),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.8 })
+  );
+  centerRingLed.rotation.x = Math.PI / 2;
+  centerRingLed.position.set(0, 0.49, centerZ);
+  tableGroup.add(centerPedestal, centerGlass, centerRingLed);
+
+  // 6 supporting legs evenly spaced along mid radius
+  const midR = (outerR + innerR) / 2;
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const lx = Math.sin(a) * midR;
+    const lz = centerZ + Math.cos(a) * midR;
+    const col = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.09, 0.12, topY - 0.04, 14),
+      materials.darkMetal
+    );
+    col.position.set(lx, (topY - 0.04) / 2, lz);
+    col.castShadow = true;
+    tableGroup.add(col);
+  }
+
+  return tableGroup;
+}
+
+function populateMeetingProps(propsGroup, seatConfigs, materials) {
+  while (propsGroup.children.length > 0) {
+    propsGroup.remove(propsGroup.children[0]);
+  }
+  const topY = 0.74;
+  for (const sc of seatConfigs) {
+    // Place laptop + conference mic 0.56m directly in front (-Z in seat local space) of each chair
+    const fwdX = -Math.sin(sc.rotY);
+    const fwdZ = -Math.cos(sc.rotY);
+    const px = sc.pos.x + fwdX * 0.58;
+    const pz = sc.pos.z + fwdZ * 0.58;
+
+    const unit = new THREE.Group();
+    unit.position.set(px, topY, pz);
+    unit.rotation.y = sc.rotY;
+
+    // Slim open conference laptop
+    const laptopBase = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.012, 0.19), materials.chrome);
+    laptopBase.position.set(-0.04, 0.006, 0);
+    const laptopLid = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 0.01), materials.matteBlack);
+    laptopLid.position.set(-0.04, 0.095, -0.092);
+    laptopLid.rotation.x = 0.24;
+    const laptopGlow = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.25, 0.155),
+      new THREE.MeshBasicMaterial({ color: 0x0ea5e9 })
+    );
+    laptopGlow.position.set(-0.04, 0.096, -0.085);
+    laptopGlow.rotation.x = 0.24;
+
+    // Gooseneck conference mic
+    const micBase = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.042, 0.022, 12), materials.matteBlack);
+    micBase.position.set(0.16, 0.011, -0.02);
+    const micStem = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.008, 0.22, 8), materials.champagneGold);
+    micStem.position.set(0.16, 0.12, 0.01);
+    micStem.rotation.x = 0.28;
+    const micLed = new THREE.Mesh(
+      new THREE.SphereGeometry(0.012, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0x10b981 })
+    );
+    micLed.position.set(0.16, 0.22, 0.042);
+
+    unit.add(laptopBase, laptopLid, laptopGlow, micBase, micStem, micLed);
+    propsGroup.add(unit);
+  }
+}
+
 export function createWorkstations(materials, leaderWorldPos = null) {
   const group = new THREE.Group();
+  const workDesksGroup = new THREE.Group();
+  group.add(workDesksGroup);
+
   const interactables = [];
   const animatedMonitors = [];
   const employeeRigs = [];
+  const seatUnits = [];
   const stationWorldPositions = new Array(19);
   if (leaderWorldPos) {
     stationWorldPositions[18] = leaderWorldPos.clone();
@@ -685,16 +956,26 @@ export function createWorkstations(materials, leaderWorldPos = null) {
         station.add(miniPot);
       }
 
-      // 4. Eames-style Chair & Seated Stylized Employee
+      // 4. Eames-style Chair & Seated Stylized Employee mounted on morphable seatPivot
+      const workSeatOffset = new THREE.Vector3(0, 0, 0.65)
+        .applyAxisAngle(new THREE.Vector3(0, 1, 0), rotY);
+      const workSeatPos = new THREE.Vector3(x + workSeatOffset.x, 0, z + workSeatOffset.z);
+
+      const seatPivot = new THREE.Group();
+      seatPivot.position.copy(workSeatPos);
+      seatPivot.rotation.y = rotY;
+      group.add(seatPivot);
+
       const chair = buildEamesChair(materials);
-      chair.position.set(0, 0, 0.66);
-      station.add(chair);
+      chair.position.set(0, 0, 0.01);
+      seatPivot.add(chair);
 
       const empRig = createStylizedEmployee(emp, dept.colorHex);
-      station.add(empRig.group);
+      empRig.group.position.set(0, 0, -0.65);
+      seatPivot.add(empRig.group);
       employeeRigs.push(empRig);
 
-      // Compute world-space camera focus coordinates
+      // Compute initial work-mode world-space camera focus coordinates
       station.updateMatrixWorld(true);
       const worldScreenPos = new THREE.Vector3();
       screenMesh.getWorldPosition(worldScreenPos);
@@ -715,7 +996,7 @@ export function createWorkstations(materials, leaderWorldPos = null) {
         desc: dept.summary,
         canvas,
         deptIndex: dept.index,
-        focusPos,
+        focusPos: focusPos.clone(),
         focusTarget: worldScreenPos.clone(),
         getMetrics: (alertMode, simState, agentNetwork) => {
           const ag = agentNetwork?.getAgentStatus(idx, simState);
@@ -748,10 +1029,20 @@ export function createWorkstations(materials, leaderWorldPos = null) {
       interactables.push(screenMesh, empRig.hitMesh);
       animatedMonitors.push({ idx, ctx, tex, emp, dept, screenMat, offset: idx * 0.9 });
 
+      seatUnits.push({
+        idx,
+        seatPivot,
+        workSeatPos: workSeatPos.clone(),
+        workSeatRotY: rotY,
+        targetPos: workSeatPos.clone(),
+        targetRotY: rotY,
+        hitMeta: empRig.hitMesh.userData,
+      });
+
       rowGroup.add(station);
     }
 
-    group.add(rowGroup);
+    workDesksGroup.add(rowGroup);
   }
 
   // Build department anchors & camera presets for each of the 6 SDLC stages
@@ -831,9 +1122,163 @@ export function createWorkstations(materials, leaderWorldPos = null) {
 
   group.add(glassPartitions);
 
+  // 6. Configurable Executive Meeting Room Furniture Sets (Boardroom / U-Shape / Roundtable)
+  const meetingTablesGroup = new THREE.Group();
+  const boardroomTable = buildBoardroomTable(materials);
+  const uShapeTable = buildUShapeTable(materials);
+  const roundTable = buildRoundConferenceTable(materials);
+  const meetingPropsGroup = new THREE.Group();
+  meetingTablesGroup.add(boardroomTable, uShapeTable, roundTable, meetingPropsGroup);
+  meetingTablesGroup.visible = false;
+  group.add(meetingTablesGroup);
+
+  // Compute exact 18 seat arrangements for each meeting layout
+  const meetingLayouts = {
+    boardroom: (() => {
+      const coords = [];
+      for (let i = 0; i < 8; i++) {
+        coords.push({
+          pos: new THREE.Vector3(-3.65 + (i / 7) * 7.3, 0, -0.92),
+          rotY: Math.PI,
+        });
+      }
+      for (let i = 0; i < 8; i++) {
+        coords.push({
+          pos: new THREE.Vector3(-3.65 + (i / 7) * 7.3, 0, 2.42),
+          rotY: 0,
+        });
+      }
+      coords.push({ pos: new THREE.Vector3(-5.08, 0, 0.75), rotY: -Math.PI / 2 });
+      coords.push({ pos: new THREE.Vector3(5.08, 0, 0.75), rotY: Math.PI / 2 });
+      return coords;
+    })(),
+    u_shape: (() => {
+      const coords = [];
+      for (let i = 0; i < 6; i++) {
+        coords.push({
+          pos: new THREE.Vector3(-4.38, 0, -2.0 + (i / 5) * 4.1),
+          rotY: -Math.PI / 2,
+        });
+      }
+      for (let i = 0; i < 6; i++) {
+        coords.push({
+          pos: new THREE.Vector3(-2.75 + (i / 5) * 5.5, 0, 3.78),
+          rotY: 0,
+        });
+      }
+      for (let i = 0; i < 6; i++) {
+        coords.push({
+          pos: new THREE.Vector3(4.38, 0, 2.1 - (i / 5) * 4.1),
+          rotY: Math.PI / 2,
+        });
+      }
+      return coords;
+    })(),
+    roundtable: (() => {
+      const coords = [];
+      for (let i = 0; i < 18; i++) {
+        const angle = (i / 18) * Math.PI * 2;
+        coords.push({
+          pos: new THREE.Vector3(Math.sin(angle) * 4.18, 0, 0.85 + Math.cos(angle) * 4.18),
+          rotY: angle,
+        });
+      }
+      return coords;
+    })(),
+  };
+
+  let layoutMode = 'work';
+  let userGlassPref = true;
+  let meetingPropsPref = true;
+
+  function applySeatTargets() {
+    const coords = meetingLayouts[layoutMode];
+    for (const su of seatUnits) {
+      if (coords && coords[su.idx]) {
+        su.targetPos.copy(coords[su.idx].pos);
+        su.targetRotY = coords[su.idx].rotY;
+      } else {
+        su.targetPos.copy(su.workSeatPos);
+        su.targetRotY = su.workSeatRotY;
+      }
+    }
+  }
+
+  function setLayoutMode(mode = 'work', opts = {}) {
+    const valid = mode === 'boardroom' || mode === 'u_shape' || mode === 'roundtable' ? mode : 'work';
+    layoutMode = valid;
+    if (typeof opts.showGlass === 'boolean') userGlassPref = opts.showGlass;
+    if (typeof opts.showMeetingProps === 'boolean') meetingPropsPref = opts.showMeetingProps;
+
+    const isMeeting = layoutMode !== 'work';
+    workDesksGroup.visible = !isMeeting;
+    meetingTablesGroup.visible = isMeeting;
+    boardroomTable.visible = layoutMode === 'boardroom';
+    uShapeTable.visible = layoutMode === 'u_shape';
+    roundTable.visible = layoutMode === 'roundtable';
+    glassPartitions.visible = isMeeting ? false : userGlassPref;
+
+    if (isMeeting && meetingLayouts[layoutMode]) {
+      populateMeetingProps(meetingPropsGroup, meetingLayouts[layoutMode], materials);
+      meetingPropsGroup.visible = meetingPropsPref;
+    } else {
+      meetingPropsGroup.visible = false;
+    }
+
+    employeeSystem.setMeetingMode(isMeeting);
+    employeeSystem.setFloorZonesVisible(!isMeeting);
+    applySeatTargets();
+  }
+
   let monitorAccum = 0;
   let currentNightFactor = 0;
   function update(elapsed, delta, alertMode, simState, agentState, agentNetwork) {
+    // Smoothly morph all 18 seats & AI Agents between Work and Meeting layouts
+    const morphAlpha = Math.min(1, delta * 5.2);
+    for (const su of seatUnits) {
+      if (su.seatPivot.position.distanceToSquared(su.targetPos) > 0.00002) {
+        su.seatPivot.position.lerp(su.targetPos, morphAlpha);
+      } else {
+        su.seatPivot.position.copy(su.targetPos);
+      }
+
+      const dYaw = ((su.targetRotY - su.seatPivot.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      if (Math.abs(dYaw) > 0.002) {
+        su.seatPivot.rotation.y += dYaw * morphAlpha;
+      } else {
+        su.seatPivot.rotation.y = su.targetRotY;
+      }
+
+      // Sync world coordinates for speech bubbles, beams, and click camera focus
+      const ry = su.seatPivot.rotation.y;
+      const fwdX = -Math.sin(ry);
+      const fwdZ = -Math.cos(ry);
+      stationWorldPositions[su.idx].set(
+        su.seatPivot.position.x + fwdX * 0.35,
+        0,
+        su.seatPivot.position.z + fwdZ * 0.35
+      );
+      if (layoutMode !== 'work') {
+        su.hitMeta.focusTarget.set(su.seatPivot.position.x, 1.08, su.seatPivot.position.z);
+        su.hitMeta.focusPos.set(
+          su.seatPivot.position.x + fwdX * 1.65,
+          1.72,
+          su.seatPivot.position.z + fwdZ * 1.65
+        );
+      } else {
+        su.hitMeta.focusTarget.set(
+          su.seatPivot.position.x + fwdX * 0.85,
+          1.02,
+          su.seatPivot.position.z + fwdZ * 0.85
+        );
+        su.hitMeta.focusPos.set(
+          su.seatPivot.position.x - fwdX * 0.72 + 0.32,
+          1.4,
+          su.seatPivot.position.z - fwdZ * 0.72
+        );
+      }
+    }
+
     // Animate 18 AI Agents, speech bubbles & communication beams at 60 FPS
     employeeSystem.update(elapsed, simState, agentState);
 
@@ -858,7 +1303,7 @@ export function createWorkstations(materials, leaderWorldPos = null) {
       }
     }
 
-    // Refresh workstation monitor canvas textures at ~3 FPS
+    // Refresh workstation monitor canvas textures at ~3 FPS (still updates inspector preview even in meeting mode)
     monitorAccum += delta;
     if (monitorAccum < 0.35) return;
     monitorAccum = 0;
@@ -882,7 +1327,8 @@ export function createWorkstations(materials, leaderWorldPos = null) {
   }
 
   function setGlassVisible(visible) {
-    glassPartitions.visible = Boolean(visible);
+    userGlassPref = Boolean(visible);
+    glassPartitions.visible = layoutMode === 'work' ? userGlassPref : false;
   }
 
   function setBubblesVisible(visible) {
@@ -897,5 +1343,6 @@ export function createWorkstations(materials, leaderWorldPos = null) {
     setLightingMode,
     setGlassVisible,
     setBubblesVisible,
+    setLayoutMode,
   };
 }

@@ -26,6 +26,7 @@ import { createYouTubeMiniPlayer } from './ui/youtubeMini.js';
 import { createSystemCustomizer } from './ui/customizer.js';
 import { createCitVoiceController } from './ui/citVoiceClient.js';
 import { createReportScreen } from './ui/reportScreen.js';
+import { createScreenZoomViewer } from './ui/screenZoom.js';
 import {
   fetchFactoryStatus,
   fetchFactoryProjects,
@@ -136,6 +137,13 @@ const inspectorAgentGenderEl = document.getElementById('inspector-agent-gender')
 const selInspectorModel = document.getElementById('sel-inspector-model');
 const selInspectorVoice = document.getElementById('sel-inspector-voice');
 const btnSettings = document.getElementById('btn-settings');
+const btnMeetingMode = document.getElementById('btn-meeting-mode');
+const meetingModeLabel = document.getElementById('meeting-mode-label');
+const btnOpsBoard = document.getElementById('btn-ops-board');
+const btnZoomScreen = document.getElementById('btn-zoom-screen');
+const btnInspectorZoom = document.getElementById('btn-inspector-zoom');
+const btnOpsZoomHd = document.getElementById('btn-ops-zoom-hd');
+const screenZoomModalEl = document.getElementById('screen-zoom-modal');
 const settingsWindowEl = document.getElementById('settings-window');
 const btnMinSettings = document.getElementById('btn-min-settings');
 const btnCloseSettings = document.getElementById('btn-close-settings');
@@ -184,7 +192,7 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.copy(DEFAULT_TARGET);
 controls.enableDamping = true;
 controls.dampingFactor = 0.065;
-controls.minDistance = 1.2;
+controls.minDistance = 0.45;
 controls.maxDistance = 14.0;
 controls.minPolarAngle = 0.18;
 controls.maxPolarAngle = Math.PI / 2 - 0.03;
@@ -258,8 +266,8 @@ const PRESETS = {
     target: DEFAULT_TARGET.clone(),
   },
   led: {
-    pos: new THREE.Vector3(-0.3, 2.75, 0.4),
-    target: new THREE.Vector3(-0.3, 2.78, -6.82),
+    pos: new THREE.Vector3(-0.38, 2.78, -1.55),
+    target: new THREE.Vector3(-0.38, 2.78, -6.82),
   },
   devs: {
     pos: new THREE.Vector3(-4.2, 1.95, 4.6),
@@ -272,6 +280,10 @@ const PRESETS = {
   mrt: {
     pos: new THREE.Vector3(0.65, 1.9, -1.65),
     target: new THREE.Vector3(0, 1.38, -4.15),
+  },
+  meeting: {
+    pos: new THREE.Vector3(0, 3.65, 6.95),
+    target: new THREE.Vector3(0, 1.05, 0.4),
   },
 };
 
@@ -435,12 +447,14 @@ function switchDrawerTab(tabKey) {
   tabFactoryEl.classList.toggle('hidden', tabKey !== 'factory');
 }
 
+let prevRoomLayout = null;
 const windowCtrl = initWindowControls();
 const customizer = createSystemCustomizer({
   windowEl: settingsWindowEl,
   onApply: (cfg) => {
     hudTitleEl.textContent = cfg.brandName;
     ledWall.setBrandSign(cfg.brandName, cfg.accent);
+    ledWall.setOpsBoardConfig(cfg);
     room.setBiophilicVisible(cfg.showPlants);
     room.applySpaceTheme(cfg.themeCfg);
     room.applyCustomColors(cfg);
@@ -451,7 +465,33 @@ const customizer = createSystemCustomizer({
     }
     workstations.setGlassVisible(cfg.showGlass);
     workstations.setBubblesVisible(cfg.showBubbles);
-    leaderMrt.setAutoWalk(cfg.autoWalkLeader);
+    workstations.setLayoutMode(cfg.roomLayout, {
+      showMeetingProps: cfg.showMeetingProps,
+      showGlass: cfg.showGlass,
+    });
+
+    const isMeeting = Boolean(cfg.roomLayout && cfg.roomLayout !== 'work');
+    btnMeetingMode?.classList.toggle('active', isMeeting);
+    if (meetingModeLabel) {
+      meetingModeLabel.textContent = isMeeting ? '🏛 Phòng họp' : '🪑 Bàn họp';
+    }
+    if (isMeeting) {
+      leaderMrt.setAutoWalk(false);
+      leaderMrt.returnToPodium();
+    } else {
+      leaderMrt.setAutoWalk(cfg.autoWalkLeader);
+    }
+
+    if (prevRoomLayout !== null && prevRoomLayout !== cfg.roomLayout && cfg.autoFocusLayout) {
+      if (isMeeting) {
+        flyTo(PRESETS.meeting.pos, PRESETS.meeting.target, 0.95);
+        setActivePresetButton('');
+      } else {
+        applyPreset('overview');
+      }
+    }
+    prevRoomLayout = cfg.roomLayout;
+
     if (cfg.themeCfg?.bgColor) {
       scene.background.setHex(cfg.themeCfg.bgColor);
     }
@@ -459,15 +499,25 @@ const customizer = createSystemCustomizer({
   onReturnPodium: () => {
     leaderMrt.returnToPodium();
   },
+  onFocusMeeting: () => {
+    if (flycamMode) toggleFlycamMode(false);
+    closeInspector(false);
+    setActivePresetButton('');
+    flyTo(PRESETS.meeting.pos, PRESETS.meeting.target, 0.9);
+  },
+  onFocusOpsBoard: () => {
+    applyPreset('led');
+  },
 });
 customizer.init();
 
-function toggleSettingsWindow(forceOpen) {
+function toggleSettingsWindow(forceOpen, tabKey = null) {
   const open = typeof forceOpen === 'boolean' ? forceOpen : settingsWindowEl.classList.contains('hidden');
   settingsWindowEl.classList.toggle('hidden', !open);
   btnSettings.classList.toggle('active', open);
   if (open) {
     windowCtrl.unminimize(settingsWindowEl, btnMinSettings);
+    if (tabKey) customizer.openTab(tabKey);
   }
 }
 
@@ -475,6 +525,23 @@ const ytMini = createYouTubeMiniPlayer({
   windowEl: document.getElementById('yt-window'),
   onStateChange: (isOpen) => {
     btnYoutube.classList.toggle('active', isOpen);
+  },
+});
+
+const screenZoom = createScreenZoomViewer({
+  modalEl: screenZoomModalEl,
+  getScreens: () => {
+    const items = [];
+    const ledById = Object.fromEntries(ledWall.interactables.map((m) => [m.userData.id, m.userData]));
+    if (ledById['led-center']) items.push({ ...ledById['led-center'], shortLabel: 'LED Trung Tâm' });
+    if (ledById['led-left']) items.push({ ...ledById['led-left'], shortLabel: 'LED Trái' });
+    if (ledById['led-right']) items.push({ ...ledById['led-right'], shortLabel: 'LED Phải' });
+    const leaderConsole = leaderMrt.interactables.find((m) => m.userData.canvas);
+    if (leaderConsole) items.push({ ...leaderConsole.userData, shortLabel: 'Bục Leader MRT' });
+    if (selectedScreen?.userData?.canvas && !items.some((i) => i.id === selectedScreen.userData.id)) {
+      items.push({ ...selectedScreen.userData, shortLabel: selectedScreen.userData.title.split('—')[0].trim() });
+    }
+    return items;
   },
 });
 
@@ -1197,13 +1264,13 @@ directiveFormEl.addEventListener('submit', (e) => {
 btnOpenStudio.addEventListener('click', () => toggleStudio());
 btnCloseStudio.addEventListener('click', () => toggleStudio(false));
 btnOpenAgents.addEventListener('click', () => {
-  agentTickerEl.classList.remove('hidden');
   toggleStudio(true);
   switchDrawerTab('agents');
   syncAgentFeedDom(true);
 });
 agentTickerEl.addEventListener('click', (e) => {
-  if (e.target.closest('#btn-close-ticker')) return;
+  if (agentTickerEl.dataset.justDragged === '1') return;
+  if (e.target.closest('#btn-close-ticker') || e.target.closest('.drag-grip')) return;
   toggleStudio(true);
   switchDrawerTab('agents');
   syncAgentFeedDom(true);
@@ -1422,13 +1489,22 @@ const pointer = new THREE.Vector2();
 let downPos = { x: 0, y: 0 };
 let hoveredMesh = null;
 
+function isObjectVisibleInHierarchy(obj) {
+  let cur = obj;
+  while (cur) {
+    if (!cur.visible) return false;
+    cur = cur.parent;
+  }
+  return true;
+}
+
 function updateHover(clientX, clientY) {
   const rect = renderer.domElement.getBoundingClientRect();
   pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
   pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
 
   raycaster.setFromCamera(pointer, camera);
-  const hits = raycaster.intersectObjects(allInteractables, false);
+  const hits = raycaster.intersectObjects(allInteractables, false).filter((h) => isObjectVisibleInHierarchy(h.object));
   if (hits.length > 0) {
     const hit = hits[0].object;
     hoveredMesh = hit;
@@ -1466,12 +1542,42 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   }
 });
 
+renderer.domElement.addEventListener('dblclick', (e) => {
+  updateHover(e.clientX, e.clientY);
+  if (hoveredMesh?.userData?.canvas) {
+    screenZoom.open(hoveredMesh.userData);
+  }
+});
+
 // 9. Wire Bottom Controls & Keyboard Shortcuts
 for (const btn of presetButtons) {
   btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
 }
 btnLighting.addEventListener('click', toggleNightMode);
 btnSettings.addEventListener('click', () => toggleSettingsWindow());
+btnMeetingMode?.addEventListener('click', () => {
+  customizer.toggleMeetingQuick();
+});
+btnOpsBoard?.addEventListener('click', () => {
+  toggleSettingsWindow(true, 'opsboard');
+  applyPreset('led');
+});
+btnZoomScreen?.addEventListener('click', () => {
+  screenZoom.toggle(selectedScreen?.userData?.canvas ? selectedScreen.userData : 'led-center');
+});
+btnInspectorZoom?.addEventListener('click', () => {
+  if (selectedScreen?.userData?.canvas) {
+    screenZoom.open(selectedScreen.userData);
+  }
+});
+inspectorPreviewCanvas?.addEventListener('click', () => {
+  if (selectedScreen?.userData?.canvas) {
+    screenZoom.open(selectedScreen.userData);
+  }
+});
+btnOpsZoomHd?.addEventListener('click', () => {
+  screenZoom.open('led-center');
+});
 btnCloseSettings.addEventListener('click', () => toggleSettingsWindow(false));
 btnYoutube.addEventListener('click', () => ytMini.toggle());
 btnVoice?.addEventListener('click', () => citVoice.toggle());
@@ -1501,7 +1607,15 @@ window.addEventListener('keydown', (e) => {
   else if (e.key.toLowerCase() === 'm') applyPreset('mrt');
   else if (e.key.toLowerCase() === 'p') toggleSupremeWindow();
   else if (e.key.toLowerCase() === 't') toggleSettingsWindow();
+  else if (e.key.toLowerCase() === 'b') customizer.toggleMeetingQuick();
+  else if (e.key.toLowerCase() === 'o') {
+    toggleSettingsWindow(true, 'opsboard');
+    applyPreset('led');
+  }
   else if (e.key.toLowerCase() === 'y') ytMini.toggle();
+  else if (e.key.toLowerCase() === 'z') {
+    screenZoom.toggle(selectedScreen?.userData?.canvas ? selectedScreen.userData : 'led-center');
+  }
   else if (e.key.toLowerCase() === 'v') citVoice.toggle();
   else if (e.key.toLowerCase() === 'r') reportScreen.toggle();
   else if (e.key.toLowerCase() === 'f') toggleFlycamMode();
@@ -1510,6 +1624,10 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     toggleAutoOrbit();
   } else if (e.key === 'Escape') {
+    if (screenZoom.isOpen()) {
+      screenZoom.close();
+      return;
+    }
     closeInspector(true);
   }
 });
@@ -1585,7 +1703,7 @@ function animate() {
     // Clamp camera & target inside room bounds
     camera.position.x = THREE.MathUtils.clamp(camera.position.x, -8.3, 8.3);
     camera.position.y = THREE.MathUtils.clamp(camera.position.y, 0.7, 5.05);
-    camera.position.z = THREE.MathUtils.clamp(camera.position.z, -6.3, 7.65);
+    camera.position.z = THREE.MathUtils.clamp(camera.position.z, -6.45, 7.65);
 
     controls.target.x = THREE.MathUtils.clamp(controls.target.x, -7.8, 7.8);
     controls.target.y = THREE.MathUtils.clamp(controls.target.y, 0.3, 4.4);
@@ -1603,6 +1721,7 @@ function animate() {
   leaderMrt.update(elapsed, delta, alertMode, simState, agentState, workstations.deptAnchors, lastSupremeOrder);
   workstations.update(elapsed, delta, alertMode, simState, agentState, agentNet);
   surveillance.update(elapsed, delta, simState, currentNightFactor);
+  screenZoom.update(delta);
 
   domSyncAccum += delta;
   if (domSyncAccum >= 0.25 || stageChanged) {

@@ -1,24 +1,80 @@
-export function makeDraggable(windowEl, handleEl) {
-  if (!windowEl || !handleEl) return;
+export function makeDraggable(windowEl, handleEl, opts = {}) {
+  if (!windowEl || !handleEl) return { resetPosition: () => {} };
+  const { storageKey = null } = opts;
   let dragState = null;
+
+  function clampCurrentPosition() {
+    if (!windowEl.style.left || !windowEl.style.top) return;
+    const rect = windowEl.getBoundingClientRect();
+    const maxX = Math.max(12, window.innerWidth - rect.width - 12);
+    const maxY = Math.max(12, window.innerHeight - rect.height - 12);
+    const curX = parseFloat(windowEl.style.left) || rect.left;
+    const curY = parseFloat(windowEl.style.top) || rect.top;
+    windowEl.style.left = `${Math.min(maxX, Math.max(12, curX))}px`;
+    windowEl.style.top = `${Math.min(maxY, Math.max(12, curY))}px`;
+  }
+
+  function restorePosition() {
+    if (!storageKey) return;
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (typeof saved?.left === 'number' && typeof saved?.top === 'number') {
+        windowEl.style.left = `${saved.left}px`;
+        windowEl.style.top = `${saved.top}px`;
+        windowEl.style.right = 'auto';
+        windowEl.style.bottom = 'auto';
+        windowEl.style.transform = 'none';
+        requestAnimationFrame(clampCurrentPosition);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  function resetPosition() {
+    windowEl.style.left = '';
+    windowEl.style.top = '';
+    windowEl.style.right = '';
+    windowEl.style.bottom = '';
+    windowEl.style.transform = '';
+    if (storageKey) {
+      try {
+        localStorage.removeItem(storageKey);
+      } catch {
+        // Ignore
+      }
+    }
+  }
 
   handleEl.addEventListener('pointerdown', (e) => {
     if (e.target.closest('button')) return;
     const rect = windowEl.getBoundingClientRect();
-    windowEl.style.left = `${rect.left}px`;
-    windowEl.style.top = `${rect.top}px`;
-    windowEl.style.right = 'auto';
-    windowEl.style.bottom = 'auto';
-    windowEl.style.transform = 'none';
     dragState = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      baseLeft: rect.left,
+      baseTop: rect.top,
       offsetX: e.clientX - rect.left,
       offsetY: e.clientY - rect.top,
+      moved: false,
     };
-    handleEl.setPointerCapture(e.pointerId);
   });
 
-  handleEl.addEventListener('pointermove', (e) => {
-    if (!dragState) return;
+  window.addEventListener('pointermove', (e) => {
+    if (!dragState || e.pointerId !== dragState.pointerId) return;
+    const dist = Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY);
+    if (!dragState.moved) {
+      if (dist <= 4) return;
+      dragState.moved = true;
+      windowEl.style.left = `${dragState.baseLeft}px`;
+      windowEl.style.top = `${dragState.baseTop}px`;
+      windowEl.style.right = 'auto';
+      windowEl.style.bottom = 'auto';
+      windowEl.style.transform = 'none';
+    }
     const rect = windowEl.getBoundingClientRect();
     const maxX = Math.max(12, window.innerWidth - rect.width - 12);
     const maxY = Math.max(12, window.innerHeight - rect.height - 12);
@@ -28,11 +84,36 @@ export function makeDraggable(windowEl, handleEl) {
     windowEl.style.top = `${nextY}px`;
   });
 
-  const endDrag = () => {
+  const endDrag = (e) => {
+    if (!dragState || (e.pointerId !== undefined && e.pointerId !== dragState.pointerId)) return;
+    const wasMoved = dragState.moved;
     dragState = null;
+    if (wasMoved) {
+      windowEl.dataset.justDragged = '1';
+      setTimeout(() => {
+        delete windowEl.dataset.justDragged;
+      }, 90);
+      if (storageKey) {
+        try {
+          localStorage.setItem(
+            storageKey,
+            JSON.stringify({
+              left: parseFloat(windowEl.style.left) || 12,
+              top: parseFloat(windowEl.style.top) || 12,
+            })
+          );
+        } catch {
+          // Ignore storage errors
+        }
+      }
+    }
   };
-  handleEl.addEventListener('pointerup', endDrag);
-  handleEl.addEventListener('pointercancel', endDrag);
+  window.addEventListener('pointerup', endDrag);
+  window.addEventListener('pointercancel', endDrag);
+  window.addEventListener('resize', clampCurrentPosition);
+
+  restorePosition();
+  return { resetPosition };
 }
 
 export function initWindowControls() {
@@ -129,12 +210,87 @@ export function initWindowControls() {
 
   const tickerEl = document.getElementById('agent-ticker');
   const closeTickerBtn = document.getElementById('btn-close-ticker');
-  if (tickerEl && closeTickerBtn) {
+  const toggleTickerBtn = document.getElementById('btn-toggle-ticker');
+  const TICKER_VIS_KEY = 'mrt_aicomms_visible_v1';
+
+  if (tickerEl) {
+    makeDraggable(tickerEl, tickerEl, { storageKey: 'mrt_aicomms_pos_v1' });
+  }
+
+  function setTickerVisible(visible) {
+    if (!tickerEl) return;
+    const show = Boolean(visible);
+    tickerEl.classList.toggle('hidden', !show);
+    toggleTickerBtn?.classList.toggle('active', show);
+    try {
+      localStorage.setItem(TICKER_VIS_KEY, show ? '1' : '0');
+    } catch {
+      // Ignore
+    }
+  }
+
+  try {
+    const savedVis = localStorage.getItem(TICKER_VIS_KEY);
+    setTickerVisible(savedVis !== '0');
+  } catch {
+    setTickerVisible(true);
+  }
+
+  if (closeTickerBtn) {
     closeTickerBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      tickerEl.classList.add('hidden');
+      setTickerVisible(false);
     });
   }
+  toggleTickerBtn?.addEventListener('click', () => {
+    const hidden = tickerEl?.classList.contains('hidden');
+    setTickerVisible(hidden);
+  });
+
+  const controlsEl = document.querySelector('.hud-controls');
+  const ctrlDragHandle = document.getElementById('ctrl-drag-handle');
+  const orientControlsBtn = document.getElementById('btn-orient-controls');
+  const CTRL_ORIENT_KEY = 'mrt_controls_orient_v1';
+
+  let controlsDragApi = { resetPosition: () => {} };
+
+  function setControlsVertical(isVertical, resetPos = false) {
+    if (!controlsEl) return;
+    const vert = Boolean(isVertical);
+    controlsEl.classList.toggle('vertical', vert);
+    if (orientControlsBtn) {
+      orientControlsBtn.textContent = vert ? '⇄' : '⇅';
+      orientControlsBtn.title = vert
+        ? 'Chuyển bảng điều khiển thành hàng ngang'
+        : 'Chuyển bảng điều khiển thành hàng dọc';
+    }
+    if (resetPos) {
+      controlsDragApi.resetPosition();
+    }
+    try {
+      localStorage.setItem(CTRL_ORIENT_KEY, vert ? 'vertical' : 'horizontal');
+    } catch {
+      // Ignore
+    }
+  }
+
+  try {
+    const savedOrient = localStorage.getItem(CTRL_ORIENT_KEY);
+    setControlsVertical(savedOrient === 'vertical', false);
+  } catch {
+    setControlsVertical(false, false);
+  }
+
+  if (controlsEl && ctrlDragHandle) {
+    controlsDragApi = makeDraggable(controlsEl, ctrlDragHandle, {
+      storageKey: 'mrt_controls_pos_v1',
+    });
+  }
+
+  orientControlsBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setControlsVertical(!controlsEl?.classList.contains('vertical'), true);
+  });
 
   function unminimize(el, btn) {
     if (!el) return;
@@ -142,5 +298,5 @@ export function initWindowControls() {
     if (btn) btn.textContent = '–';
   }
 
-  return { unminimize };
+  return { unminimize, setTickerVisible, setControlsVertical };
 }
