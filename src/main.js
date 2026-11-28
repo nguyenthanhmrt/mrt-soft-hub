@@ -30,6 +30,9 @@ import { createReportScreen } from './ui/reportScreen.js';
 import { createScreenZoomViewer } from './ui/screenZoom.js';
 import { createAiModelAdvisor } from './ui/modelAdvisor.js';
 import {
+  getFactoryConfig,
+  setFactoryConfig,
+  resolveFactoryAssetUrl,
   fetchFactoryStatus,
   fetchFactoryProjects,
   scaffoldRealProject,
@@ -38,6 +41,10 @@ import {
   openRealProjectFolder,
   launchRealProjectTest,
 } from './ui/factoryClient.js';
+import {
+  openBrowserOutputPreview,
+  downloadBrowserOutput,
+} from './ui/browserBuilder.js';
 
 const appEl = document.getElementById('app');
 const tooltipEl = document.getElementById('tooltip');
@@ -81,6 +88,10 @@ const tabAgentsEl = document.getElementById('tab-agents');
 const tabFactoryEl = document.getElementById('tab-factory');
 
 const chkRealDisk = document.getElementById('chk-real-disk');
+const factoryModeSel = document.getElementById('factory-mode-sel');
+const factoryRemoteUrlInput = document.getElementById('factory-remote-url');
+const btnFactoryConnect = document.getElementById('btn-factory-connect');
+const factoryApiKeyInput = document.getElementById('factory-api-key');
 const factoryToolsEl = document.getElementById('factory-tools');
 const factoryActiveCardEl = document.getElementById('factory-active-card');
 const btnRealBuild = document.getElementById('btn-real-build');
@@ -998,9 +1009,18 @@ async function copyPathToClipboard(text, btnEl) {
   }
 }
 
-async function handleTestOutput(slug, platform, testUrl) {
+async function handleTestOutput(slug, platform, testUrl, isBrowserBuilt = false) {
+  if (isBrowserBuilt) {
+    const opened = openBrowserOutputPreview(slug, platform);
+    appendFactoryLog(
+      opened
+        ? `[WEB-BUILDER] Đã mở bản chạy thử ${platform.toUpperCase()} trên tab mới.`
+        : `[LỖI] Không tìm thấy bản dựng trình duyệt cho ${slug}.`
+    );
+    return;
+  }
   if (platform === 'web' && testUrl) {
-    const absUrl = `${window.location.origin}${testUrl}`;
+    const absUrl = resolveFactoryAssetUrl(testUrl);
     window.open(absUrl, '_blank', 'noopener');
     appendFactoryLog(`[TEST WEB] Đã mở bản chạy thử tại ${absUrl}`);
     return;
@@ -1010,7 +1030,7 @@ async function handleTestOutput(slug, platform, testUrl) {
     const res = await launchRealProjectTest({ slug, platform });
     appendFactoryLog(`[TEST] ${res.message}`);
     if (res.action === 'open_url' && res.testUrl) {
-      window.open(`${window.location.origin}${res.testUrl}`, '_blank', 'noopener');
+      window.open(resolveFactoryAssetUrl(res.testUrl), '_blank', 'noopener');
     }
   } catch (err) {
     appendFactoryLog(`[LỖI TEST] ${err.message}`);
@@ -1019,10 +1039,14 @@ async function handleTestOutput(slug, platform, testUrl) {
 
 function buildOutputCardHtml(slug, o, cardClass = 'build-out-card') {
   const sizeLabel = o.sizeBytes > 0 ? `${Math.round(o.sizeBytes / 1024)} KB` : o.status;
-  const webAbs = o.platform === 'web' && o.testUrl ? `${window.location.origin}${o.testUrl}` : '';
+  const webAbs = !o.isBrowserBuilt && o.platform === 'web' && o.testUrl ? resolveFactoryAssetUrl(o.testUrl) : '';
+  const dlAbs = !o.isBrowserBuilt && o.testUrl && o.platform !== 'web' ? resolveFactoryAssetUrl(o.testUrl) : '';
   const pathToCopy = webAbs || o.fullPath || o.file;
-  const testLabel =
-    o.platform === 'web'
+  const testLabel = o.isBrowserBuilt
+    ? o.platform === 'web'
+      ? '🌐 Chạy thử App'
+      : '📄 Xem mã nguồn'
+    : o.platform === 'web'
       ? '🌐 Mở Web Test'
       : o.platform === 'windows'
         ? '▶ Chạy thử .EXE'
@@ -1036,9 +1060,13 @@ function buildOutputCardHtml(slug, o, cardClass = 'build-out-card') {
       <div class="build-out-path">${o.fullPath || o.file}</div>
       ${webAbs ? `<a class="build-out-url" href="${webAbs}" target="_blank" rel="noopener">${webAbs}</a>` : ''}
       <div class="build-out-actions">
-        <button type="button" class="mini-ctrl-btn send-btn" data-test-slug="${slug}" data-test-plat="${o.platform}" data-test-url="${o.testUrl || ''}">${testLabel}</button>
-        <button type="button" class="mini-ctrl-btn" data-copy-path="${pathToCopy}">📋 Copy đường dẫn</button>
-        ${o.testUrl && o.platform !== 'web' ? `<a class="mini-ctrl-btn" href="${o.testUrl}" download>⬇ Tải về</a>` : ''}
+        <button type="button" class="mini-ctrl-btn send-btn" data-test-slug="${slug}" data-test-plat="${o.platform}" data-test-url="${o.testUrl || ''}" data-test-browser="${o.isBrowserBuilt ? '1' : '0'}">${testLabel}</button>
+        ${
+          o.isBrowserBuilt
+            ? `<button type="button" class="mini-ctrl-btn" data-dl-browser-slug="${slug}" data-dl-browser-plat="${o.platform}">⬇ Tải về máy</button>`
+            : `<button type="button" class="mini-ctrl-btn" data-copy-path="${pathToCopy}">📋 Copy đường dẫn</button>`
+        }
+        ${dlAbs ? `<a class="mini-ctrl-btn" href="${dlAbs}" download>⬇ Tải về</a>` : ''}
       </div>
     </div>
   `;
@@ -1048,7 +1076,18 @@ function bindOutputActionButtons(containerEl) {
   if (!containerEl) return;
   for (const btn of containerEl.querySelectorAll('[data-test-slug]')) {
     btn.addEventListener('click', () => {
-      handleTestOutput(btn.dataset.testSlug, btn.dataset.testPlat, btn.dataset.testUrl);
+      handleTestOutput(
+        btn.dataset.testSlug,
+        btn.dataset.testPlat,
+        btn.dataset.testUrl,
+        btn.dataset.testBrowser === '1'
+      );
+    });
+  }
+  for (const btn of containerEl.querySelectorAll('[data-dl-browser-slug]')) {
+    btn.addEventListener('click', () => {
+      downloadBrowserOutput(btn.dataset.dlBrowserSlug, btn.dataset.dlBrowserPlat);
+      appendFactoryLog(`[TẢI VỀ] Đã tải gói ${btn.dataset.dlBrowserPlat.toUpperCase()} về máy.`);
     });
   }
   for (const btn of containerEl.querySelectorAll('[data-copy-path]')) {
@@ -1167,17 +1206,34 @@ function renderRealProjectsList() {
 }
 
 async function refreshFactoryState() {
+  const fCfg = getFactoryConfig();
+  if (factoryModeSel) factoryModeSel.value = fCfg.mode || 'auto';
+  if (factoryRemoteUrlInput && document.activeElement !== factoryRemoteUrlInput) {
+    factoryRemoteUrlInput.value = fCfg.remoteUrl || '';
+  }
+  if (factoryApiKeyInput && document.activeElement !== factoryApiKeyInput) {
+    factoryApiKeyInput.value = fCfg.apiKey || '';
+  }
+
   try {
     const [status, listRes] = await Promise.all([fetchFactoryStatus(), fetchFactoryProjects()]);
-    const pills = [
-      ['.NET ' + (status.dotnet?.version || ''), status.dotnet?.ok],
-      ['Android SDK', status.androidSdk?.ok],
-      [status.github?.user ? `GH: ${status.github.user}` : 'GitHub CLI', status.github?.ok],
-      ['Node ' + (status.node?.version || ''), status.node?.ok],
-    ];
-    factoryToolsEl.innerHTML = pills
-      .map(([lbl, ok]) => `<span class="tool-pill ${ok ? '' : 'off'}">${ok ? '✓' : '✕'} ${lbl}</span>`)
-      .join('');
+    if (status.engineMode === 'browser') {
+      factoryToolsEl.innerHTML = [
+        '<span class="tool-pill">🌐 Web App Builder (Trình duyệt • 24/7)</span>',
+        '<span class="tool-pill">⬇ Xuất .HTML &amp; Mã nguồn</span>',
+      ].join('');
+    } else {
+      const pills = [
+        ...(status.isRemote ? [['🔗 Tunnel Online', true]] : []),
+        ['.NET ' + (status.dotnet?.version || ''), status.dotnet?.ok],
+        ['Android SDK', status.androidSdk?.ok],
+        [status.github?.user ? `GH: ${status.github.user}` : 'GitHub CLI', status.github?.ok],
+        ['Node ' + (status.node?.version || ''), status.node?.ok],
+      ];
+      factoryToolsEl.innerHTML = pills
+        .map(([lbl, ok]) => `<span class="tool-pill ${ok ? '' : 'off'}">${ok ? '✓' : '✕'} ${lbl}</span>`)
+        .join('');
+    }
 
     realProjectsCache = listRes.projects || [];
     if (activeRealProject?.slug) {
@@ -1189,9 +1245,25 @@ async function refreshFactoryState() {
     renderActiveRealProject();
     renderRealProjectsList();
   } catch (err) {
-    factoryToolsEl.innerHTML = `<span class="tool-pill off">Factory API offline: ${err.message}</span>`;
+    factoryToolsEl.innerHTML = `<span class="tool-pill off">Server offline: ${err.message}</span>`;
   }
 }
+
+factoryModeSel?.addEventListener('change', () => {
+  setFactoryConfig({ mode: factoryModeSel.value });
+  refreshFactoryState();
+});
+
+btnFactoryConnect?.addEventListener('click', () => {
+  const remoteUrl = factoryRemoteUrlInput?.value.trim() || '';
+  const apiKey = factoryApiKeyInput?.value.trim() || '';
+  setFactoryConfig({
+    remoteUrl,
+    apiKey,
+    mode: remoteUrl ? (factoryModeSel?.value === 'browser' ? 'auto' : factoryModeSel?.value || 'auto') : 'auto',
+  });
+  refreshFactoryState();
+});
 
 async function triggerRealFactoryPipeline(cfg) {
   const prevBuildBtnText = btnRealBuild.textContent;

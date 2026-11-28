@@ -176,7 +176,21 @@
 
       <!-- Tab 4: Real Hard-Drive Build & GitHub Factory -->
       <div id="tab-factory" class="drawer-body hidden">
-        <div class="field-label">Công cụ Build &amp; Git trên máy</div>
+        <div class="voice-gemini-card">
+          <span class="field-label">Chế độ Build &amp; Kết nối Server (Tunnel / Local)</span>
+          <select id="factory-mode-sel" class="voice-mini-select" title="Chọn động cơ build ứng dụng">
+            <option value="auto">Tự động (Server Tunnel → Web Builder)</option>
+            <option value="browser">🌐 Build trên Trình duyệt (Chạy 24/7)</option>
+            <option value="remote">🖥 Chỉ dùng Server Local / Tunnel (.EXE/.APK)</option>
+          </select>
+          <div class="voice-url-row">
+            <input id="factory-remote-url" type="url" placeholder="URL Server Xưởng (VD: https://xxx.trycloudflare.com)" />
+            <button id="btn-factory-connect" type="button" class="mini-ctrl-btn send-btn">Kết nối</button>
+          </div>
+          <input id="factory-api-key" type="password" class="voice-mini-select" placeholder="Mã PIN Server (tùy chọn, nếu bật MRT_FACTORY_KEY)" />
+        </div>
+
+        <div class="field-label">Công cụ Build &amp; Trạng thái Xưởng</div>
         <div id="factory-tools" class="factory-tools">Đang kiểm tra công cụ...</div>
 
         <div id="factory-active-card" class="factory-card">

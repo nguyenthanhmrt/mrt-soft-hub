@@ -66,8 +66,30 @@ function mrtFactoryPlugin() {
         const parsedUrl = new URL(req.url, 'http://127.0.0.1');
         const route = parsedUrl.pathname;
 
+        const isFactory = route.startsWith('/api/factory/');
+        const isVoice = route.startsWith('/api/voice/');
+        const isPreview = route.startsWith('/preview/');
+
+        if (isFactory || isVoice || isPreview) {
+          res.setHeader('Access-Control-Allow-Origin', '*');
+          res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+          res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-MRT-Factory-Key');
+          if (req.method === 'OPTIONS') {
+            res.statusCode = 204;
+            res.end();
+            return;
+          }
+          const requiredKey = process.env.MRT_FACTORY_KEY || '';
+          if (isFactory && requiredKey) {
+            const clientKey = String(req.headers['x-mrt-factory-key'] || '');
+            if (clientKey !== requiredKey) {
+              return sendJson(res, 401, { ok: false, error: 'Sai hoặc thiếu mã PIN X-MRT-Factory-Key' });
+            }
+          }
+        }
+
         // Serve built project Web apps live at /preview/<slug>/
-        if (req.method === 'GET' && route.startsWith('/preview/')) {
+        if (req.method === 'GET' && isPreview) {
           const rest = route.slice('/preview/'.length);
           const slashIdx = rest.indexOf('/');
           const slug = (slashIdx >= 0 ? rest.slice(0, slashIdx) : rest).toLowerCase();
@@ -98,8 +120,6 @@ function mrtFactoryPlugin() {
           }
         }
 
-        const isFactory = route.startsWith('/api/factory/');
-        const isVoice = route.startsWith('/api/voice/');
         if (!isFactory && !isVoice) {
           return next();
         }
