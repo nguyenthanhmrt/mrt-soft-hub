@@ -67,6 +67,101 @@ export const DEPARTMENTS = [
   },
 ];
 
+const DEPARTMENT_I18N = {
+  vi: [
+    {
+      shortName: '1. Yêu cầu',
+      name: '1. Yêu cầu & BA',
+      badgeLabel: '1. YÊU CẦU & BA',
+      summary: 'Tiếp nhận mô tả, phân tích nghiệp vụ & thiết kế wireframe UX/UI',
+    },
+    {
+      shortName: '2. Kế hoạch',
+      name: '2. Kế hoạch & Kiến trúc',
+      badgeLabel: '2. KẾ HOẠCH & KIẾN TRÚC',
+      summary: 'Thiết kế kiến trúc đa nền tảng, chia Sprint & dự trù tài nguyên',
+    },
+    {
+      shortName: '3. Xây dựng',
+      name: '3. Xây dựng & Code',
+      badgeLabel: '3. XÂY DỰNG & CODE',
+      summary: 'Phát triển mã nguồn Android, Windows, Web/API & tích hợp CI',
+    },
+    {
+      shortName: '4. Kiểm thử',
+      name: '4. Kiểm thử & QA',
+      badgeLabel: '4. KIỂM THỬ & QA',
+      summary: 'Kiểm thử tự động E2E, bảo mật OWASP & hiệu năng đa thiết bị',
+    },
+    {
+      shortName: '5. Phân phối',
+      name: '5. Đóng gói & Phân phối',
+      badgeLabel: '5. ĐÓNG GÓI & PHÂN PHỐI',
+      summary: 'Ký số bản cài đặt (.AAB, .MSIX/.EXE) & phát hành lên Store/CDN',
+    },
+    {
+      shortName: '6. Bảo hành',
+      name: '6. Vận hành & Bảo hành',
+      badgeLabel: '6. VẬN HÀNH & BẢO HÀNH',
+      summary: 'Giám sát SLA 24/7, tiếp nhận ticket khách hàng & vá lỗi Hotfix',
+    },
+  ],
+  en: [
+    {
+      shortName: '1. Intake',
+      name: '1. Intake & BA',
+      badgeLabel: '1. INTAKE & BA',
+      summary: 'Gather requirements, product specs & UX/UI wireframes',
+    },
+    {
+      shortName: '2. Planning',
+      name: '2. Planning & Architecture',
+      badgeLabel: '2. PLANNING & ARCH',
+      summary: 'Design cross-platform architecture, sprint split & capacity',
+    },
+    {
+      shortName: '3. Build',
+      name: '3. Engineering & Build',
+      badgeLabel: '3. ENGINEERING & CODE',
+      summary: 'Implement Android, Windows, Web/API & CI pipeline integration',
+    },
+    {
+      shortName: '4. QA',
+      name: '4. Testing & QA',
+      badgeLabel: '4. TESTING & QA',
+      summary: 'Automated E2E verification, OWASP security & performance QA',
+    },
+    {
+      shortName: '5. Release',
+      name: '5. Packaging & Release',
+      badgeLabel: '5. PACKAGING & RELEASE',
+      summary: 'Sign builds (.AAB, .MSIX/.EXE) & deploy to Store/CDN',
+    },
+    {
+      shortName: '6. Ops & SLA',
+      name: '6. Operations & Warranty',
+      badgeLabel: '6. OPS & WARRANTY SLA',
+      summary: 'Monitor 24/7 SLA telemetry, customer tickets & hotfix rollouts',
+    },
+  ],
+};
+
+/**
+ * Mutate DEPARTMENTS in-place so 3D glass signs, LED wall, monitors, and UI stay in sync.
+ */
+export function applyDepartmentLanguage(lang = 'vi') {
+  const dict = DEPARTMENT_I18N[lang === 'en' ? 'en' : 'vi'];
+  DEPARTMENTS.forEach((dept, idx) => {
+    const trDept = dict[idx];
+    if (trDept) {
+      dept.shortName = trDept.shortName;
+      dept.name = trDept.name;
+      dept.badgeLabel = trDept.badgeLabel;
+      dept.summary = trDept.summary;
+    }
+  });
+}
+
 export const EMPLOYEES_18 = [
   // Back Row Left (0,1,2) -> Intake & BA
   { stationIndex: 0, name: 'Trang Bùi', role: 'Product Owner', deptId: 'intake', shirt: 0x1e3a5f, hair: 'bob', skin: 0xf1c29b, glasses: true, headset: false },

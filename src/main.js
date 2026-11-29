@@ -11,6 +11,7 @@ import {
   DEPARTMENTS,
   PROJECT_TEMPLATES,
   createSoftwareCompanySim,
+  applyDepartmentLanguage,
 } from './sim/softwareCompany.js';
 import { createAgentNetwork, LEADER_STATION_IDX } from './sim/agentNetwork.js';
 import {
@@ -29,7 +30,7 @@ import { createCitVoiceController } from './ui/citVoiceClient.js';
 import { createReportScreen } from './ui/reportScreen.js';
 import { createScreenZoomViewer } from './ui/screenZoom.js';
 import { createAiModelAdvisor } from './ui/modelAdvisor.js';
-import { initWebI18n, tr, getDeptShortLabel, getDeptFullLabel } from './ui/i18n.js';
+import { initWebI18n, getWebLang, tr, getDeptShortLabel, getDeptFullLabel } from './ui/i18n.js';
 import {
   getFactoryConfig,
   setFactoryConfig,
@@ -266,6 +267,7 @@ ledGlowRight.position.set(5.2, 2.8, -5.2);
 scene.add(ledGlowLeft, ledGlowCenter, ledGlowRight);
 
 // 4. Build Scene, SDLC Simulation & 18-Agent Network
+applyDepartmentLanguage(getWebLang());
 const sim = createSoftwareCompanySim(PROJECT_TEMPLATES[0]);
 const agentNet = createAgentNetwork(sim.getState());
 const materials = createMaterials();
@@ -2196,7 +2198,14 @@ function animate() {
 
 const webI18n = initWebI18n({
   toggleBtnEl: btnLangToggle,
-  onLangChange: () => {
+  onLangChange: (nextLang) => {
+    applyDepartmentLanguage(nextLang);
+    workstations.refreshLanguage();
+    if (selectedScreen) {
+      inspectorBadgeEl.textContent = selectedScreen.userData.kind;
+      inspectorRoleEl.textContent = selectedScreen.userData.role || '';
+      inspectorDescEl.textContent = selectedScreen.userData.desc || '';
+    }
     setNightMode(targetNightFactor > 0.5);
     setAlertModeState(alertMode);
     const curCfg = customizer.getSettings();

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { tr } from '../ui/i18n.js';
 
 export const OUTFIT_PRESETS = {
   classic: {
@@ -76,7 +77,11 @@ export function updateDeptBadgeCanvas(badge, dept, status, progress) {
   ctx.fillText(dept.badgeLabel, 256, 46);
 
   const pct = isDone ? 100 : isActive ? Math.round(progress * 100) : 0;
-  const statusTxt = isDone ? 'HOÀN TẤT 100%' : isActive ? `ĐANG XỬ LÝ • ${pct}%` : 'CHỜ BÀN GIAO';
+  const statusTxt = isDone
+    ? tr('HOÀN TẤT 100%', 'COMPLETED 100%')
+    : isActive
+      ? tr(`ĐANG XỬ LÝ • ${pct}%`, `IN PROGRESS • ${pct}%`)
+      : tr('CHỜ BÀN GIAO', 'QUEUED');
   ctx.fillStyle = '#b91c1c';
   ctx.font = 'bold 19px Consolas, monospace';
   ctx.fillText(statusTxt, 256, 86);

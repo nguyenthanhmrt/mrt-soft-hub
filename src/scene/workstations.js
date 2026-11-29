@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { DEPARTMENTS, EMPLOYEES_18 } from '../sim/softwareCompany.js';
 import { getAgentAssignment } from '../sim/agentModels.js';
+import { tr } from '../ui/i18n.js';
 import {
   createStylizedEmployee,
   createEmployeeSystem,
@@ -51,7 +52,7 @@ function drawWorkstationScreen(ctx, w, h, emp, dept, simState, agentStatus, t, a
 
     ctx.fillStyle = '#0284c7';
     ctx.font = 'bold 12px Consolas, monospace';
-    ctx.fillText(`Nền tảng: ${platforms} | ${pct}%`, 26, 94);
+    ctx.fillText(`${tr('Nền tảng:', 'Platforms:')} ${platforms} | ${pct}%`, 26, 94);
 
     const lines = stageDetail ? stageDetail.deliverables : [dept.summary];
     lines.slice(0, 3).forEach((ln, idx) => {
@@ -87,7 +88,7 @@ function drawWorkstationScreen(ctx, w, h, emp, dept, simState, agentStatus, t, a
   if (dept.id === 'planning') {
     ctx.fillStyle = '#94a3b8';
     ctx.font = 'bold 12px Segoe UI, sans-serif';
-    ctx.fillText(`KIẾN TRÚC: ${projName.slice(0, 32)}`, 16, 52);
+    ctx.fillText(`${tr('KIẾN TRÚC:', 'ARCHITECTURE:')} ${projName.slice(0, 32)}`, 16, 52);
 
     const nodes = [
       [34, 84, 118, 52, 'UI / Client', platforms.split('+')[0].trim()],
@@ -778,6 +779,7 @@ export function createWorkstations(materials, leaderWorldPos = null) {
   const animatedMonitors = [];
   const employeeRigs = [];
   const seatUnits = [];
+  const stationMetaTargets = [];
   const stationWorldPositions = new Array(19);
   if (leaderWorldPos) {
     stationWorldPositions[18] = leaderWorldPos.clone();
@@ -1026,6 +1028,12 @@ export function createWorkstations(materials, leaderWorldPos = null) {
 
       screenMesh.userData = { ...sharedMeta };
       empRig.hitMesh.userData = { ...sharedMeta };
+      stationMetaTargets.push({
+        idx,
+        dept,
+        row,
+        targets: [screenMesh.userData, empRig.hitMesh.userData],
+      });
       interactables.push(screenMesh, empRig.hitMesh);
       animatedMonitors.push({ idx, ctx, tex, emp, dept, screenMat, offset: idx * 0.9 });
 
@@ -1288,7 +1296,7 @@ export function createWorkstations(materials, leaderWorldPos = null) {
       const idx = sign.dept.index;
       const status = simState.stageStatus[idx];
       const pct = status === 'done' ? 100 : status === 'active' ? Math.round(simState.stageProgress * 100) : 0;
-      const key = `${status}:${pct}`;
+      const key = `${sign.dept.badgeLabel}:${tr('vi', 'en')}:${status}:${pct}`;
       if (sign.lastKey !== key) {
         sign.lastKey = key;
         updateDeptBadgeCanvas(sign.badgeData, sign.dept, status, simState.stageProgress);
@@ -1339,6 +1347,21 @@ export function createWorkstations(materials, leaderWorldPos = null) {
     employeeSystem.setOutfitStyle(styleId, customCfg);
   }
 
+  function refreshLanguage() {
+    for (const entry of stationMetaTargets) {
+      const rowLabel =
+        entry.row.zCenter < 0 ? tr('Dãy Sau', 'Back Row') : tr('Dãy Trước', 'Front Row');
+      for (const ud of entry.targets) {
+        ud.kind = `AI AGENT • ${entry.dept.shortName.toUpperCase()}`;
+        ud.role = `${tr('Bộ phận:', 'Department:')} ${entry.dept.name} • ${tr('Bàn', 'Desk')} #${String(entry.idx + 1).padStart(2, '0')} (${rowLabel})`;
+        ud.desc = entry.dept.summary;
+      }
+    }
+    for (const sign of deptGlassSigns) {
+      sign.lastKey = '';
+    }
+  }
+
   return {
     group,
     interactables,
@@ -1349,5 +1372,6 @@ export function createWorkstations(materials, leaderWorldPos = null) {
     setBubblesVisible,
     setLayoutMode,
     setOutfitStyle,
+    refreshLanguage,
   };
 }
