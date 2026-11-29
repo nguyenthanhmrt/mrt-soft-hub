@@ -1,3 +1,5 @@
+import { LOCAL_ONLY, LOCAL_ONLY_MSG } from './localOnly.js';
+
 const STORAGE_KEY = 'mrt_cloud_build_cfg_v1';
 
 const DEFAULT_CLOUD_CFG = {
@@ -38,6 +40,7 @@ export function toCloudSlug(name) {
 }
 
 export function getCloudConfig() {
+  if (LOCAL_ONLY) return { ...DEFAULT_CLOUD_CFG, token: '' };
   if (typeof localStorage === 'undefined') return { ...DEFAULT_CLOUD_CFG };
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -50,6 +53,7 @@ export function getCloudConfig() {
 }
 
 export function setCloudConfig(patch = {}) {
+  if (LOCAL_ONLY) return { ...DEFAULT_CLOUD_CFG, token: '' };
   const next = {
     ...getCloudConfig(),
     ...patch,
@@ -112,6 +116,7 @@ function classifyAsset(asset, slug) {
 }
 
 export async function listCloudReleases() {
+  if (LOCAL_ONLY) return [];
   const cfg = getCloudConfig();
   const res = await ghGetJson(
     `https://api.github.com/repos/${cfg.repo}/releases?per_page=10`,
@@ -165,6 +170,7 @@ function formatDispatchError(status, detailMsg, repo) {
  * Verify a GitHub PAT against `/user` and `/repos/{repo}` without ever returning or logging the token.
  */
 export async function verifyCloudToken(cfgOverride = null) {
+  if (LOCAL_ONLY) return { ok: false, message: LOCAL_ONLY_MSG };
   const baseCfg = getCloudConfig();
   const repo = normalizeRepoSlug(cfgOverride?.repo ?? baseCfg.repo);
   const token = String(cfgOverride?.token ?? baseCfg.token ?? '').trim();
@@ -307,6 +313,7 @@ export async function triggerCloudBuild({
   onLog = null,
   localDispatchFn = null,
 }) {
+  if (LOCAL_ONLY) throw new Error(LOCAL_ONLY_MSG);
   const cfg = getCloudConfig();
   const slug = toCloudSlug(name);
   const buildId = Date.now().toString(36);

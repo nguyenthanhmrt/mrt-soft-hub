@@ -11,7 +11,7 @@ import {
 
 const DEPT_BY_ID = Object.fromEntries(DEPARTMENTS.map((d) => [d.id, d]));
 
-function drawWorkstationScreen(ctx, w, h, emp, dept, simState, agentStatus, t, alertMode) {
+function drawWorkstationScreen(ctx, w, h, emp, dept, simState, agentStatus, t, alertMode, codeRoomBundle = null) {
   const proj = simState?.project;
   const projName = proj ? proj.name : 'SmartPOS Bán Hàng';
   const platforms = proj ? proj.platformLabels.join(' + ') : 'Android + Windows';
@@ -120,49 +120,79 @@ function drawWorkstationScreen(ctx, w, h, emp, dept, simState, agentStatus, t, a
       ctx.fillText(sub.slice(0, 14), bx + 10, by + 40);
     }
   } else if (dept.id === 'build') {
-    // Platform-specific code editor
+    // Platform-specific code editor (shows Leader MRT consolidated real code when approved)
     const isWin = emp.stationIndex === 10;
     const isAndroid = emp.stationIndex === 9;
-    const fileLabel = isAndroid ? 'MainActivity.kt' : isWin ? 'PosShellWindow.cs' : 'SyncService.ts';
+    const bundleFiles = Array.isArray(codeRoomBundle?.files) ? codeRoomBundle.files : [];
+    const matchedFile =
+      (isAndroid && bundleFiles.find((f) => f.platform === 'android' || f.path.endsWith('.kt'))) ||
+      (isWin && bundleFiles.find((f) => f.platform === 'windows' || f.path.endsWith('MainForm.cs'))) ||
+      (!isAndroid && !isWin && bundleFiles.find((f) => f.platform === 'ui' || f.platform === 'web' || f.path.endsWith('.md'))) ||
+      bundleFiles[0];
+
+    const fileLabel = matchedFile
+      ? matchedFile.path.split('/').pop()
+      : isAndroid
+        ? 'MainActivity.kt'
+        : isWin
+          ? 'MainForm.cs'
+          : 'ui-preview.html';
+
     ctx.fillStyle = '#0f172a';
-    ctx.fillRect(0, 30, 108, h - 30);
+    ctx.fillRect(0, 30, 118, h - 30);
     ctx.fillStyle = '#38bdf8';
     ctx.font = '11px Consolas, monospace';
-    ['src/', `  ${fileLabel}`, '  api.ts', '  store.db'].forEach((f, idx) => {
-      ctx.fillStyle = idx === 1 ? '#f8fafc' : '#64748b';
+    const sideFiles = matchedFile
+      ? ['CODE ROOM', ...bundleFiles.slice(0, 4).map((f) => ' ' + f.path.split('/').pop().slice(0, 13))]
+      : ['src/', `  ${fileLabel}`, '  api.ts', '  store.db'];
+    sideFiles.forEach((f, idx) => {
+      const isSelected = matchedFile ? f.trim() === fileLabel.slice(0, 13) : idx === 1;
+      ctx.fillStyle = idx === 0 && matchedFile ? '#10b981' : isSelected ? '#f8fafc' : '#64748b';
       ctx.fillText(f, 8, 54 + idx * 20);
     });
 
-    const codeLines = isAndroid
-      ? [
-          '@Composable fun PosScreen() {',
-          '  val state by vm.uiState.collect()',
-          '  Scaffold(topBar = { AppBar() }) {',
-          '    QrScannerCard(onPay = vm::pay)',
-          '  }',
-          '}',
-        ]
-      : isWin
+    if (codeRoomBundle) {
+      ctx.fillStyle = '#10b981';
+      ctx.font = 'bold 10.5px Consolas, monospace';
+      ctx.fillText(`✓ LEADER MRT v${codeRoomBundle.revision || 1}`, 124, 46);
+    }
+
+    const codeLines = matchedFile?.excerpt
+      ? matchedFile.excerpt
+          .split(/\r?\n/)
+          .filter((l) => l.trim().length > 0)
+          .slice(0, 6)
+          .map((l) => l.slice(0, 44))
+      : isAndroid
         ? [
-            'public sealed partial class MainWin {',
-            '  private readonly PosSync _sync;',
-            '  public async Task PrintReceipt() {',
-            '    await EscPosPrinter.FlushAsync();',
+            '@Composable fun AppScreen() {',
+            '  val state by vm.uiState.collect()',
+            '  Scaffold(topBar = { AppBar() }) {',
+            '    MainActionPanel(onAction = vm::run)',
             '  }',
             '}',
           ]
-        : [
-            'export async function syncOrder(dto) {',
-            '  await db.tx(async (trx) => {',
-            '    return trx.upsert(dto);',
-            '  });',
-            '}',
-          ];
+        : isWin
+          ? [
+              'public sealed partial class MainForm {',
+              '  private readonly CoreService _svc;',
+              '  public async Task ExecuteAsync() {',
+              '    await _svc.SyncLocalAsync();',
+              '  }',
+              '}',
+            ]
+          : [
+              'export async function syncState(dto) {',
+              '  await db.tx(async (trx) => {',
+              '    return trx.upsert(dto);',
+              '  });',
+              '}',
+            ];
 
     codeLines.forEach((ln, idx) => {
       ctx.fillStyle = idx % 2 === 0 ? '#7dd3fc' : '#a7f3d0';
-      ctx.font = '12px Consolas, monospace';
-      ctx.fillText(ln, 120, 62 + idx * 26);
+      ctx.font = '11.5px Consolas, monospace';
+      ctx.fillText(ln, 124, (codeRoomBundle ? 66 : 62) + idx * 25);
     });
 
     // Build progress bar
@@ -1240,6 +1270,7 @@ export function createWorkstations(materials, leaderWorldPos = null) {
 
   let monitorAccum = 0;
   let currentNightFactor = 0;
+  let codeRoomBundle = null;
   function update(elapsed, delta, alertMode, simState, agentState, agentNetwork) {
     // Smoothly morph all 18 seats & AI Agents between Work and Meeting layouts
     const morphAlpha = Math.min(1, delta * 5.2);
@@ -1318,7 +1349,7 @@ export function createWorkstations(materials, leaderWorldPos = null) {
 
     for (const m of animatedMonitors) {
       const ag = agentNetwork ? agentNetwork.getAgentStatus(m.idx, simState) : null;
-      drawWorkstationScreen(m.ctx, 512, 296, m.emp, m.dept, simState, ag, elapsed + m.offset, alertMode);
+      drawWorkstationScreen(m.ctx, 512, 296, m.emp, m.dept, simState, ag, elapsed + m.offset, alertMode, codeRoomBundle);
       m.tex.needsUpdate = true;
     }
   }
@@ -1362,6 +1393,11 @@ export function createWorkstations(materials, leaderWorldPos = null) {
     }
   }
 
+  function setCodeRoomBundle(bundle) {
+    codeRoomBundle = bundle || null;
+    monitorAccum = 1;
+  }
+
   return {
     group,
     interactables,
@@ -1372,6 +1408,7 @@ export function createWorkstations(materials, leaderWorldPos = null) {
     setBubblesVisible,
     setLayoutMode,
     setOutfitStyle,
+    setCodeRoomBundle,
     refreshLanguage,
   };
 }

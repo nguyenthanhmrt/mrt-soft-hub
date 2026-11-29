@@ -485,39 +485,45 @@ export function createAgentNetwork(initialSimState) {
     const hasAndroid = proj?.platforms?.includes('android');
     const hasWin = proj?.platforms?.includes('windows');
     const stageIdx = simState?.stageIndex ?? 0;
+    // Dialogue must talk about THIS project's real features, not a hard-coded POS script
+    const feats = proj?.features?.length ? proj.features : [tr('chức năng chính', 'core feature')];
+    const f0 = feats[0];
+    const f1 = feats[1] || feats[0];
+    const fList = feats.slice(0, 4).join(', ');
+    const domLabel = proj?.domainLabel || tr('ứng dụng', 'application');
 
     if (isEnglish()) {
       if (stageIdx === 0) {
         return [
           [0, 1, `Minh Thu, please lock the core feature list for "${projName}" (${plats}).`],
-          [1, 2, `Quoc Anh, check the main user flows — I split the SRS into 3 core modules.`],
+          [1, 2, `Quoc Anh, check the "${f0}" flow — I split the SRS into ${feats.length} screens/modules matching the boss request.`],
           [2, 3, `Huy Hoang, please review these wireframes tailored for both touch & desktop.`],
         ];
       }
       if (stageIdx === 1) {
         return [
-          [3, 4, `Tuan Kiet, Offline-First Sync architecture is ready for "${projName}" — please split Sprint tasks.`],
-          [4, 9, `Phuc Thinh, scaffold Kotlin Compose for Android and sync endpoints with Linh Tran.`],
-          [4, 10, `Bao Long, initialize the .NET 8 WinUI 3 shell for Windows x64.`],
+          [3, 4, `Tuan Kiet, architecture for "${projName}" (${domLabel}) is ready — please split Sprint tasks across: ${fList}.`],
+          [4, 9, `Phuc Thinh, scaffold the Kotlin Android app starting with "${f0}".`],
+          [4, 10, `Bao Long, initialize the C# .NET 10 WinForms shell for Windows.`],
           [5, 12, `Khang Do, review the 4-Sprint plan so QA can prepare automated test cases early.`],
         ];
       }
       if (stageIdx === 2) {
         const list = [
-          [11, 9, `Phuc Thinh, order sync API is live — wire it into the Android client.`],
-          [11, 10, `Bao Long, pull the latest endpoint schemas for Windows Desktop too.`],
-          [9, 10, `Android QR flow is complete; cross-checking JSON payloads with Windows.`],
+          [11, 9, `Phuc Thinh, the "${f0}" core is done — wire it into the Android client.`],
+          [11, 10, `Bao Long, reuse the "${f0}" logic for Windows Desktop too.`],
+          [9, 10, `The "${f1}" screen is complete on Android; cross-checking behavior with Windows.`],
         ];
         if (!hasAndroid) list[0] = [4, 11, `Linh Tran, please profile database queries for "${projName}".`];
-        if (!hasWin) list[1] = [9, 11, `Android API roundtrip is steady at 18ms — pushing commit to main.`];
+        if (!hasWin) list[1] = [9, 11, `Android screens are stable (${fList}) — pushing commit to main.`];
         return list;
       }
       if (stageIdx === 3) {
         return [
-          [12, 9, `Phuc Thinh, Android 14 E2E suite passed 100% with zero UI crashes.`],
+          [12, 9, `Phuc Thinh, screens ${fList} passed testing on Android with zero UI crashes.`],
           [12, 10, `Bao Long, Windows 11 150% DPI scaling checks just passed QA.`],
-          [13, 11, `Linh Tran, OWASP API scan and JWT validation passed with 0 critical issues.`],
-          [14, 6, `Hai Yen, p95 latency holds at 18ms under 10k RPS — ready for release!`],
+          [13, 11, `Linh Tran, local storage and system permissions reviewed — 0 critical issues.`],
+          [14, 6, `Hai Yen, "${fList}" run smoothly and match the request — ready for release!`],
         ];
       }
       if (stageIdx === 4) {
@@ -539,34 +545,34 @@ export function createAgentNetwork(initialSimState) {
     if (stageIdx === 0) {
       return [
         [0, 1, `Minh Thư ơi, chốt giúp mình danh sách tính năng cốt lõi cho "${projName}" (${plats}) nhé.`],
-        [1, 2, `Quốc Anh kiểm tra luồng màn hình chính, mình đã tách xong 3 module nghiệp vụ trong SRS.`],
+        [1, 2, `Quốc Anh kiểm tra luồng "${f0}", mình đã tách xong ${feats.length} màn hình/module đúng theo yêu cầu của sếp.`],
         [2, 3, `Anh Huy Hoàng xem trước wireframe nhé, em thiết kế tương thích cả cảm ứng lẫn desktop.`],
       ];
     }
     if (stageIdx === 1) {
       return [
-        [3, 4, `Tuấn Kiệt, mình chốt kiến trúc Offline-First Sync cho "${projName}", cậu chia task Sprint nhé.`],
-        [4, 9, `Phúc Thịnh chuẩn bị base Kotlin Compose cho bản Android, nhớ đồng bộ API với Linh Trần.`],
-        [4, 10, `Bảo Long chuẩn bị cấu trúc .NET 8 WinUI 3 cho bản Windows x64 nhé.`],
+        [3, 4, `Tuấn Kiệt, mình chốt kiến trúc cho "${projName}" (${domLabel}), cậu chia task Sprint theo các màn: ${fList} nhé.`],
+        [4, 9, `Phúc Thịnh chuẩn bị khung Kotlin (Android SDK) cho bản Android, bắt đầu từ màn "${f0}" nhé.`],
+        [4, 10, `Bảo Long chuẩn bị cấu trúc C# .NET 10 WinForms cho bản Windows nhé.`],
         [5, 12, `Khang Đỗ xem trước kế hoạch 4 Sprint để chuẩn bị bộ test case sớm.`],
       ];
     }
     if (stageIdx === 2) {
       const list = [
-        [11, 9, `Phúc Thịnh ơi, API đồng bộ đơn hàng xong rồi, cậu ghép vào app Android nhé.`],
-        [11, 10, `Bảo Long kéo endpoint mới về tích hợp cho client Windows desktop luôn nha.`],
-        [9, 10, `Mình xong luồng quét QR trên Android rồi, đang đối chiếu payload JSON với bản Windows.`],
+        [11, 9, `Phúc Thịnh ơi, phần lõi "${f0}" xong rồi, cậu ghép vào app Android nhé.`],
+        [11, 10, `Bảo Long lấy logic "${f0}" tích hợp cho bản Windows luôn nha.`],
+        [9, 10, `Mình xong màn "${f1}" trên Android rồi, đang đối chiếu hành vi với bản Windows.`],
       ];
       if (!hasAndroid) list[0] = [4, 11, `Linh Trần kiểm tra lại tối ưu truy vấn DB cho "${projName}" giúp team nhé.`];
-      if (!hasWin) list[1] = [9, 11, `Bản Android gọi API ổn định ở 18ms rồi, mình đẩy commit lên nhánh chính đây.`];
+      if (!hasWin) list[1] = [9, 11, `Bản Android chạy ổn các màn: ${fList}, mình đẩy commit lên nhánh chính đây.`];
       return list;
     }
     if (stageIdx === 3) {
       return [
-        [12, 9, `Phúc Thịnh ơi, bộ test E2E Android 14 pass 100%, không còn lỗi crash giao diện.`],
+        [12, 9, `Phúc Thịnh ơi, đã kiểm thử các màn ${fList} trên Android — đều đạt, không còn lỗi giao diện.`],
         [12, 10, `Bảo Long kiểm tra giúp case DPI 150% trên Windows 11, QA vừa xác nhận đạt chuẩn.`],
-        [13, 11, `Linh Trần yên tâm nhé, mình quét bảo mật OWASP và JWT token đều an toàn.`],
-        [14, 6, `Chị Hải Yến ơi, hiệu năng p95 đạt 18ms ở mức 10k RPS — sẵn sàng đóng gói phát hành!`],
+        [13, 11, `Linh Trần yên tâm nhé, dữ liệu lưu cục bộ và các quyền hệ thống của ứng dụng đã rà soát an toàn.`],
+        [14, 6, `Chị Hải Yến ơi, các chức năng "${fList}" chạy mượt và đúng yêu cầu — sẵn sàng đóng gói phát hành!`],
       ];
     }
     if (stageIdx === 4) {

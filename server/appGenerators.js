@@ -1,12 +1,15 @@
+import { buildUiPreviewHtml } from './uiPreview.js';
 const DOMAIN_DEFS = [
   {
     id: 'gps_mock',
     label: 'GPS Mock & Location Utility',
+    // NOTE: "gia lap"/"mock" alone are NOT GPS signals (e.g. "giả lập bàn phím" = keypad simulation)
     keywords: [
       'gps',
-      'mock',
+      'mock location',
+      'gia lap vi tri',
+      'gia lap gps',
       'vi tri',
-      'gia lap',
       'toa do',
       'location',
       'latitude',
@@ -56,6 +59,26 @@ const DOMAIN_DEFS = [
     ],
   },
   {
+    id: 'calculator_dialer',
+    label: 'Máy tính & Gọi điện (Calculator & Dialer)',
+    keywords: [
+      'may tinh',
+      'calculator',
+      'tinh toan',
+      'phep tinh',
+      'goi dien',
+      'cuoc goi',
+      'dialer',
+      'quay so',
+      'ban phim',
+      'nghe goi',
+      'dien thoai',
+      'phone call',
+      'bam so',
+      'danh ba',
+    ],
+  },
+  {
     id: 'records_crm',
     label: 'Records & Operations Management',
     keywords: [
@@ -86,14 +109,70 @@ function foldText(str) {
     .toLowerCase();
 }
 
+function normalizeWords(str) {
+  return ` ${foldText(str).replace(/[^a-z0-9]+/g, ' ').trim()} `;
+}
+
+function keywordHits(hay, kw) {
+  // short keywords must match whole words (avoid "pos" in "posture", "hr" in "chrome")
+  return kw.length <= 4 ? hay.includes(` ${kw} `) : hay.includes(kw);
+}
+
 export function detectAppDomain(name = '', description = '') {
-  const hay = ` ${foldText(name)} ${foldText(description)} `;
+  const nameHay = normalizeWords(name);
+  const descHay = normalizeWords(description);
+  let best = null;
   for (const def of DOMAIN_DEFS) {
-    if (def.keywords.some((kw) => hay.includes(kw))) {
-      return { domain: def.id, domainLabel: def.label };
+    let score = 0;
+    for (const kw of def.keywords) {
+      if (keywordHits(nameHay, kw)) score += 3; // the app name is the strongest signal
+      if (keywordHits(descHay, kw)) score += 2;
     }
+    if (score > 0 && (!best || score > best.score)) best = { def, score };
   }
+  if (best) return { domain: best.def.id, domainLabel: best.def.label };
   return { domain: 'smart_workspace', domainLabel: 'Smart Business Workspace' };
+}
+
+const REQUIREMENT_FLAG_DEFS = [
+  { id: 'contacts', label: 'Danh bạ / xem liên hệ', re: /danh ba|contact|lien he|so dien thoai da luu/ },
+  { id: 'customizable', label: 'Giao diện tùy chỉnh (màu / chủ đề)', re: /tuy chinh|tuy bien|customi[sz]|theme|doi mau|doi giao dien|ca nhan hoa/ },
+  { id: 'dialer', label: 'Bàn phím quay số / gọi điện', re: /quay so|ban phim|goi dien|cuoc goi|dialer|keypad/ },
+  { id: 'calculator', label: 'Máy tính cơ bản (+ − × ÷)', re: /may tinh|calculator|phep tinh|tinh toan/ },
+  { id: 'history', label: 'Lịch sử / nhật ký', re: /lich su|nhat ky|history|log/ },
+  { id: 'export', label: 'Xuất dữ liệu / báo cáo', re: /xuat|export|bao cao|report|csv/ },
+  { id: 'search', label: 'Tìm kiếm nhanh', re: /tim kiem|search|loc nhanh/ },
+  { id: 'offline', label: 'Lưu cục bộ / offline', re: /offline|luu cuc bo|khong can mang/ },
+];
+
+/** Extract exactly what the user asked for so analysis and UI can be traced back to the input. */
+// "Không cần danh bạ", "bỏ lịch sử", "không có chức năng xuất" must NOT switch the feature on.
+const NEGATION_BEFORE = /(?:^| )(?:khong|dung|bo|loai tru)(?: (?:can|co|lam|dung|bao gom|ho tro|muon|them|chuc nang|tinh nang|man hinh)){0,3} ?$/;
+
+function isNegatedAt(hay, index) {
+  return NEGATION_BEFORE.test(hay.slice(Math.max(0, index - 40), index));
+}
+
+function flagHit(def, hay) {
+  const re = new RegExp(def.re.source, 'g');
+  let m;
+  while ((m = re.exec(hay))) {
+    if (!isNegatedAt(hay, m.index)) return true;
+    if (m[0].length === 0) re.lastIndex += 1;
+  }
+  return false;
+}
+
+export function detectRequirementFlags(name = '', description = '') {
+  const hay = normalizeWords(`${name} ${description}`);
+  const flags = {};
+  const matched = [];
+  for (const def of REQUIREMENT_FLAG_DEFS) {
+    const hit = flagHit(def, hay);
+    flags[def.id] = hit;
+    if (hit) matched.push({ id: def.id, label: def.label });
+  }
+  return { flags, matched };
 }
 
 export function escapeCSharp(str) {
@@ -183,6 +262,7 @@ export function buildAppSpec({
   platforms = ['windows', 'android'],
   warrantyMonths = 24,
   aiSpec = null,
+  blueprint = null,
 }) {
   const cleanName = String(name || 'MRT Smart App').trim();
   const cleanDesc = String(description || cleanName).trim();
@@ -197,8 +277,15 @@ export function buildAppSpec({
           'Bước 3: Cấp quyền Vị trí chính xác (ACCESS_FINE_LOCATION) và bật GPS trên thiết bị.',
           'Bước 4: Chọn thành phố mẫu hoặc nhập Lat/Lng rồi nhấn Bắt đầu Giả lập GPS; trên Windows dùng ADB để điều khiển thiết bị qua USB.',
         ]
-      : bullets;
+      : detected.domain === 'calculator_dialer'
+        ? [
+            'Bước 1: Sử dụng bàn phím số 0-9 và các phép tính (+, -, ×, ÷, %) để tính toán nhanh với lịch sử tự động lưu.',
+            'Bước 2: Chuyển sang tab Gọi điện (Dialer) hoặc bấm nút Gọi nhanh để quay số trực tiếp trên Android (Intent ACTION_DIAL) / Windows.',
+            'Bước 3: Lưu danh bạ thường dùng để gọi 1 chạm và đồng bộ nhật ký cuộc gọi cục bộ.',
+          ]
+        : bullets;
 
+  const uiSpec = blueprint?.uiSpec || {};
   return {
     name: cleanName,
     slug,
@@ -210,10 +297,528 @@ export function buildAppSpec({
     domain: detected.domain,
     domainLabel: detected.domainLabel,
     bullets,
-    tagline: aiSpec?.tagline || cleanDesc.slice(0, 110),
+    tagline: aiSpec?.tagline || blueprint?.problemSummary || cleanDesc.slice(0, 110),
     guideSteps: aiSpec?.guideSteps?.length ? aiSpec.guideSteps : defaultGuides,
     presetItems: aiSpec?.presetItems?.length ? aiSpec.presetItems : bullets,
+    theme: uiSpec.theme === 'light' ? 'light' : 'dark',
+    accentColor: uiSpec.accentColor || '#38bdf8',
+    layoutMode: uiSpec.layoutMode || 'standard',
+    extraFeatures: Array.isArray(uiSpec.extraFeatures) ? uiSpec.extraFeatures : [],
+    extraControls: Array.isArray(uiSpec.extraControls) ? uiSpec.extraControls : [],
+    screens: Array.isArray(uiSpec.screens) ? uiSpec.screens : [],
+    revisionNumber: Number(blueprint?.revisionNumber) || 1,
+    requirementFlags: blueprint?.requirementFlags || detectRequirementFlags(cleanName, cleanDesc).flags,
+    revisionSummary: blueprint?.revisionSummary || '',
+    programmingDirection: Array.isArray(blueprint?.programmingDirection) ? blueprint.programmingDirection : [],
   };
+}
+
+function buildDomainBlueprintDefaults(domain, name, description, platforms) {
+  const platText = platforms.map((p) => p.toUpperCase()).join(' + ');
+  if (domain === 'calculator_dialer') {
+    return {
+      problemSummary: `Xây dựng ứng dụng "${name}" kết hợp Máy tính cá nhân chính xác và module Quay số / Thực hiện cuộc gọi (${platText}).`,
+      programmingDirection: [
+        'Tách Engine tính toán biểu thức (ArithmeticState + History Stack) độc lập khỏi lớp UI để dùng chung giữa Desktop & Mobile.',
+        'Thiết kế màn hình chính 2 phân khu / 2 tab rõ ràng: Máy tính bấm số lớn dễ thao tác & Bàn phím gọi điện (Dialer + Danh bạ gọi nhanh).',
+        'Trên Android: tích hợp Intent.ACTION_DIAL mở trình gọi hệ thống không cần xin quyền nguy hiểm, kèm lưu nhật ký cuộc gọi cục bộ bằng SharedPreferences/JSON.',
+        'Trên Windows: dựng WinForms Split UI gồm Bàn phím Máy tính + Bộ quay số & Nhật ký cuộc gọi + hỗ trợ tel: URI / ADB Dial.',
+        'Lưu trữ lịch sử phép tính và danh bạ gọi nhanh cục bộ (JSON / LocalStorage) để mở lại không mất dữ liệu.',
+      ],
+      modules: [
+        { name: 'CalculatorEngine', owner: 'AGENT-TL-05 Tuấn Kiệt', detail: 'Bộ xử lý phép tính, bộ nhớ lịch sử và kiểm tra chia cho 0' },
+        { name: 'Dialer & QuickCall', owner: 'AGENT-AND-10 Phúc Thịnh', detail: 'Quay số, danh bạ gọi nhanh, đồng hồ đếm thời lượng cuộc gọi' },
+        { name: 'Adaptive UI Shell', owner: 'AGENT-UX-03 Quốc Anh', detail: 'Giao diện 2 tab Máy tính / Cuộc gọi tương thích cảm ứng & desktop' },
+        { name: 'Local Persistence', owner: 'AGENT-BE-12 Linh Trần', detail: 'Lưu lịch sử phép tính, danh bạ & log cuộc gọi offline-first' },
+      ],
+      screens: ['Màn hình Máy tính (Calculator + History)', 'Màn hình Gọi điện (Dialer + Quick Contacts)', 'Nhật ký Cuộc gọi & Cài đặt'],
+    };
+  }
+  if (domain === 'gps_mock') {
+    return {
+      problemSummary: `Xây dựng công cụ giả lập vị trí GPS & điều khiển tọa độ đa nền tảng (${platText}) cho "${name}".`,
+      programmingDirection: [
+        'Tách lớp MockLocationController quản lý tọa độ Lat/Lng, tốc độ di chuyển và lộ trình GPX.',
+        'Tích hợp bản đồ trực quan, danh sách thành phố mẫu và lưu tọa độ yêu thích cục bộ.',
+        'Android dùng LocationManager.setTestProviderLocation + quyền ACCESS_MOCK_LOCATION; Windows hỗ trợ xuất lệnh ADB điều khiển nhanh.',
+      ],
+      modules: [
+        { name: 'Coordinate & Map Core', owner: 'AGENT-ARC-04 Huy Hoàng', detail: 'Xử lý Lat/Lng, preset tọa độ và xuất GPX' },
+        { name: 'Mock Provider Service', owner: 'AGENT-AND-10 Phúc Thịnh', detail: 'Cấu hình Test Provider & Developer Options trên Android' },
+        { name: 'ADB Desktop Bridge', owner: 'AGENT-WIN-11 Bảo Long', detail: 'Đồng bộ tọa độ từ Windows PC xuống thiết bị qua ADB' },
+      ],
+      screens: ['Bảng điều khiển Tọa độ & Bản đồ', 'Danh sách Tọa độ đã lưu', 'Hướng dẫn Developer Options & ADB'],
+    };
+  }
+  if (domain === 'pos_sales') {
+    return {
+      problemSummary: `Xây dựng phần mềm bán hàng POS & quản lý kho cho "${name}" trên ${platText}.`,
+      programmingDirection: [
+        'Thiết kế mô hình Sản phẩm - Giỏ hàng - Hóa đơn - Tồn kho đồng bộ theo thời gian thực.',
+        'Hỗ trợ tìm nhanh sản phẩm, tính tổng tiền tự động, xuất hóa đơn/CSV và lưu dữ liệu offline-first.',
+        'Tối ưu thao tác thu ngân 1 chạm trên màn hình cảm ứng Android và bàn phím/chuột trên Windows.',
+      ],
+      modules: [
+        { name: 'POS Checkout & Cart', owner: 'AGENT-WIN-11 Bảo Long', detail: 'Chọn món, tính tiền, chiết khấu & thanh toán' },
+        { name: 'Inventory & Sync', owner: 'AGENT-BE-12 Linh Trần', detail: 'Trừ tồn kho tức thời và lưu sổ bán hàng' },
+        { name: 'Mobile POS UI', owner: 'AGENT-AND-10 Phúc Thịnh', detail: 'Màn hình bán hàng gọn nhẹ trên Android' },
+      ],
+      screens: ['Quầy Thu ngân (POS)', 'Kho hàng & Doanh thu', 'Lịch sử Hóa đơn'],
+    };
+  }
+  if (domain === 'notes_tasks') {
+    return {
+      problemSummary: `Xây dựng ứng dụng ghi chú, danh sách công việc & nhắc việc "${name}" (${platText}).`,
+      programmingDirection: [
+        'Xây dựng cấu trúc TaskItem (Tiêu đề, Nhóm, Ưu tiên, Trạng thái hoàn thành, Thời hạn).',
+        'Cung cấp bộ lọc nhanh (Tất cả / Đang làm / Hoàn tất), tìm kiếm tức thì và lưu cục bộ.',
+      ],
+      modules: [
+        { name: 'Task Store & Filter', owner: 'AGENT-BE-12 Linh Trần', detail: 'CRUD công việc, tìm kiếm và xuất CSV' },
+        { name: 'Checklist UX', owner: 'AGENT-UX-03 Quốc Anh', detail: 'Thao tác đánh dấu hoàn thành 1 chạm' },
+      ],
+      screens: ['Danh sách Công việc & Ghi chú', 'Thống kê Tiến độ'],
+    };
+  }
+  return {
+    problemSummary: `Phân tích & xây dựng hệ thống "${name}" đáp ứng yêu cầu: ${description || name} (${platText}).`,
+    programmingDirection: [
+      'Chuẩn hóa mô hình dữ liệu nghiệp vụ cốt lõi (Entity + Trạng thái + Ghi chú) theo kiến trúc Clean Architecture.',
+      'Xây dựng giao diện dashboard trực quan gồm thanh KPI tổng quan, tìm kiếm tức thì, thêm/sửa/xóa và xuất báo cáo CSV.',
+      'Đảm bảo đồng bộ cấu trúc dữ liệu nhất quán giữa các nền tảng đã chọn và lưu trữ cục bộ an toàn.',
+    ],
+    modules: [
+      { name: 'Domain Core & Storage', owner: 'AGENT-BE-12 Linh Trần', detail: 'Quản lý dữ liệu cục bộ JSON/SharedPreferences & xuất CSV' },
+      { name: 'Cross-Platform UI', owner: 'AGENT-UX-03 Quốc Anh', detail: 'Giao diện chính, bộ lọc và thẻ trạng thái trực quan' },
+      { name: 'Platform Builders', owner: 'AGENT-TL-05 Tuấn Kiệt', detail: 'Đóng gói bản chạy Windows/Android/Web chuẩn phát hành' },
+    ],
+    screens: ['Dashboard Tổng quan & KPI', 'Quản lý Nghiệp vụ CRUD', 'Quy trình & Cấu hình Hệ thống'],
+  };
+}
+
+function buildPlatformPlans(platforms, domain) {
+  const plans = [];
+  if (platforms.includes('android')) {
+    plans.push({
+      platform: 'android',
+      stack: 'Kotlin + Android SDK 35 + SharedPreferences/JSON',
+      strategy:
+        domain === 'calculator_dialer'
+          ? 'Activity 2 tab (Máy tính + Quay số), dùng Intent.ACTION_DIAL gọi điện an toàn & lưu lịch sử cục bộ.'
+          : 'Native Android Activity tốc độ cao, giao diện tối ưu cảm ứng và lưu trữ dữ liệu cục bộ.',
+    });
+  }
+  if (platforms.includes('windows')) {
+    plans.push({
+      platform: 'windows',
+      stack: 'C# .NET 10 WinForms Single-File (.EXE)',
+      strategy:
+        domain === 'calculator_dialer'
+          ? 'WinForms TabControl (Máy tính bấm số + Bộ quay số & Danh bạ gọi nhanh) đóng gói 1 file .EXE.'
+          : 'WinForms giao diện tối/sáng hiện đại, DataGridView/Controls thao tác nhanh và lưu JSON tại AppData.',
+    });
+  }
+  if (platforms.includes('web')) {
+    plans.push({
+      platform: 'web',
+      stack: 'HTML5 + CSS3 + ES Modules (Zero-Dependency)',
+      strategy: 'Ứng dụng Web phản hồi tức thì, chạy trực tiếp tại /preview/<slug>/ và lưu trạng thái trên LocalStorage.',
+    });
+  }
+  if (platforms.includes('ios')) {
+    plans.push({
+      platform: 'ios',
+      stack: 'SwiftUI Starter',
+      strategy: 'Khởi tạo cấu trúc SwiftUI WindowGroup đồng bộ tên gói và luồng màn hình chính.',
+    });
+  }
+  return plans;
+}
+
+function hasAny(hay, words) {
+  return words.some((w) => hay.includes(` ${w} `));
+}
+
+const UX_AGENT = 'AGENT-UX-03 Quốc Anh (UX/UI)';
+
+function parseRevisionFeedback(feedback, previousBlueprint, platforms) {
+  const raw = String(feedback || '').trim();
+  // Whole-word matching on accent-free text: "đổi" must not trigger "đỏ", "tối ưu" must not trigger dark mode, "tìm" must not trigger purple.
+  const hay = normalizeWords(raw);
+  const hayTheme = hay.replace(/ toi uu /g, ' ');
+  const prevUi = previousBlueprint?.uiSpec || {};
+
+  const nextUi = {
+    theme: prevUi.theme || 'dark',
+    accentColor: prevUi.accentColor || '#38bdf8',
+    layoutMode: prevUi.layoutMode || 'standard',
+    radius: prevUi.radius || 'soft',
+    keySize: Number(prevUi.keySize) || 18,
+    appIcon: prevUi.appIcon || '',
+    screens: [...(prevUi.screens || [])],
+    extraFeatures: [...(prevUi.extraFeatures || [])],
+    extraControls: [...(prevUi.extraControls || [])],
+  };
+
+  const changesApplied = [];
+  const agentSet = new Set();
+  const ux = (msg) => {
+    changesApplied.push(msg);
+    agentSet.add(UX_AGENT);
+  };
+
+  if (hasAny(hayTheme, ['sang', 'trang', 'light', 'white', 'nen sang', 'che do sang', 'giao dien sang'])) {
+    nextUi.theme = 'light';
+    ux('Chuyển giao diện sang chế độ Nền Sáng (Light Mode) độ tương phản cao');
+  } else if (hasAny(hayTheme, ['toi', 'dem', 'dark', 'black', 'nen toi', 'che do toi', 'ban dem', 'giao dien toi'])) {
+    nextUi.theme = 'dark';
+    ux('Chuyển giao diện sang chế độ Nền Tối (Dark Mode)');
+  }
+
+  if (hasAny(hay, ['xanh la', 'xanh luc', 'mau luc', 'green', 'emerald', 'xanh ngoc'])) {
+    nextUi.accentColor = '#10b981';
+    ux('Đổi màu chủ đạo sang Xanh Ngọc / Emerald (#10b981)');
+  } else if (hasAny(hay, ['mau do', 'nut do', 'do tuoi', 'red', 'mau do tuoi'])) {
+    nextUi.accentColor = '#ef4444';
+    ux('Đổi màu chủ đạo sang Đỏ Nổi Bật (#ef4444)');
+  } else if (hasAny(hay, ['hong', 'mau hong', 'pink', 'rose'])) {
+    nextUi.accentColor = '#ec4899';
+    ux('Đổi màu chủ đạo sang Hồng (#ec4899)');
+  } else if (hasAny(hay, ['vang', 'mau cam', 'gold', 'amber', 'orange', 'cam sang'])) {
+    nextUi.accentColor = '#f59e0b';
+    ux('Đổi màu chủ đạo sang Vàng Cam (#f59e0b)');
+  } else if (hasAny(hay, ['mau tim', 'tim than', 'purple', 'violet', 'indigo'])) {
+    nextUi.accentColor = '#8b5cf6';
+    ux('Đổi màu chủ đạo sang Tím Công Nghệ (#8b5cf6)');
+  } else if (hasAny(hay, ['xanh duong', 'xanh bien', 'xanh da troi', 'blue', 'cyan'])) {
+    nextUi.accentColor = '#38bdf8';
+    ux('Đổi màu chủ đạo sang Xanh Cyan (#38bdf8)');
+  }
+
+  const hexMatch = raw.match(/#([0-9a-fA-F]{6})\b/);
+  if (hexMatch) {
+    nextUi.accentColor = `#${hexMatch[1].toLowerCase()}`;
+    ux(`Đặt màu nhấn theo mã màu ${nextUi.accentColor}`);
+  }
+
+  if (hasAny(hay, ['bo tron', 'bo goc tron', 'goc tron', 'tron hon', 'rounded', 'mem mai'])) {
+    nextUi.radius = 'round';
+    ux('Bo tròn góc nút, thẻ và ô nhập (phong cách mềm mại)');
+  } else if (hasAny(hay, ['bo vua', 'bo mac dinh', 'goc mac dinh', 'bo mem vua'])) {
+    nextUi.radius = 'soft';
+    ux('Đặt bo góc mặc định (vừa phải)');
+  } else if (hasAny(hay, ['goc vuong', 'vuong', 'sac canh', 'square', 'bo goc nho'])) {
+    nextUi.radius = 'square';
+    ux('Chuyển sang góc vuông / bo nhỏ (phong cách sắc nét)');
+  }
+
+  const pxMatch = raw.match(/(\d{2})\s*(px|pt)/i);
+  if (pxMatch) {
+    nextUi.keySize = Math.max(14, Math.min(26, Number(pxMatch[1])));
+    ux(`Đặt cỡ chữ phím ${nextUi.keySize}px`);
+  } else if (hasAny(hay, ['chu to', 'phim to', 'chu lon', 'phim lon', 'to hon', 'lon hon'])) {
+    nextUi.keySize = Math.min(26, nextUi.keySize + 2);
+    ux(`Tăng cỡ chữ phím lên ${nextUi.keySize}px`);
+  } else if (hasAny(hay, ['chu nho', 'phim nho', 'nho hon'])) {
+    nextUi.keySize = Math.max(14, nextUi.keySize - 2);
+    ux(`Giảm cỡ chữ phím xuống ${nextUi.keySize}px`);
+  }
+
+  if (hasAny(hay, ['gon', 'gon gang', 'compact', 'toi gian', 'nho gon'])) {
+    nextUi.layoutMode = 'compact';
+    ux('Thu gọn khoảng cách & bố cục màn hình theo hướng tối giản');
+  } else if (hasAny(hay, ['rong', 'rong rai', 'wide', 'nhieu cot', 'dashboard'])) {
+    nextUi.layoutMode = 'expanded';
+    ux('Mở rộng bố cục đa cột & tăng diện tích hiển thị thông tin');
+  }
+
+  if (hasAny(hay, ['goi nhanh', 'danh ba', 'contact', 'sos', 'hotline', 'speed dial'])) {
+    const feat = 'Danh bạ Gọi nhanh 1 chạm (VIP / Khẩn cấp)';
+    if (!nextUi.extraFeatures.includes(feat)) nextUi.extraFeatures.push(feat);
+    if (!nextUi.extraControls.some((c) => c.id === 'quick-call-bar')) {
+      nextUi.extraControls.push({ id: 'quick-call-bar', label: '📞 Gọi nhanh Hotline / VIP', action: 'quick_call' });
+    }
+    changesApplied.push('Bổ sung thanh Gọi nhanh 1 chạm & danh bạ khẩn cấp');
+    agentSet.add('AGENT-ARC-04 Huy Hoàng (Kiến trúc)');
+  }
+
+  if (hasAny(hay, ['lich su', 'history', 'thong ke', 'bao cao', 'report', 'xuat', 'export', 'tim kiem', 'search'])) {
+    const feat = 'Thanh Tìm kiếm, Thống kê & Xuất dữ liệu nhanh';
+    if (!nextUi.extraFeatures.includes(feat)) nextUi.extraFeatures.push(feat);
+    if (!nextUi.extraControls.some((c) => c.id === 'quick-export-bar')) {
+      nextUi.extraControls.push({ id: 'quick-export-bar', label: '📊 Thống kê & Xuất Log nhanh', action: 'export_log' });
+    }
+    changesApplied.push('Bổ sung cụm Tìm kiếm, Thống kê & Xuất báo cáo nhanh');
+    agentSet.add('AGENT-BE-12 Linh Trần (Backend/Core)');
+  }
+
+  if (raw && changesApplied.length === 0) {
+    // Free-form request that matches no known design/feature pattern: keep it visible and traceable.
+    const note = raw.length > 160 ? `${raw.slice(0, 157)}…` : raw;
+    if (!nextUi.extraFeatures.includes(note)) nextUi.extraFeatures.push(note);
+    changesApplied.push(`Ghi nhận yêu cầu tùy biến: "${note}"`);
+    nextUi.extraControls.push({
+      id: `custom-${Date.now().toString(36)}`,
+      label: `✨ ${note.slice(0, 42)}`,
+      action: 'custom_note',
+    });
+    agentSet.add('AGENT-ARC-04 Huy Hoàng (Kiến trúc)');
+  }
+
+  if (platforms.includes('android')) agentSet.add('AGENT-AND-10 Phúc Thịnh (Android)');
+  if (platforms.includes('windows')) agentSet.add('AGENT-WIN-11 Bảo Long (Windows)');
+
+  return {
+    uiSpec: nextUi,
+    changesApplied,
+    revisedByAgents: Array.from(agentSet),
+  };
+}
+
+/** Real-time design edit (Quốc Anh): returns the evolved uiSpec + a human readable change list. */
+export function applyDesignPrompt(prompt, blueprint, platforms = ['android', 'windows']) {
+  return parseRevisionFeedback(prompt, blueprint, platforms);
+}
+
+export async function analyzeRequirementSpec({
+  name,
+  description = '',
+  platforms = ['windows', 'android'],
+  warrantyMonths = 24,
+  revisionNote = '',
+  previousBlueprint = null,
+  geminiApiKey = '',
+} = {}) {
+  const cleanName = String(name || 'MRT Smart App').trim();
+  const cleanDesc = String(description || cleanName).trim();
+  const platList = Array.isArray(platforms) && platforms.length > 0 ? platforms : ['windows', 'android'];
+  const detected = detectAppDomain(cleanName, cleanDesc);
+  const defaults = buildDomainBlueprintDefaults(detected.domain, cleanName, cleanDesc, platList);
+  const nowIso = new Date().toISOString();
+
+  let aiEnriched = null;
+  const key = String(geminiApiKey || process.env.GEMINI_API_KEY || '').trim();
+  if (key) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 8000);
+      const prompt = [
+        `Bạn là AI Kiến trúc sư phần mềm của MRT SOFT HUB. Hãy phân tích yêu cầu và đưa hướng lập trình tiếng Việt ngắn gọn, cụ thể.`,
+        `Tên phần mềm: ${cleanName}`,
+        `Domain nhận diện: ${detected.domainLabel}`,
+        `Nền tảng: ${platList.join(', ')}`,
+        `Mô tả: ${cleanDesc}`,
+        revisionNote ? `Yêu cầu chỉnh sửa từ người dùng: ${revisionNote}` : '',
+        'Trả về JSON nghiêm ngặt:',
+        '{"problemSummary":"...","programmingDirection":["bước 1","bước 2","bước 3","bước 4"],"screens":["màn hình 1","màn hình 2"]}',
+      ]
+        .filter(Boolean)
+        .join('\n');
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { responseMimeType: 'application/json', temperature: 0.25 },
+          }),
+        }
+      );
+      clearTimeout(timer);
+      if (res.ok) {
+        const data = await res.json();
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        aiEnriched = JSON.parse(text);
+      }
+    } catch {
+      aiEnriched = null;
+    }
+  }
+
+  const reqInfo = detectRequirementFlags(cleanName, cleanDesc);
+  const rf = reqInfo.flags;
+
+  let baseScreens =
+    Array.isArray(aiEnriched?.screens) && aiEnriched.screens.length > 0
+      ? aiEnriched.screens.map((s) => String(s || '').trim()).filter(Boolean).slice(0, 6)
+      : [...defaults.screens];
+
+  let baseDirection =
+    Array.isArray(aiEnriched?.programmingDirection) && aiEnriched.programmingDirection.length > 0
+      ? aiEnriched.programmingDirection.map((s) => String(s || '').trim()).filter(Boolean).slice(0, 6)
+      : [...defaults.programmingDirection];
+
+  const extraModules = [];
+  if (detected.domain === 'calculator_dialer') {
+    // Screens must mirror exactly what the user asked for (not a generic template)
+    baseScreens = [];
+    if (rf.calculator) baseScreens.push('Máy tính cơ bản (+ − × ÷ %)');
+    if (rf.dialer) baseScreens.push('Bàn phím quay số & Gọi điện');
+    if (rf.contacts) baseScreens.push('Danh bạ (xem & gọi 1 chạm)');
+    if (rf.customizable) baseScreens.push('Tùy chỉnh giao diện (chủ đề, màu nhấn, cỡ chữ)');
+    if (rf.history || baseScreens.length < 3) baseScreens.push('Lịch sử phép tính & cuộc gọi');
+  }
+  if (rf.contacts) {
+    baseDirection.push(
+      'Danh bạ: lưu danh sách liên hệ (tên, số) cục bộ JSON/SharedPreferences; chạm vào liên hệ để điền số và gọi 1 chạm; Android dùng Intent ACTION_DIAL (không bắt buộc quyền READ_CONTACTS).'
+    );
+    extraModules.push({ name: 'Contacts Book', owner: 'AGENT-BE-12 Linh Trần', detail: 'Danh bạ liên hệ, tìm theo tên/số, gọi 1 chạm' });
+    if (detected.domain !== 'calculator_dialer' && !baseScreens.some((s) => /danh ba/i.test(foldText(s)))) baseScreens.push('Danh bạ');
+  }
+  if (rf.customizable) {
+    baseDirection.push(
+      'Giao diện tùy chỉnh: module ThemeSettings (Tối/Sáng, màu nhấn, cỡ chữ) lưu SharedPreferences/JSON và áp dụng ngay khi bấm, không cần khởi động lại.'
+    );
+    extraModules.push({ name: 'Theme & Customization', owner: 'AGENT-UX-03 Quốc Anh', detail: 'Chủ đề Tối/Sáng, màu nhấn, cỡ chữ, lưu cấu hình' });
+    if (detected.domain !== 'calculator_dialer' && !baseScreens.some((s) => /tuy chinh/i.test(foldText(s)))) baseScreens.push('Tùy chỉnh giao diện');
+  }
+  baseDirection.unshift(
+    `Yêu cầu gốc cần bám sát: "${cleanDesc.slice(0, 160)}" — nhận diện: ${detected.domainLabel}.`
+  );
+  baseDirection = baseDirection.slice(0, 9);
+  // Trace: every requirement the user wrote -> where it is implemented
+  const requirementTrace = reqInfo.matched.map((m) => {
+    const scr = baseScreens.find((s) => {
+      const f = foldText(s);
+      return (
+        (m.id === 'contacts' && /danh ba/.test(f)) ||
+        (m.id === 'customizable' && /tuy chinh/.test(f)) ||
+        (m.id === 'dialer' && /quay so/.test(f)) ||
+        (m.id === 'calculator' && /may tinh/.test(f)) ||
+        (m.id === 'history' && /lich su/.test(f))
+      );
+    });
+    return { id: m.id, label: m.label, screen: scr || 'Tích hợp trong màn hình chính' };
+  });
+
+  let uiSpec = previousBlueprint?.uiSpec
+    ? {
+        ...previousBlueprint.uiSpec,
+        screens: previousBlueprint.uiSpec.screens?.length ? previousBlueprint.uiSpec.screens : baseScreens,
+      }
+    : {
+        theme: 'dark',
+        accentColor: '#38bdf8',
+        layoutMode: 'standard',
+        screens: baseScreens,
+        extraFeatures: [],
+        extraControls: [],
+      };
+
+  // Detect theme/accent hints from initial description when creating v1
+  if (!previousBlueprint && !revisionNote && cleanDesc) {
+    const descFold = foldText(cleanDesc);
+    if (/(giao dien sang|nen trang|light mode|mau sang)/.test(descFold)) uiSpec.theme = 'light';
+    if (/(xanh la|emerald|xanh ngoc)/.test(descFold)) uiSpec.accentColor = '#10b981';
+    else if (/(vang|gold|amber)/.test(descFold)) uiSpec.accentColor = '#f59e0b';
+  }
+
+  const prevRev = Number(previousBlueprint?.revisionNumber) || 0;
+  const revisionNumber = revisionNote ? prevRev + 1 : Math.max(1, prevRev || 1);
+  let revisionSummary = 'Khởi tạo phân tích & hướng lập trình ban đầu';
+  let revisedByAgents = [
+    'AGENT-ARC-04 Huy Hoàng (Solution Architect)',
+    'AGENT-BA-02 Minh Thư (Business Analyst)',
+    'AGENT-UX-03 Quốc Anh (UX/UI)',
+  ];
+  const programmingDirection = [...baseDirection];
+
+  if (revisionNote) {
+    const rev = parseRevisionFeedback(revisionNote, { uiSpec }, platList);
+    uiSpec = rev.uiSpec;
+    revisionSummary = rev.changesApplied.join(' • ');
+    revisedByAgents = rev.revisedByAgents;
+    for (const ch of rev.changesApplied) {
+      if (!programmingDirection.includes(ch)) {
+        programmingDirection.push(`[Chỉnh sửa #${revisionNumber}] ${ch}`);
+      }
+    }
+  } else if (!previousBlueprint && cleanDesc) {
+    const descHay = foldText(cleanDesc);
+    if (/(giao dien sang|nen trang|light mode|nen sang)/.test(descHay)) uiSpec.theme = 'light';
+    if (/(xanh la|emerald)/.test(descHay)) uiSpec.accentColor = '#10b981';
+    else if (/(vang|gold|amber)/.test(descHay)) uiSpec.accentColor = '#f59e0b';
+  } else if (!previousBlueprint && cleanDesc) {
+    // Also detect initial theme/accent preference from user description
+    const hayDesc = foldText(cleanDesc);
+    if (/(giao dien sang|nen trang|light mode|mau sang)/.test(hayDesc)) uiSpec.theme = 'light';
+    if (/(xanh la|emerald|xanh ngoc)/.test(hayDesc)) uiSpec.accentColor = '#10b981';
+    else if (/(vang|gold|amber)/.test(hayDesc)) uiSpec.accentColor = '#f59e0b';
+    else if (/(do|red)/.test(hayDesc)) uiSpec.accentColor = '#ef4444';
+  }
+
+  const prevHistory = Array.isArray(previousBlueprint?.revisionHistory) ? previousBlueprint.revisionHistory : [];
+  const revisionHistory = [
+    ...prevHistory,
+    {
+      revision: revisionNumber,
+      at: nowIso,
+      note: revisionNote || 'Phân tích yêu cầu gốc',
+      summary: revisionSummary,
+      agents: revisedByAgents,
+    },
+  ];
+
+  const problemSummary =
+    (typeof aiEnriched?.problemSummary === 'string' && aiEnriched.problemSummary.trim()) || defaults.problemSummary;
+
+  return {
+    analyzedAt: nowIso,
+    analystAgent: {
+      code: 'AGENT-BA-02',
+      name: 'Minh Thư',
+      role: 'Business Analyst & AI Phân Tích',
+    },
+    architectAgent: {
+      code: 'AGENT-ARC-04',
+      name: 'Huy Hoàng',
+      role: 'Solution Architect AI',
+    },
+    uxAgent: {
+      code: 'AGENT-UX-03',
+      name: 'Quốc Anh',
+      role: 'UX/UI Designer AI',
+    },
+    collaborators: [
+      'AGENT-ARC-04 Huy Hoàng (Solution Architect)',
+      'AGENT-UX-03 Quốc Anh (UX/UI Prototype)',
+      'AGENT-TL-05 Tuấn Kiệt (Tech Lead)',
+    ],
+    domain: detected.domain,
+    domainLabel: detected.domainLabel,
+    problemSummary,
+    summary: problemSummary,
+    theme: uiSpec.theme,
+    accentColor: uiSpec.accentColor,
+    uiScreens: uiSpec.screens,
+    programmingDirection,
+    platformPlans: buildPlatformPlans(platList, detected.domain),
+    modules: [...defaults.modules, ...extraModules],
+    requirementFlags: rf,
+    requirementTrace,
+    uiSpec,
+    warrantyMonths: Number(warrantyMonths) || 24,
+    handoffPlan: [
+      { step: 1, from: 'Leader MRT', to: 'AGENT-BA-02 Minh Thư & Huy Hoàng', action: 'Phân tích yêu cầu & chốt hướng code' },
+      { step: 2, from: 'AGENT-UX-03 Quốc Anh', to: 'Đội Xây dựng', action: 'Bàn giao giao diện mẫu & khung mã nguồn' },
+      { step: 3, from: 'Đội Xây dựng', to: 'AGENT-QA-13 Khang Đỗ & Sếp', action: 'Biên dịch & hiển thị giao diện kiểm thử' },
+      { step: 4, from: 'Leader MRT', to: 'Phòng Code & Antigravity IDE', action: 'Tổng hợp giao diện + code sau nghiệm thu' },
+    ],
+    revisionNumber,
+    revision: revisionNumber,
+    revisionSummary,
+    revisedByAgents,
+    revisionHistory,
+  };
+}
+
+export async function analyzeRequirementPlan(opts = {}) {
+  return analyzeRequirementSpec({
+    ...opts,
+    previousBlueprint: opts.previousBlueprint || opts.previousPlan || null,
+  });
 }
 
 function buildCsCommonPreamble(spec) {
@@ -1295,10 +1900,379 @@ ${buildCsUiHelpers(spec)}
 `;
 }
 
+function generateWindowsCalculatorDialerCs(spec) {
+  const rf = spec.requirementFlags || {};
+  const hasContacts = Boolean(rf.contacts);
+  const hasCustom = Boolean(rf.customizable);
+  const startLight = spec.theme === 'light';
+
+  const contactsBlock = hasContacts
+    ? `
+        var contactsPanel = new Panel { Dock = DockStyle.Top, Height = 78, Padding = new Padding(0, 4, 0, 4) };
+        var lblContacts = new Label { Text = "Danh bạ (chọn để điền số):", Dock = DockStyle.Top, Height = 20, ForeColor = TextMuted };
+        _cmbContacts = new ComboBox { Dock = DockStyle.Top, DropDownStyle = ComboBoxStyle.DropDownList, Font = new Font("Segoe UI", 10F) };
+        _cmbContacts.SelectedIndexChanged += (_, _) =>
+        {
+            if (_cmbContacts.SelectedIndex >= 0 && _cmbContacts.SelectedIndex < _contacts.Count)
+                _txtPhone.Text = _contacts[_cmbContacts.SelectedIndex].Number;
+        };
+        var saveRow = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 32, WrapContents = false };
+        _txtContactName = new TextBox { Width = 160, PlaceholderText = "Tên liên hệ mới" };
+        var btnSaveContact = MakeBtn("+ Lưu số vào danh bạ", AccentCyan, 170, 26);
+        btnSaveContact.Click += (_, _) => AddContactFromInputs();
+        saveRow.Controls.AddRange(new Control[] { _txtContactName, btnSaveContact });
+        contactsPanel.Controls.AddRange(new Control[] { saveRow, _cmbContacts, lblContacts });
+`
+    : '';
+  const contactsAdd = hasContacts ? 'contactsPanel, ' : '';
+  const themeBtn = hasCustom
+    ? `
+        var btnTheme = MakeBtn("Đổi Sáng/Tối", Color.FromArgb(99, 102, 241), 120, 36);
+        btnTheme.Click += (_, _) => { _light = !_light; ApplyTheme(_light); SaveSettings(); };
+        quickFlow.Controls.Add(btnTheme);
+`
+    : '';
+
+  return `${buildCsCommonPreamble(spec)}
+public class CallRecord
+{
+    public string Time { get; set; } = "";
+    public string Number { get; set; } = "";
+    public string Note { get; set; } = "";
+}
+
+public class ContactItem
+{
+    public string Name { get; set; } = "";
+    public string Number { get; set; } = "";
+}
+
+public class AppSettings
+{
+    public bool Light { get; set; }
+}
+
+public class MainForm : Form
+{
+${buildCsUiHelpers(spec)}
+    private readonly Label _clockLabel;
+    private readonly TextBox _txtCalcDisplay;
+    private readonly TextBox _txtPhone;
+    private readonly ListBox _lstCalcHistory;
+    private readonly ListBox _lstCallHistory;
+    private readonly Label _lblCallStatus;
+    private ComboBox? _cmbContacts;
+    private TextBox? _txtContactName;
+    private readonly List<ContactItem> _contacts = new();
+    private bool _light = ${startLight ? 'true' : 'false'};
+    private double _acc = 0;
+    private string _op = "";
+    private bool _freshEntry = true;
+    private readonly List<CallRecord> _calls = new();
+
+    public MainForm()
+    {
+        Text = "${escapeCSharp(spec.name)} — Máy tính & Gọi điện";
+        Size = new Size(1000, 680);
+        MinimumSize = new Size(880, 600);
+        StartPosition = FormStartPosition.CenterScreen;
+        BackColor = BgDark;
+        ForeColor = TextMain;
+
+        var header = BuildHeaderBar("Máy tính cơ bản + Bàn phím quay số${hasContacts ? ' + Danh bạ' : ''}${hasCustom ? ' + Giao diện tùy chỉnh' : ''} (v${spec.revisionNumber || 1})", out _clockLabel);
+        var mainSplit = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            RowCount = 1,
+            Padding = new Padding(14)
+        };
+        mainSplit.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        mainSplit.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+
+        // Left: Calculator
+        var calcPanel = new Panel { Dock = DockStyle.Fill, BackColor = CardDark, Padding = new Padding(14), Margin = new Padding(0, 0, 8, 0) };
+        var lblCalcTitle = new Label { Text = "MÁY TÍNH CƠ BẢN", Dock = DockStyle.Top, Height = 26, Font = new Font("Segoe UI", 11F, FontStyle.Bold), ForeColor = AccentCyan };
+        _txtCalcDisplay = new TextBox
+        {
+            Dock = DockStyle.Top,
+            Height = 48,
+            Text = "0",
+            ReadOnly = true,
+            TextAlign = HorizontalAlignment.Right,
+            Font = new Font("Consolas", 22F, FontStyle.Bold),
+            BackColor = SubDark,
+            ForeColor = TextMain,
+            BorderStyle = BorderStyle.FixedSingle
+        };
+
+        var padGrid = new TableLayoutPanel { Dock = DockStyle.Top, Height = 260, ColumnCount = 4, RowCount = 5, Padding = new Padding(0, 10, 0, 10) };
+        for (int c = 0; c < 4; c++) padGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25));
+        for (int r = 0; r < 5; r++) padGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 20));
+        string[,] keys = {
+            { "C", "⌫", "%", "/" },
+            { "7", "8", "9", "*" },
+            { "4", "5", "6", "-" },
+            { "1", "2", "3", "+" },
+            { "0", ".", "CALL", "=" }
+        };
+        for (int r = 0; r < 5; r++)
+        {
+            for (int c = 0; c < 4; c++)
+            {
+                string k = keys[r, c];
+                Color btnColor = k == "=" ? AccentGreen : k == "CALL" ? Color.FromArgb(14, 165, 233) : ("/*-+%".Contains(k) ? Color.FromArgb(51, 65, 85) : Color.FromArgb(30, 41, 59));
+                var btn = MakeBtn(k == "CALL" ? "Gọi số" : k, btnColor, 60, 42);
+                btn.Dock = DockStyle.Fill;
+                btn.Margin = new Padding(4);
+                btn.Click += (_, _) => OnCalcKey(k);
+                padGrid.Controls.Add(btn, c, r);
+            }
+        }
+
+        var lblHist = new Label { Text = "Lịch sử phép tính:", Dock = DockStyle.Top, Height = 22, ForeColor = TextMuted };
+        _lstCalcHistory = new ListBox { Dock = DockStyle.Fill, BackColor = SubDark, ForeColor = TextMain, BorderStyle = BorderStyle.None, Font = new Font("Consolas", 10F) };
+        calcPanel.Controls.AddRange(new Control[] { _lstCalcHistory, lblHist, padGrid, _txtCalcDisplay, lblCalcTitle });
+
+        // Right: Phone Dialer, Contacts & Call Log
+        var dialPanel = new Panel { Dock = DockStyle.Fill, BackColor = CardDark, Padding = new Padding(14), Margin = new Padding(8, 0, 0, 0) };
+        var lblDialTitle = new Label { Text = "BÀN PHÍM QUAY SỐ & CUỘC GỌI", Dock = DockStyle.Top, Height = 26, Font = new Font("Segoe UI", 11F, FontStyle.Bold), ForeColor = AccentGreen };
+        _txtPhone = new TextBox
+        {
+            Dock = DockStyle.Top,
+            Height = 40,
+            Text = "0901234567",
+            Font = new Font("Consolas", 17F, FontStyle.Bold),
+            BackColor = SubDark,
+            ForeColor = TextMain,
+            BorderStyle = BorderStyle.FixedSingle
+        };
+
+        var quickFlow = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 88, Padding = new Padding(0, 8, 0, 8) };
+        var btnCallNow = MakeBtn("Gọi ngay (tel:)", AccentGreen, 165, 36);
+        btnCallNow.Click += (_, _) => StartPhoneCall(_txtPhone.Text);
+        var btnClearPhone = MakeBtn("Xóa số", Color.FromArgb(71, 85, 105), 95, 36);
+        btnClearPhone.Click += (_, _) => _txtPhone.Clear();
+        var btnSos = MakeBtn("Khẩn cấp 115", AccentAmber, 130, 36);
+        btnSos.Click += (_, _) => { _txtPhone.Text = "115"; StartPhoneCall("115"); };
+        quickFlow.Controls.AddRange(new Control[] { btnCallNow, btnClearPhone, btnSos });
+${themeBtn}${contactsBlock}
+        _lblCallStatus = new Label
+        {
+            Text = "Sẵn sàng quay số qua trình gọi mặc định Windows (tel:) hoặc kết nối điện thoại.",
+            Dock = DockStyle.Top,
+            Height = 36,
+            ForeColor = AccentCyan,
+            Font = new Font("Segoe UI", 9.5F, FontStyle.Bold)
+        };
+        var lblCallHist = new Label { Text = "Nhật ký cuộc gọi gần đây:", Dock = DockStyle.Top, Height = 22, ForeColor = TextMuted };
+        _lstCallHistory = new ListBox { Dock = DockStyle.Fill, BackColor = SubDark, ForeColor = TextMain, BorderStyle = BorderStyle.None, Font = new Font("Segoe UI", 9.5F) };
+        dialPanel.Controls.AddRange(new Control[] { _lstCallHistory, lblCallHist, _lblCallStatus, ${contactsAdd}quickFlow, _txtPhone, lblDialTitle });
+
+        mainSplit.Controls.Add(calcPanel, 0, 0);
+        mainSplit.Controls.Add(dialPanel, 1, 0);
+        Controls.AddRange(new Control[] { mainSplit, header });
+
+        var t = new System.Windows.Forms.Timer { Interval = 1000 };
+        t.Tick += (_, _) => _clockLabel.Text = DateTime.Now.ToString("HH:mm:ss");
+        t.Start();
+        LoadSettings();
+        LoadContacts();
+        LoadCallHistory();
+        ApplyTheme(_light);
+    }
+
+    private void ApplyTheme(bool light)
+    {
+        Color bg = light ? Color.FromArgb(241, 245, 249) : BgDark;
+        Color card = light ? Color.White : CardDark;
+        Color sub = light ? Color.FromArgb(226, 232, 240) : SubDark;
+        Color txt = light ? Color.FromArgb(15, 23, 42) : TextMain;
+        BackColor = bg;
+        ForeColor = txt;
+        void Walk(Control.ControlCollection items)
+        {
+            foreach (Control c in items)
+            {
+                if (c is TextBox || c is ListBox || c is ComboBox)
+                {
+                    c.BackColor = sub;
+                    c.ForeColor = txt;
+                }
+                else if (c is Panel || c is TableLayoutPanel || c is FlowLayoutPanel)
+                {
+                    c.BackColor = c.Parent == this ? bg : card;
+                }
+                if (c.HasChildren) Walk(c.Controls);
+            }
+        }
+        Walk(Controls);
+    }
+
+    private string SettingsPath() => DataFile("${spec.slug}-settings.json");
+    private void LoadSettings()
+    {
+        try
+        {
+            if (File.Exists(SettingsPath()))
+            {
+                var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(SettingsPath()));
+                if (s != null) _light = s.Light;
+            }
+        }
+        catch { }
+    }
+    private void SaveSettings()
+    {
+        try { File.WriteAllText(SettingsPath(), JsonSerializer.Serialize(new AppSettings { Light = _light })); } catch { }
+    }
+
+    private void LoadContacts()
+    {
+        var p = DataFile("${spec.slug}-contacts.json");
+        if (File.Exists(p))
+        {
+            try
+            {
+                var list = JsonSerializer.Deserialize<List<ContactItem>>(File.ReadAllText(p));
+                if (list != null) _contacts.AddRange(list);
+            }
+            catch { }
+        }
+        if (_contacts.Count == 0)
+        {
+            _contacts.Add(new ContactItem { Name = "Hỗ trợ Kỹ thuật", Number = "0901234567" });
+            _contacts.Add(new ContactItem { Name = "Khách hàng VIP", Number = "0988777666" });
+            _contacts.Add(new ContactItem { Name = "Cấp cứu", Number = "115" });
+        }
+        RefreshContacts();
+    }
+
+    private void SaveContacts()
+    {
+        File.WriteAllText(DataFile("${spec.slug}-contacts.json"), JsonSerializer.Serialize(_contacts));
+    }
+
+    private void RefreshContacts()
+    {
+        if (_cmbContacts == null) return;
+        _cmbContacts.Items.Clear();
+        foreach (var c in _contacts) _cmbContacts.Items.Add(c.Name + "  —  " + c.Number);
+    }
+
+    private void AddContactFromInputs()
+    {
+        string name = (_txtContactName?.Text ?? "").Trim();
+        string num = _txtPhone.Text.Trim();
+        if (string.IsNullOrEmpty(name) || string.IsNullOrEmpty(num))
+        {
+            MessageBox.Show("Nhập tên liên hệ và số điện thoại trước khi lưu.", "${escapeCSharp(spec.name)}");
+            return;
+        }
+        _contacts.Insert(0, new ContactItem { Name = name, Number = num });
+        SaveContacts();
+        RefreshContacts();
+        _txtContactName?.Clear();
+    }
+
+    private void OnCalcKey(string k)
+    {
+        if (k == "CALL")
+        {
+            _txtPhone.Text = _txtCalcDisplay.Text.Replace(".", "");
+            StartPhoneCall(_txtPhone.Text);
+            return;
+        }
+        if (k == "C") { _txtCalcDisplay.Text = "0"; _acc = 0; _op = ""; _freshEntry = true; return; }
+        if (k == "⌫")
+        {
+            _txtCalcDisplay.Text = _txtCalcDisplay.Text.Length > 1 ? _txtCalcDisplay.Text[..^1] : "0";
+            return;
+        }
+        if (k == "%")
+        {
+            if (double.TryParse(_txtCalcDisplay.Text, NumberStyles.Any, CultureInfo.InvariantCulture, out var v))
+                _txtCalcDisplay.Text = (v / 100.0).ToString(CultureInfo.InvariantCulture);
+            return;
+        }
+        if ("+-*/".Contains(k))
+        {
+            if (double.TryParse(_txtCalcDisplay.Text, NumberStyles.Any, CultureInfo.InvariantCulture, out var cur)) _acc = cur;
+            _op = k;
+            _freshEntry = true;
+            return;
+        }
+        if (k == "=")
+        {
+            if (!double.TryParse(_txtCalcDisplay.Text, NumberStyles.Any, CultureInfo.InvariantCulture, out var rhs) || string.IsNullOrEmpty(_op)) return;
+            double res = _op switch
+            {
+                "+" => _acc + rhs,
+                "-" => _acc - rhs,
+                "*" => _acc * rhs,
+                "/" => Math.Abs(rhs) < 1e-12 ? 0 : _acc / rhs,
+                _ => rhs
+            };
+            string expr = $"{_acc} {_op} {rhs} = {res}";
+            _lstCalcHistory.Items.Insert(0, expr);
+            _txtCalcDisplay.Text = res.ToString(CultureInfo.InvariantCulture);
+            _op = "";
+            _freshEntry = true;
+            return;
+        }
+        if (_freshEntry) { _txtCalcDisplay.Text = k == "." ? "0." : k; _freshEntry = false; }
+        else if (!(k == "." && _txtCalcDisplay.Text.Contains('.'))) _txtCalcDisplay.Text += k;
+    }
+
+    private void StartPhoneCall(string rawNumber)
+    {
+        string num = new string((rawNumber ?? "").Where(ch => char.IsDigit(ch) || ch == '+' || ch == '*' || ch == '#').ToArray());
+        if (string.IsNullOrWhiteSpace(num))
+        {
+            MessageBox.Show("Vui lòng nhập số điện thoại hợp lệ.", "${escapeCSharp(spec.name)}");
+            return;
+        }
+        _lblCallStatus.Text = $"Đang gọi tới {num} lúc {DateTime.Now:HH:mm:ss}...";
+        _calls.Insert(0, new CallRecord { Time = DateTime.Now.ToString("HH:mm:ss"), Number = num, Note = "Khởi tạo từ Windows Dialer" });
+        SaveCallHistory();
+        RefreshCallList();
+        OpenSystemUri("tel:" + num);
+    }
+
+    private void LoadCallHistory()
+    {
+        var p = DataFile("${spec.slug}-calls.json");
+        if (File.Exists(p))
+        {
+            try
+            {
+                var list = JsonSerializer.Deserialize<List<CallRecord>>(File.ReadAllText(p));
+                if (list != null) _calls.AddRange(list);
+            }
+            catch { }
+        }
+        RefreshCallList();
+    }
+
+    private void SaveCallHistory()
+    {
+        File.WriteAllText(DataFile("${spec.slug}-calls.json"), JsonSerializer.Serialize(_calls));
+    }
+
+    private void RefreshCallList()
+    {
+        _lstCallHistory.Items.Clear();
+        foreach (var c in _calls) _lstCallHistory.Items.Add($"[{c.Time}]  {c.Number}  —  {c.Note}");
+    }
+}
+`;
+}
+
 export function generateWindowsWinFormsCode(spec) {
   if (spec.domain === 'gps_mock') return generateWindowsGpsMockCs(spec);
   if (spec.domain === 'pos_sales') return generateWindowsPosSalesCs(spec);
   if (spec.domain === 'notes_tasks') return generateWindowsNotesCs(spec);
+  if (spec.domain === 'calculator_dialer') return generateWindowsCalculatorDialerCs(spec);
   return generateWindowsCrudCs(spec);
 }
 
@@ -2057,8 +3031,490 @@ class MainActivity : Activity() {
   return { manifestXml, stringsXml, mainActivityKt };
 }
 
+function generateAndroidCalculatorDialerKt(spec) {
+  const pkg = `com.mrtsofthub.${spec.pkgSlug}`;
+  const rf = spec.requirementFlags || {};
+  const hasContacts = Boolean(rf.contacts);
+  const hasCustom = Boolean(rf.customizable);
+  const defLight = spec.theme === 'light' ? 'light' : 'dark';
+  const defAccent = spec.accentColor || '#38BDF8';
+
+  const manifestXml = `<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application android:label="@string/app_name">
+    <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>
+`;
+  const stringsXml = `<resources>\n  <string name="app_name">${escapeHtml(spec.name)}</string>\n</resources>\n`;
+
+  const contactsPaneKt = hasContacts
+    ? `
+  private fun buildContactsPane(): LinearLayout {
+    val card = makeCard()
+    etSearch = makeInput("Tìm tên hoặc số...")
+    etSearch.addTextChangedListener(object : TextWatcher {
+      override fun afterTextChanged(s: Editable?) { renderContacts() }
+      override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
+      override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
+    })
+    card.addView(etSearch)
+    contactsContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    card.addView(contactsContainer, LinearLayout.LayoutParams(MP, WC).apply { topMargin = dp(8) })
+    etCtName = makeInput("Tên liên hệ mới")
+    etCtNum = makeInput("Số điện thoại").apply { inputType = InputType.TYPE_CLASS_PHONE }
+    card.addView(etCtName, LinearLayout.LayoutParams(MP, WC).apply { topMargin = dp(8) })
+    card.addView(etCtNum, LinearLayout.LayoutParams(MP, WC).apply { topMargin = dp(6) })
+    card.addView(makeActionBtn("+ Lưu vào danh bạ", "#0EA5E9") { addContact() })
+    return card
+  }
+
+  private fun loadContacts(): JSONArray {
+    val raw = prefs().getString("contacts", null)
+    if (raw != null) return try { JSONArray(raw) } catch (_: Exception) { JSONArray() }
+    val seed = JSONArray()
+    seed.put(JSONObject().put("n", "Hỗ trợ Kỹ thuật").put("p", "0901234567"))
+    seed.put(JSONObject().put("n", "Khách hàng VIP").put("p", "0988777666"))
+    seed.put(JSONObject().put("n", "Cấp cứu").put("p", "115"))
+    return seed
+  }
+
+  private fun saveContacts(arr: JSONArray) = prefs().edit().putString("contacts", arr.toString()).apply()
+
+  private fun addContact() {
+    val n = etCtName.text.toString().trim()
+    val p = etCtNum.text.toString().trim()
+    if (n.isEmpty() || p.isEmpty()) { Toast.makeText(this, "Nhập tên và số điện thoại", Toast.LENGTH_SHORT).show(); return }
+    val arr = loadContacts()
+    val next = JSONArray()
+    next.put(JSONObject().put("n", n).put("p", p))
+    for (i in 0 until arr.length()) next.put(arr.getJSONObject(i))
+    saveContacts(next)
+    etCtName.setText("")
+    etCtNum.setText("")
+    renderContacts()
+  }
+
+  private fun renderContacts() {
+    contactsContainer.removeAllViews()
+    val q = etSearch.text.toString().trim().lowercase()
+    val arr = loadContacts()
+    for (i in 0 until arr.length()) {
+      val o = arr.getJSONObject(i)
+      val n = o.optString("n")
+      val p = o.optString("p")
+      if (q.isNotEmpty() && !(n + " " + p).lowercase().contains(q)) continue
+      val row = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setBackgroundDrawable(roundBg(cSub, 10))
+        setPadding(dp(10), dp(8), dp(10), dp(8))
+      }
+      val info = TextView(this).apply {
+        text = n + "\\n" + p
+        textSize = 13.5f
+        setTextColor(Color.parseColor(cTxt))
+      }
+      val bCall = Button(this).apply {
+        text = "📞"
+        setTextColor(Color.WHITE)
+        setBackgroundDrawable(roundBg("#10B981", 8))
+        setOnClickListener { etPhone.setText(p); startDial(p) }
+      }
+      val bDel = Button(this).apply {
+        text = "✕"
+        setTextColor(Color.WHITE)
+        setBackgroundDrawable(roundBg("#EF4444", 8))
+        setOnClickListener {
+          val nArr = JSONArray()
+          for (j in 0 until arr.length()) if (j != i) nArr.put(arr.getJSONObject(j))
+          saveContacts(nArr)
+          renderContacts()
+        }
+      }
+      row.addView(info, LinearLayout.LayoutParams(0, WC, 1f))
+      row.addView(bCall, LinearLayout.LayoutParams(dp(46), dp(40)).apply { leftMargin = dp(6) })
+      row.addView(bDel, LinearLayout.LayoutParams(dp(46), dp(40)).apply { leftMargin = dp(6) })
+      contactsContainer.addView(row, LinearLayout.LayoutParams(MP, WC).apply { bottomMargin = dp(6) })
+    }
+    if (contactsContainer.childCount == 0) {
+      contactsContainer.addView(TextView(this).apply { text = "Không có liên hệ phù hợp."; setTextColor(Color.parseColor("#64748B")) })
+    }
+  }
+`
+    : '';
+
+  const customPaneKt = hasCustom
+    ? `
+  private fun buildCustomPane(): LinearLayout {
+    val card = makeCard()
+    card.addView(sectionTitle("Chủ đề"))
+    val rowTheme = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+    val bDark = makeActionBtn("🌙 Tối", "#334155") { setThemePref("dark") }
+    val bLight = makeActionBtn("☀ Sáng", "#F59E0B") { setThemePref("light") }
+    rowTheme.addView(bDark, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(6) })
+    rowTheme.addView(bLight, LinearLayout.LayoutParams(0, dp(44), 1f))
+    card.addView(rowTheme)
+    card.addView(sectionTitle("Màu nhấn"))
+    val rowAcc = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+    listOf("#38BDF8", "#10B981", "#F59E0B", "#EF4444", "#8B5CF6").forEach { hex ->
+      val sw = Button(this).apply {
+        setBackgroundDrawable(roundBg(hex, 20))
+        setOnClickListener { prefs().edit().putString("accent", hex).putInt("tab", tabIndex).apply(); recreate() }
+      }
+      rowAcc.addView(sw, LinearLayout.LayoutParams(dp(44), dp(44)).apply { rightMargin = dp(8) })
+    }
+    card.addView(rowAcc)
+    card.addView(sectionTitle("Cỡ chữ phím"))
+    val seek = SeekBar(this).apply {
+      max = 13
+      progress = (keySize - 13f).toInt().coerceIn(0, 13)
+      setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+        override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
+          keySize = 13f + p
+          for (b in keypadButtons) b.textSize = keySize
+          prefs().edit().putFloat("keysize", keySize).apply()
+        }
+        override fun onStartTrackingTouch(sb: SeekBar?) {}
+        override fun onStopTrackingTouch(sb: SeekBar?) {}
+      })
+    }
+    card.addView(seek)
+    return card
+  }
+
+  private fun setThemePref(t: String) {
+    prefs().edit().putString("theme", t).putInt("tab", tabIndex).apply()
+    recreate()
+  }
+
+  private fun sectionTitle(t: String) = TextView(this).apply {
+    text = t
+    textSize = 12f
+    setTypeface(null, Typeface.BOLD)
+    setTextColor(Color.parseColor("#94A3B8"))
+    setPadding(0, dp(12), 0, dp(6))
+  }
+`
+    : '';
+
+  const mainActivityKt = `package ${pkg}
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.os.Bundle
+import android.text.Editable
+import android.text.InputType
+import android.text.TextWatcher
+import android.view.Gravity
+import android.view.View
+import android.widget.*
+import org.json.JSONArray
+import org.json.JSONObject
+
+class MainActivity : Activity() {
+  private val MP = LinearLayout.LayoutParams.MATCH_PARENT
+  private val WC = LinearLayout.LayoutParams.WRAP_CONTENT
+
+  private lateinit var tvDisplay: TextView
+  private lateinit var etPhone: EditText
+  private lateinit var tvCallStatus: TextView
+  private lateinit var historyContainer: LinearLayout
+  private lateinit var contactsContainer: LinearLayout
+  private lateinit var etSearch: EditText
+  private lateinit var etCtName: EditText
+  private lateinit var etCtNum: EditText
+  private val keypadButtons = ArrayList<Button>()
+  private val panes = ArrayList<LinearLayout>()
+  private val tabButtons = ArrayList<Button>()
+  private var tabIndex = 0
+
+  private var acc = 0.0
+  private var op = ""
+  private var fresh = true
+
+  private var cBg = "#0B1120"
+  private var cCard = "#111C33"
+  private var cSub = "#172542"
+  private var cTxt = "#FFFFFF"
+  private var cAccent = "${defAccent}"
+  private var keySize = 17f
+
+  private fun loadTheme() {
+    val light = prefs().getString("theme", "${defLight}") == "light"
+    cBg = if (light) "#F1F5F9" else "#0B1120"
+    cCard = if (light) "#FFFFFF" else "#111C33"
+    cSub = if (light) "#E2E8F0" else "#172542"
+    cTxt = if (light) "#0F172A" else "#FFFFFF"
+    cAccent = prefs().getString("accent", "${defAccent}") ?: "${defAccent}"
+    keySize = prefs().getFloat("keysize", 17f)
+  }
+
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    loadTheme()
+
+    val root = LinearLayout(this).apply {
+      orientation = LinearLayout.VERTICAL
+      setBackgroundColor(Color.parseColor(cBg))
+      setPadding(dp(14), dp(14), dp(14), dp(14))
+    }
+    root.addView(TextView(this).apply {
+      text = "${escapeKotlin(spec.name)}"
+      textSize = 20f
+      setTypeface(null, Typeface.BOLD)
+      setTextColor(Color.parseColor(cAccent))
+    })
+    root.addView(TextView(this).apply {
+      text = "Máy tính cơ bản + Bàn phím quay số${hasContacts ? ' + Danh bạ' : ''}${hasCustom ? ' + Giao diện tùy chỉnh' : ''} (v${spec.revisionNumber || 1})"
+      textSize = 12f
+      setTextColor(Color.parseColor("#64748B"))
+      setPadding(0, dp(2), 0, dp(10))
+    })
+
+    val tabScroll = HorizontalScrollView(this)
+    val tabRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+    tabScroll.addView(tabRow)
+    root.addView(tabScroll, LinearLayout.LayoutParams(MP, WC).apply { bottomMargin = dp(10) })
+
+    val scroll = ScrollView(this)
+    val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    scroll.addView(content)
+    root.addView(scroll, LinearLayout.LayoutParams(MP, 0, 1f))
+
+    val names = ArrayList<String>()
+    panes.add(buildCalcPane()); names.add("🧮 Máy tính")
+    panes.add(buildDialPane()); names.add("📞 Quay số")
+${hasContacts ? '    panes.add(buildContactsPane()); names.add("👥 Danh bạ")' : ''}
+${hasCustom ? '    panes.add(buildCustomPane()); names.add("🎨 Tùy chỉnh")' : ''}
+    for (i in panes.indices) {
+      val b = makeTabBtn(names[i])
+      b.setOnClickListener { switchTab(i) }
+      tabRow.addView(b, LinearLayout.LayoutParams(WC, dp(40)).apply { rightMargin = dp(6) })
+      tabButtons.add(b)
+      content.addView(panes[i])
+    }
+    setContentView(root)
+    switchTab(prefs().getInt("tab", 0).coerceIn(0, panes.size - 1))
+    renderHistory()
+${hasContacts ? '    renderContacts()' : ''}
+  }
+
+  private fun switchTab(idx: Int) {
+    tabIndex = idx
+    for (i in panes.indices) {
+      panes[i].visibility = if (i == idx) View.VISIBLE else View.GONE
+      tabButtons[i].setBackgroundDrawable(roundBg(if (i == idx) cAccent else "#1E293B", 8))
+    }
+  }
+
+  private fun buildCalcPane(): LinearLayout {
+    val card = makeCard()
+    tvDisplay = TextView(this).apply {
+      text = "0"
+      textSize = 28f
+      gravity = Gravity.END or Gravity.CENTER_VERTICAL
+      setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
+      setTextColor(Color.parseColor(cTxt))
+      setBackgroundDrawable(roundBg(cSub, 10))
+      setPadding(dp(14), dp(14), dp(14), dp(14))
+    }
+    card.addView(tvDisplay, LinearLayout.LayoutParams(MP, dp(68)).apply { bottomMargin = dp(10) })
+    val rows = listOf(
+      listOf("C", "⌫", "%", "/"),
+      listOf("7", "8", "9", "*"),
+      listOf("4", "5", "6", "-"),
+      listOf("1", "2", "3", "+"),
+      listOf("0", ".", "📞", "=")
+    )
+    rows.forEach { rowKeys ->
+      val rLayout = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+      rowKeys.forEach { k ->
+        val hex = when (k) {
+          "=" -> "#10B981"
+          "📞" -> "#0EA5E9"
+          "C", "⌫" -> "#475569"
+          "+", "-", "*", "/", "%" -> "#334155"
+          else -> "#1E293B"
+        }
+        val b = Button(this).apply {
+          text = k
+          textSize = keySize
+          setTextColor(Color.WHITE)
+          setBackgroundDrawable(roundBg(hex, 8))
+          setOnClickListener { onCalcKey(k) }
+        }
+        keypadButtons.add(b)
+        rLayout.addView(b, LinearLayout.LayoutParams(0, dp(52), 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+      }
+      card.addView(rLayout)
+    }
+    return card
+  }
+
+  private fun buildDialPane(): LinearLayout {
+    val card = makeCard()
+    etPhone = makeInput("Nhập số điện thoại...").apply {
+      setText("0901234567")
+      inputType = InputType.TYPE_CLASS_PHONE
+      textSize = 20f
+    }
+    card.addView(etPhone)
+    val digits = listOf(
+      listOf("1", "2", "3"),
+      listOf("4", "5", "6"),
+      listOf("7", "8", "9"),
+      listOf("*", "0", "#")
+    )
+    digits.forEach { rowKeys ->
+      val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+      rowKeys.forEach { k ->
+        val b = Button(this).apply {
+          text = k
+          textSize = 18f
+          setTextColor(Color.WHITE)
+          setBackgroundDrawable(roundBg("#1E293B", 10))
+          setOnClickListener { etPhone.append(k) }
+        }
+        r.addView(b, LinearLayout.LayoutParams(0, dp(50), 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+      }
+      card.addView(r)
+    }
+    card.addView(makeActionBtn("⌫ Xóa 1 số", "#475569") {
+      val s = etPhone.text.toString()
+      if (s.isNotEmpty()) etPhone.setText(s.dropLast(1))
+    })
+    card.addView(makeActionBtn("📞 Quay số & Gọi ngay", "#10B981") { startDial(etPhone.text.toString()) })
+    card.addView(makeActionBtn("🚑 Gọi nhanh 115", "#D97706") { etPhone.setText("115"); startDial("115") })
+    tvCallStatus = TextView(this).apply {
+      text = "Nhấn Quay số để mở trình gọi điện hệ thống."
+      textSize = 12.5f
+      setTextColor(Color.parseColor(cAccent))
+      setPadding(0, dp(10), 0, dp(8))
+    }
+    card.addView(tvCallStatus)
+    historyContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    card.addView(historyContainer)
+    return card
+  }
+${contactsPaneKt}${customPaneKt}
+  private fun onCalcKey(k: String) {
+    if (k == "📞") {
+      val digits = tvDisplay.text.toString().replace(".", "")
+      etPhone.setText(digits)
+      switchTab(1)
+      startDial(digits)
+      return
+    }
+    if (k == "C") { tvDisplay.text = "0"; acc = 0.0; op = ""; fresh = true; return }
+    if (k == "⌫") {
+      val s = tvDisplay.text.toString()
+      tvDisplay.text = if (s.length > 1) s.dropLast(1) else "0"
+      return
+    }
+    if (k == "%") {
+      val v = tvDisplay.text.toString().toDoubleOrNull() ?: 0.0
+      tvDisplay.text = (v / 100.0).toString().removeSuffix(".0")
+      return
+    }
+    if (k in listOf("+", "-", "*", "/")) {
+      acc = tvDisplay.text.toString().toDoubleOrNull() ?: 0.0
+      op = k; fresh = true; return
+    }
+    if (k == "=") {
+      val rhs = tvDisplay.text.toString().toDoubleOrNull() ?: return
+      val res = when (op) {
+        "+" -> acc + rhs
+        "-" -> acc - rhs
+        "*" -> acc * rhs
+        "/" -> if (rhs == 0.0) 0.0 else acc / rhs
+        else -> rhs
+      }
+      tvDisplay.text = res.toString().removeSuffix(".0")
+      op = ""; fresh = true
+      return
+    }
+    if (fresh) {
+      tvDisplay.text = if (k == ".") "0." else k
+      fresh = false
+    } else if (!(k == "." && tvDisplay.text.toString().contains("."))) {
+      tvDisplay.text = tvDisplay.text.toString() + k
+    }
+  }
+
+  private fun startDial(raw: String) {
+    val clean = raw.filter { it.isDigit() || it in "+*#" }
+    if (clean.isEmpty()) {
+      Toast.makeText(this, "Nhập số điện thoại hợp lệ", Toast.LENGTH_SHORT).show()
+      return
+    }
+    saveCall(clean)
+    renderHistory()
+    tvCallStatus.text = "Đang chuyển số " + clean + " tới trình gọi điện..."
+    try {
+      startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + clean)))
+    } catch (e: Exception) {
+      Toast.makeText(this, "Không mở được trình gọi: " + e.message, Toast.LENGTH_LONG).show()
+    }
+  }
+
+  private fun prefs() = getSharedPreferences("mrt_calc_${spec.pkgSlug}", Context.MODE_PRIVATE)
+  private fun saveCall(num: String) {
+    val arr = try { JSONArray(prefs().getString("calls", "[]")) } catch (_: Exception) { JSONArray() }
+    val next = JSONArray()
+    next.put(JSONObject().put("num", num).put("ts", System.currentTimeMillis()))
+    for (i in 0 until minOf(arr.length(), 15)) next.put(arr.getJSONObject(i))
+    prefs().edit().putString("calls", next.toString()).apply()
+  }
+
+  private fun renderHistory() {
+    historyContainer.removeAllViews()
+    val arr = try { JSONArray(prefs().getString("calls", "[]")) } catch (_: Exception) { JSONArray() }
+    for (i in 0 until arr.length()) {
+      val num = arr.getJSONObject(i).optString("num")
+      val tv = TextView(this).apply {
+        text = "📞 " + num + " (Chạm để gọi lại)"
+        textSize = 13.5f
+        setTextColor(Color.parseColor(cTxt))
+        setBackgroundDrawable(roundBg(cSub, 8))
+        setPadding(dp(10), dp(10), dp(10), dp(10))
+        setOnClickListener { etPhone.setText(num); startDial(num) }
+      }
+      historyContainer.addView(tv, LinearLayout.LayoutParams(MP, WC).apply { bottomMargin = dp(6) })
+    }
+  }
+
+  private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+  private fun roundBg(hex: String, r: Int) = GradientDrawable().apply { setColor(Color.parseColor(hex)); cornerRadius = dp(r).toFloat() }
+  private fun makeCard() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundDrawable(roundBg(cCard, 12)); setPadding(dp(14), dp(14), dp(14), dp(14)) }
+  private fun makeTabBtn(t: String) = Button(this).apply { text = t; setTextColor(Color.WHITE); textSize = 12.5f; setBackgroundDrawable(roundBg("#1E293B", 8)) }
+  private fun makeInput(h: String) = EditText(this).apply {
+    hint = h; setTextColor(Color.parseColor(cTxt)); setHintTextColor(Color.parseColor("#64748B"))
+    setBackgroundDrawable(roundBg(cSub, 8)); setPadding(dp(10), dp(8), dp(10), dp(8))
+  }
+  private fun makeActionBtn(t: String, hex: String, fn: () -> Unit) = Button(this).apply {
+    text = t; setTextColor(Color.WHITE); textSize = 13.5f; setBackgroundDrawable(roundBg(hex, 10))
+    layoutParams = LinearLayout.LayoutParams(MP, dp(44)).apply { topMargin = dp(8) }
+    setOnClickListener { fn() }
+  }
+}
+`;
+
+  return { manifestXml, stringsXml, mainActivityKt };
+}
+
 export function generateAndroidKotlinProject(spec) {
   if (spec.domain === 'gps_mock') return generateAndroidGpsMockKt(spec);
+  if (spec.domain === 'calculator_dialer') return generateAndroidCalculatorDialerKt(spec);
   return generateAndroidWorkspaceKt(spec);
 }
 
@@ -2333,4 +3789,9 @@ render();
 `;
 
   return { indexHtml, stylesCss, appJs };
+}
+
+// UI preview now lives in uiPreview.js (mobile-app-ui-design system + Lucian UX/UI elements).
+export function generateUiPreviewHtml(spec, blueprint = null) {
+  return buildUiPreviewHtml(spec, blueprint);
 }

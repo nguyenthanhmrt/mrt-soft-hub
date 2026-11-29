@@ -5,8 +5,9 @@ import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
 
-export const DEFAULT_CIT_VOICE_DIR = 'E:\\New\\SOFT\\cit-voice-clone';
-export const DEFAULT_CIT_VOICE_URL = 'http://127.0.0.1:8002';
+export const DEFAULT_CIT_VOICE_DIR = process.env.MRT_CIT_VOICE_DIR || path.resolve(process.cwd(), 'cit voice');
+export const CIT_VOICE_PORT = Number(process.env.MRT_CIT_VOICE_PORT) || 8001;
+export const DEFAULT_CIT_VOICE_URL = `http://127.0.0.1:${CIT_VOICE_PORT}`;
 
 let managedChild = null;
 let lastStartError = '';
@@ -131,7 +132,7 @@ export async function startCitVoiceServer() {
   if (!managedChild) {
     lastStartError = '';
     pushLog(`[HUB] Đang khởi động CIT Voice Clone từ ${DEFAULT_CIT_VOICE_DIR}...`);
-    const child = spawn(pythonPath, ['-m', 'app.server'], {
+    const child = spawn(pythonPath, ['-m', 'apps.web_stream'], {
       cwd: DEFAULT_CIT_VOICE_DIR,
       windowsHide: true,
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -139,6 +140,7 @@ export async function startCitVoiceServer() {
         ...process.env,
         PYTHONIOENCODING: 'utf-8',
         PYTHONUTF8: '1',
+        PORT: String(CIT_VOICE_PORT),
       },
     });
     managedChild = child;

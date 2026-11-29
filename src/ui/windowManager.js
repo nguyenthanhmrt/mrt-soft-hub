@@ -173,6 +173,12 @@ export function initWindowControls() {
       expandTitle: 'Mở rộng bảng Model AI',
     },
     {
+      el: document.getElementById('factory-stage-window'),
+      btn: document.getElementById('btn-min-factory-stage'),
+      collapseTitle: 'Thu nhỏ Xưởng Thật & Nghiệm thu',
+      expandTitle: 'Mở rộng Xưởng Thật & Nghiệm thu',
+    },
+    {
       el: document.querySelector('.hud-controls'),
       btn: document.getElementById('btn-min-controls'),
       collapseTitle: 'Thu nhỏ thanh điều khiển',
@@ -218,6 +224,12 @@ export function initWindowControls() {
   const aimHandle = aimWin?.querySelector('.aim-header');
   if (aimWin && aimHandle) {
     makeDraggable(aimWin, aimHandle);
+  }
+
+  const fsWin = document.getElementById('factory-stage-window');
+  const fsHandle = fsWin?.querySelector('.fs-header');
+  if (fsWin && fsHandle) {
+    makeDraggable(fsWin, fsHandle);
   }
 
   const tickerEl = document.getElementById('agent-ticker');

@@ -6,8 +6,23 @@ import {
   DEFAULT_PROJECTS_DIR,
   getToolchainStatus,
   listProjects,
+  analyzeProjectRequirement,
   scaffoldProject,
   buildProject,
+  reviseProject,
+  consolidateToCodeRoom,
+  applyAgentPrompt,
+  applyStudioPrompt,
+  applyGeminiDesign,
+  listGeminiModels,
+  testGemini,
+  generateGeminiImage,
+  saveProjectIcon,
+  geminiChat,
+  generateGeminiBrief,
+  geminiConfigured,
+  openProjectInAntigravity,
+  getProjectCodeBundle,
   pushProjectToGithub,
   openProjectFolder,
   launchProjectTest,
@@ -22,6 +37,7 @@ import {
   proxyVoiceConversation,
   openCitVoiceStream,
 } from './server/citVoiceBridge.js';
+import { getAiProStatus, launchAiPro, stopAiPro } from './server/aiProBridge.js';
 
 function readJsonBody(req) {
   return new Promise((resolve, reject) => {
@@ -108,21 +124,31 @@ function mrtFactoryPlugin() {
             return;
           }
           const relPart = rest.slice(slashIdx + 1) || 'index.html';
-          const webRoot = path.resolve(DEFAULT_PROJECTS_DIR, slug, 'release', 'web');
-          const filePath = path.resolve(webRoot, decodeURIComponent(relPart));
-          if (!filePath.startsWith(webRoot + path.sep) && filePath !== webRoot) {
-            return sendJson(res, 403, { ok: false, error: 'Đường dẫn bị từ chối' });
+          const releaseWebRoot = path.resolve(DEFAULT_PROJECTS_DIR, slug, 'release', 'web');
+          const uiPreviewRoot = path.resolve(DEFAULT_PROJECTS_DIR, slug, 'ui-preview');
+          const decodedRel = decodeURIComponent(relPart);
+          const candidates = [
+            { root: uiPreviewRoot, file: path.resolve(uiPreviewRoot, decodedRel) },
+            { root: releaseWebRoot, file: path.resolve(releaseWebRoot, decodedRel) },
+          ];
+
+          for (const cand of candidates) {
+            if (!cand.file.startsWith(cand.root + path.sep) && cand.file !== cand.root) {
+              return sendJson(res, 403, { ok: false, error: 'Đường dẫn bị từ chối' });
+            }
+            try {
+              const buf = await fs.readFile(cand.file);
+              const ext = path.extname(cand.file).toLowerCase();
+              res.statusCode = 200;
+              res.setHeader('Content-Type', PREVIEW_MIME[ext] || 'application/octet-stream');
+              res.setHeader('Cache-Control', 'no-store');
+              res.end(buf);
+              return;
+            } catch {
+              // Try next preview root
+            }
           }
-          try {
-            const buf = await fs.readFile(filePath);
-            const ext = path.extname(filePath).toLowerCase();
-            res.statusCode = 200;
-            res.setHeader('Content-Type', PREVIEW_MIME[ext] || 'application/octet-stream');
-            res.end(buf);
-            return;
-          } catch {
-            return sendJson(res, 404, { ok: false, error: 'Không tìm thấy bản dựng Web để preview' });
-          }
+          return sendJson(res, 404, { ok: false, error: 'Không tìm thấy bản dựng UI để preview' });
         }
 
         if (!isFactory && !isVoice) {
@@ -130,6 +156,9 @@ function mrtFactoryPlugin() {
         }
         try {
           if (isVoice) {
+            if (req.method === 'GET' && route === '/api/voice/aipro-status') {
+              return sendJson(res, 200, await getAiProStatus());
+            }
             if (req.method === 'GET' && route === '/api/voice/status') {
               return sendJson(res, 200, await getCitVoiceStatus());
             }
@@ -146,6 +175,12 @@ function mrtFactoryPlugin() {
             }
             if (req.method === 'POST') {
               const body = await readJsonBody(req);
+              if (route === '/api/voice/aipro-launch') {
+                return sendJson(res, 200, await launchAiPro());
+              }
+              if (route === '/api/voice/aipro-stop') {
+                return sendJson(res, 200, await stopAiPro());
+              }
               if (route === '/api/voice/start') {
                 return sendJson(res, 200, await startCitVoiceServer());
               }
@@ -175,11 +210,18 @@ function mrtFactoryPlugin() {
             return sendJson(res, 404, { ok: false, error: `Route không tồn tại: ${route}` });
           }
 
+          if (req.method === 'GET' && route === '/api/factory/gemini-status') {
+            return sendJson(res, 200, { ok: true, serverKey: geminiConfigured() });
+          }
           if (req.method === 'GET' && route === '/api/factory/status') {
             return sendJson(res, 200, await getToolchainStatus());
           }
           if (req.method === 'GET' && route === '/api/factory/projects') {
             return sendJson(res, 200, { projects: await listProjects() });
+          }
+          if (req.method === 'GET' && route === '/api/factory/code-bundle') {
+            const slug = parsedUrl.searchParams.get('slug') || '';
+            return sendJson(res, 200, await getProjectCodeBundle({ slug }));
           }
           if (req.method === 'GET' && route === '/api/factory/download') {
             const slug = parsedUrl.searchParams.get('slug') || '';
@@ -194,11 +236,51 @@ function mrtFactoryPlugin() {
           }
           if (req.method === 'POST') {
             const body = await readJsonBody(req);
+            if (route === '/api/factory/analyze') {
+              return sendJson(res, 200, await analyzeProjectRequirement(body));
+            }
             if (route === '/api/factory/scaffold') {
               return sendJson(res, 200, await scaffoldProject(body));
             }
             if (route === '/api/factory/build') {
               return sendJson(res, 200, await buildProject(body));
+            }
+            if (route === '/api/factory/revise') {
+              return sendJson(res, 200, await reviseProject(body));
+            }
+            if (route === '/api/factory/consolidate') {
+              return sendJson(res, 200, await consolidateToCodeRoom(body));
+            }
+            if (route === '/api/factory/gemini-chat') {
+              return sendJson(res, 200, { ok: true, ...(await geminiChat(body)) });
+            }
+            if (route === '/api/factory/gemini-models') {
+              return sendJson(res, 200, { ok: true, ...(await listGeminiModels(body)) });
+            }
+            if (route === '/api/factory/gemini-test') {
+              const test = await testGemini(body);
+              return sendJson(res, 200, { ...test, passed: test.ok, ok: true });
+            }
+            if (route === '/api/factory/gemini-image') {
+              return sendJson(res, 200, { ok: true, ...(await generateGeminiImage(body)) });
+            }
+            if (route === '/api/factory/project-icon') {
+              return sendJson(res, 200, await saveProjectIcon(body));
+            }
+            if (route === '/api/factory/gemini-design') {
+              return sendJson(res, 200, await applyGeminiDesign(body));
+            }
+            if (route === '/api/factory/gemini-brief') {
+              return sendJson(res, 200, { ok: true, brief: await generateGeminiBrief(body) });
+            }
+            if (route === '/api/factory/studio-prompt') {
+              return sendJson(res, 200, await applyStudioPrompt(body));
+            }
+            if (route === '/api/factory/agent-prompt') {
+              return sendJson(res, 200, await applyAgentPrompt(body));
+            }
+            if (route === '/api/factory/open-antigravity') {
+              return sendJson(res, 200, await openProjectInAntigravity(body));
             }
             if (route === '/api/factory/launch-test') {
               return sendJson(res, 200, await launchProjectTest(body));
@@ -228,11 +310,16 @@ function mrtFactoryPlugin() {
 
 export default defineConfig({
   base: './',
+  build: {
+    rollupOptions: {
+      input: { main: path.resolve(process.cwd(), 'index.html'), studio: path.resolve(process.cwd(), 'studio.html') },
+    },
+  },
   plugins: [mrtFactoryPlugin()],
   server: {
     host: true,
     watch: {
-      ignored: ['**/projects/**', '**/server/**'],
+      ignored: ['**/projects/**', '**/server/**', '**/cit voice/**', '**/ai pro/**', '**/scratch_dev.log'],
     },
   },
 });

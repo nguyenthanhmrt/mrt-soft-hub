@@ -305,7 +305,7 @@ export function applyProjectTemplatesLanguage(lang = 'vi') {
 const PLATFORM_META = {
   android: {
     label: 'Android',
-    stack: 'Kotlin + Jetpack Compose + Room DB',
+    stack: 'Kotlin + Android SDK 35 (Views) + SharedPreferences',
     buildCmd: 'gradle bundleRelease',
     qaSuite: 'Android 14 Emulator E2E + UI Automator',
     packageExt: '.aab / .apk',
@@ -323,7 +323,7 @@ const PLATFORM_META = {
   },
   windows: {
     label: 'Windows',
-    stack: 'C# .NET 8 + WinUI 3 / WPF + SQLite',
+    stack: 'C# .NET 10 WinForms (Single-File .EXE) + JSON',
     buildCmd: 'dotnet publish -c Release -r win-x64',
     qaSuite: 'Windows 11 High-DPI & Print Spooler QA',
     packageExt: '.msix / .exe',
@@ -383,7 +383,10 @@ function slugify(text) {
     .slice(0, 28) || 'software-app';
 }
 
-function parseFeatureBullets(description, platforms) {
+function parseFeatureBullets(description, platforms, override = null) {
+  if (Array.isArray(override) && override.length > 0) {
+    return override.map((s) => String(s || '').trim()).filter(Boolean).slice(0, 6);
+  }
   const parts = (description || '')
     .split(/[;.\n,]+/)
     .map((s) => s.trim())
@@ -409,7 +412,7 @@ function buildProjectPlan(input) {
   const slug = slugify(name);
   const warrantyMonths = Number(input.warrantyMonths) || 24;
   const description = (input.description || PROJECT_TEMPLATES[0].description).trim();
-  const features = parseFeatureBullets(description, platforms);
+  const features = parseFeatureBullets(description, platforms, input.features);
 
   const platformLabels = platforms.map((p) => PLATFORM_META[p].label);
   const stacks = platforms.map((p) => `${PLATFORM_META[p].label}: ${PLATFORM_META[p].stack}`);
@@ -551,6 +554,8 @@ function buildProjectPlan(input) {
     warrantyMonths,
     description,
     features,
+    featuresOverride: Array.isArray(input.features) && input.features.length ? input.features : null,
+    domainLabel: input.domainLabel || '',
     artifacts,
     stageDetails,
   };
@@ -629,6 +634,26 @@ export function createSoftwareCompanySim(initialTemplate = PROJECT_TEMPLATES[0])
     return ticket;
   }
 
+  function applyBlueprint(bp) {
+    // Align the 3D company with what the AI analyst actually concluded for THIS requirement
+    const screens = bp?.uiSpec?.screens;
+    project = buildProjectPlan({
+      name: project.name,
+      platforms: project.platforms,
+      description: project.description,
+      warrantyMonths: project.warrantyMonths,
+      features: screens,
+      domainLabel: bp?.domainLabel || '',
+    });
+    activeLogs = [];
+    for (let i = 0; i <= stageIndex; i++) {
+      for (const line of project.stageDetails[i].logs) {
+        pushLog(line);
+      }
+    }
+    return getState();
+  }
+
   function refreshLanguage() {
     const matchedTpl = project.templateId
       ? PROJECT_TEMPLATES.find((t) => t.id === project.templateId)
@@ -641,6 +666,8 @@ export function createSoftwareCompanySim(initialTemplate = PROJECT_TEMPLATES[0])
             platforms: project.platforms,
             description: project.description,
             warrantyMonths: project.warrantyMonths,
+            features: project.featuresOverride,
+            domainLabel: project.domainLabel,
           }
     );
     activeLogs = [];
@@ -718,6 +745,7 @@ export function createSoftwareCompanySim(initialTemplate = PROJECT_TEMPLATES[0])
     jumpToStage,
     triggerWarrantyTicket,
     refreshLanguage,
+    applyBlueprint,
     setPaused,
     setSpeed,
     update,

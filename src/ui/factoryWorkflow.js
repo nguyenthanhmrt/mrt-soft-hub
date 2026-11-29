@@ -1,0 +1,1188 @@
+import {
+  getFactoryConfig,
+  getActiveFactoryEngine,
+  resolveFactoryAssetUrl,
+  analyzeRealRequirement,
+  scaffoldRealProject,
+  buildRealProject,
+  reviseRealProject,
+  consolidateRealProject,
+  openRealProjectInAntigravity,
+  fetchRealProjectCodeBundle,
+  sendAgentPrompt,
+  dispatchCloudViaLocalBridge,
+} from './factoryClient.js';
+import { triggerCloudBuild } from './cloudBuilder.js';
+import { getAgentVoice, setAgentVoice, listVoices, speakSegments, stopSpeaking } from './agentVoices.js';
+
+function formatClock(date = new Date()) {
+  const hh = String(date.getHours()).padStart(2, '0');
+  const mm = String(date.getMinutes()).padStart(2, '0');
+  const ss = String(date.getSeconds()).padStart(2, '0');
+  return `${hh}:${mm}:${ss}`;
+}
+
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+const pauseBeat = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const STAGE_DEFS = [
+  { id: 'analyze', num: 1, title: 'Phân tích AI & Hướng Code', owner: 'Minh Thư (BA) • Huy Hoàng' },
+  { id: 'scaffold', num: 2, title: 'Dựng Giao diện & Khung Code', owner: 'Quốc Anh (UX/UI) • Tuấn Kiệt' },
+  { id: 'build', num: 3, title: 'Biên dịch & Xem Giao diện', owner: 'Đội Xây dựng • QA' },
+  { id: 'review', num: 4, title: 'Nghiệm thu / Chỉnh sửa AI', owner: 'Sếp duyệt ↔ AI Agents' },
+  { id: 'coderoom', num: 5, title: 'Tổng hợp Phòng Code & Antigravity', owner: 'Leader MRT → Phòng Code' },
+];
+
+const SYNC_DESIGN_TOKEN = '__SYNC_DESIGN__';
+
+// Every AI agent in the factory can receive its own customisation prompt.
+const AGENTS = [
+  { id: 'AGENT-BA-02', name: 'Minh Thư', role: 'Business Analyst', short: 'MT', color: '#38bdf8', station: 1,
+    ph: 'Bổ sung hoặc siết yêu cầu nghiệp vụ…',
+    chips: ['Thêm yêu cầu: lưu danh bạ theo nhóm', 'Tiêu chí nghiệm thu: mọi nút phản hồi dưới 100ms', 'Ca sử dụng: gọi lại số gần nhất 1 chạm'] },
+  { id: 'AGENT-ARC-04', name: 'Huy Hoàng', role: 'Solution Architect', short: 'HH', color: '#818cf8', station: 3,
+    ph: 'Yêu cầu về kiến trúc, module, lưu trữ…',
+    chips: ['Tách Contacts và Theme thành module riêng', 'Lưu dữ liệu JSON, có phiên bản schema'] },
+  { id: 'AGENT-UX-03', name: 'Quốc Anh', role: 'UX/UI Designer', short: 'QA', color: '#a78bfa', station: 2, ux: true,
+    ph: 'Chỉnh giao diện: màu, bo góc, cỡ chữ, bố cục…',
+    chips: ['đổi màu tím, bo góc tròn hơn', 'nền sáng, chữ phím to hơn', 'bố cục gọn gàng hơn'] },
+  { id: 'AGENT-TL-05', name: 'Tuấn Kiệt', role: 'Tech Lead', short: 'TK', color: '#60a5fa', station: 4,
+    ph: 'Phân công, thứ tự ưu tiên, chuẩn code…',
+    chips: ['Ưu tiên làm màn Gọi điện trước, sau đó Danh bạ', 'Mỗi module phải có kiểm thử đơn vị'] },
+  { id: 'AGENT-AND-10', name: 'Phúc Thịnh', role: 'Android Lead', short: 'PT', color: '#34d399', station: 9, platform: 'android',
+    ph: 'Yêu cầu riêng cho bản Android…',
+    chips: ['Dùng Intent ACTION_DIAL, không xin quyền CALL_PHONE', 'Rung nhẹ khi bấm phím'] },
+  { id: 'AGENT-WIN-11', name: 'Bảo Long', role: 'Windows Lead', short: 'BL', color: '#22d3ee', station: 10, platform: 'windows',
+    ph: 'Yêu cầu riêng cho bản Windows…',
+    chips: ['Hỗ trợ phím tắt bàn phím cho máy tính (0-9, Enter)', 'Nhớ vị trí và kích thước cửa sổ'] },
+  { id: 'AGENT-BE-12', name: 'Linh Trần', role: 'Backend / Core', short: 'LT', color: '#fbbf24', station: 11,
+    ph: 'Yêu cầu về dữ liệu, lưu trữ, logic lõi…',
+    chips: ['Giới hạn lịch sử tối đa 100 mục', 'Cho phép xuất lịch sử ra CSV'] },
+  { id: 'AGENT-QA-13', name: 'Khang Đỗ', role: 'QA Lead', short: 'KĐ', color: '#fb7185', station: 12,
+    ph: 'Yêu cầu kiểm thử, tiêu chí chất lượng…',
+    chips: ['Kiểm thử chia cho 0, số rất dài, gọi số rỗng', 'Kiểm tra độ tương phản chữ ở nền sáng'] },
+];
+
+export function createFactoryWorkflowController({
+  sim,
+  agentNet,
+  leaderMrt,
+  workstations,
+  citVoice,
+  focusDepartment,
+  appendFactoryLog,
+  refreshFactoryState,
+  showBuildCompleteToast,
+  getActiveRealProject,
+  setActiveRealProject,
+}) {
+  const winEl = document.getElementById('factory-stage-window');
+  const btnMin = document.getElementById('btn-min-factory-stage');
+  const btnClose = document.getElementById('btn-close-factory-stage');
+  const titleEl = document.getElementById('fs-project-title');
+  const revBadgeEl = document.getElementById('fs-rev-badge');
+  const statusPillEl = document.getElementById('fs-status-pill');
+  const stepperEl = document.getElementById('fs-stepper');
+
+  const paneTabs = Array.from(document.querySelectorAll('[data-fs-tab]'));
+  const paneAnalysisEl = document.getElementById('fs-pane-analysis');
+  const paneTimelineEl = document.getElementById('fs-pane-timeline');
+  const paneCodeRoomEl = document.getElementById('fs-pane-coderoom');
+
+  const viewPreviewBtn = document.getElementById('btn-fs-view-preview');
+  const viewCodeBtn = document.getElementById('btn-fs-view-code');
+  const modeMobileBtn = document.getElementById('btn-fs-mobile');
+  const modeDesktopBtn = document.getElementById('btn-fs-desktop');
+  const reloadPreviewBtn = document.getElementById('btn-fs-reload');
+  const openTabBtn = document.getElementById('btn-fs-open-tab');
+  const buildBadgeEl = document.getElementById('fs-preview-build-badge');
+
+  const previewWrapEl = document.getElementById('fs-preview-wrap');
+  const previewFrameEl = document.getElementById('fs-preview-frame');
+  const previewFrame2El = document.getElementById('fs-preview-frame-2');
+  const deviceMobileEl = document.getElementById('fs-device-mobile');
+  const modeBothBtn = document.getElementById('btn-fs-both');
+  const paneAgentsEl = document.getElementById('fs-pane-agents');
+  const viewDesignBtn = document.getElementById('btn-fs-view-design');
+  const designWrapEl = document.getElementById('fs-design-wrap');
+  const dsFrameEl = document.getElementById('ds-frame');
+  const dsFrame2El = document.getElementById('ds-frame-2');
+  const dsDevMobileEl = document.getElementById('ds-dev-mobile');
+  const dsStateEl = document.getElementById('ds-state');
+  const dsFormEl = document.getElementById('ds-form');
+  const dsInputEl = document.getElementById('ds-input');
+  const dsSendBtn = document.getElementById('ds-send');
+  const dsLiveEl = document.getElementById('ds-live');
+  const dsLogEl = document.getElementById('ds-log');
+  const dsToastEl = document.getElementById('ds-toast');
+  const dsSyncBtn = document.getElementById('ds-sync');
+  const dsDevBtns = Array.from(document.querySelectorAll('[data-ds-device]'));
+  const devAppTitleEl = document.querySelector('.fs-dev-app-title');
+  const codeWrapEl = document.getElementById('fs-code-wrap');
+  const codeFilesTabsEl = document.getElementById('fs-code-files');
+  const codeViewerEl = document.getElementById('fs-code-viewer');
+
+  const revisionChips = Array.from(document.querySelectorAll('[data-fs-rev-chip]'));
+  const revisionFormEl = document.getElementById('fs-revision-form');
+  const revisionInputEl = document.getElementById('fs-revision-input');
+  const btnRevise = document.getElementById('btn-fs-revise');
+  const btnApprove = document.getElementById('btn-fs-approve');
+  const btnAntigravity = document.getElementById('btn-fs-antigravity');
+  const btnCopyPrompt = document.getElementById('btn-fs-copy-prompt');
+  const btnFocusCodeRoom = document.getElementById('btn-fs-focus-coderoom');
+  const footerStatusEl = document.getElementById('fs-footer-status');
+
+  const state = {
+    status: 'idle',
+    activeLeftTab: 'analysis',
+    activeRightView: 'preview',
+    previewDevice: 'desktop',
+    dsDevice: 'desktop',
+    scaffolded: false,
+    dsLog: [],
+    projectCfg: null,
+    slug: '',
+    blueprint: null,
+    handoffs: [],
+    stepState: ['pending', 'pending', 'pending', 'pending', 'pending'],
+    stepTime: ['', '', '', '', ''],
+    previewUrl: '',
+    previewHtmlFallback: '',
+    files: [],
+    selectedFilePath: '',
+    buildResult: null,
+    codeRoomBundle: null,
+    antigravityPrompt: '',
+    lastMarkMs: 0,
+  };
+
+  function openWindow() {
+    if (!winEl) return;
+    winEl.classList.remove('hidden', 'minimized');
+    if (btnMin) btnMin.textContent = '–';
+  }
+
+  function closeWindow() {
+    winEl?.classList.add('hidden');
+  }
+
+  function switchLeftTab(tab) {
+    state.activeLeftTab = tab;
+    for (const btn of paneTabs) {
+      btn.classList.toggle('active', btn.dataset.fsTab === tab);
+    }
+    paneAnalysisEl?.classList.toggle('hidden', tab !== 'analysis');
+    paneTimelineEl?.classList.toggle('hidden', tab !== 'timeline');
+    paneCodeRoomEl?.classList.toggle('hidden', tab !== 'coderoom');
+    paneAgentsEl?.classList.toggle('hidden', tab !== 'agents');
+    if (tab === 'agents') renderAgentsPane();
+  }
+
+  function switchRightView(view) {
+    state.activeRightView = view;
+    viewPreviewBtn?.classList.toggle('active', view === 'preview');
+    viewCodeBtn?.classList.toggle('active', view === 'code');
+    previewWrapEl?.classList.toggle('hidden', view !== 'preview');
+    codeWrapEl?.classList.toggle('hidden', view !== 'code');
+    viewDesignBtn?.classList.toggle('active', view === 'design');
+    designWrapEl?.classList.toggle('hidden', view !== 'design');
+    winEl?.classList.toggle('ds-mode', view === 'design');
+    if (view === 'design') loadPreviewFrame(false);
+  }
+
+  function setPreviewDevice(mode) {
+    state.previewDevice = mode === 'mobile' || mode === 'both' ? mode : 'desktop';
+    modeMobileBtn?.classList.toggle('active', state.previewDevice === 'mobile');
+    modeDesktopBtn?.classList.toggle('active', state.previewDevice === 'desktop');
+    modeBothBtn?.classList.toggle('active', state.previewDevice === 'both');
+    previewWrapEl?.classList.toggle('mode-mobile', state.previewDevice === 'mobile');
+    previewWrapEl?.classList.toggle('mode-both', state.previewDevice === 'both');
+    const needMobile = state.previewDevice !== 'desktop';
+    deviceMobileEl?.classList.toggle('hidden', !needMobile);
+    if (needMobile) loadPreviewFrame(false);
+  }
+
+  function recordHandoff(from, to, stage, status = 'DONE') {
+    const now = new Date();
+    const nowMs = now.getTime();
+    const elapsedSec = state.lastMarkMs ? Math.max(0.1, (nowMs - state.lastMarkMs) / 1000) : 0;
+    state.lastMarkMs = nowMs;
+    const durationLabel = elapsedSec > 0 ? `+${elapsedSec.toFixed(1)}s` : '0.0s';
+    const entry = {
+      id: `ho-${state.handoffs.length + 1}`,
+      timeStr: formatClock(now),
+      at: now.toISOString(),
+      from,
+      to,
+      stage,
+      durationLabel,
+      status,
+    };
+    state.handoffs.push(entry);
+    renderTimelinePane();
+    return entry;
+  }
+
+  function setStatus(status, pillText, footerText = '') {
+    state.status = status;
+    if (statusPillEl) {
+      statusPillEl.textContent = pillText;
+      statusPillEl.dataset.state = status;
+    }
+    if (footerStatusEl && footerText) {
+      footerStatusEl.textContent = footerText;
+    }
+    const busy = ['analyzing', 'scaffolding', 'building', 'revising', 'consolidating'].includes(status);
+    if (btnRevise) btnRevise.disabled = busy || !state.slug;
+    if (btnApprove) btnApprove.disabled = busy || !state.slug;
+    if (btnAntigravity) btnAntigravity.disabled = busy || !state.slug;
+    if (btnCopyPrompt) btnCopyPrompt.disabled = !state.slug;
+    if (buildBadgeEl) {
+      buildBadgeEl.classList.toggle('hidden', !busy);
+      if (status === 'building') buildBadgeEl.textContent = '⚙ Đang biên dịch thật (.EXE / .APK)...';
+      else if (status === 'revising') buildBadgeEl.textContent = '🛠 AI Agents đang chỉnh sửa giao diện & code...';
+      else if (status === 'scaffolding') buildBadgeEl.textContent = '📐 Đang dựng khung & giao diện...';
+      else if (status === 'analyzing') buildBadgeEl.textContent = '🧠 AI đang phân tích yêu cầu...';
+      else if (status === 'consolidating') buildBadgeEl.textContent = '📦 Leader MRT đang tổng hợp vào Phòng Code...';
+    }
+  }
+
+  function renderHeader() {
+    if (titleEl) {
+      titleEl.textContent = state.projectCfg?.name || getActiveRealProject()?.name || 'Dự án Xưởng Thật';
+    }
+    const rev = state.blueprint?.revisionNumber || 1;
+    if (revBadgeEl) {
+      const themeTxt = state.blueprint?.uiSpec?.theme === 'light' ? 'Sáng' : 'Tối';
+      revBadgeEl.textContent = `v${rev} • ${themeTxt}`;
+    }
+  }
+
+  function renderStepper() {
+    if (!stepperEl) return;
+    stepperEl.innerHTML = STAGE_DEFS.map((s, idx) => {
+      const st = state.stepState[idx] || 'pending';
+      const tm = state.stepTime[idx] || '--:--:--';
+      return `
+        <div class="fs-step ${st}">
+          <div class="fs-step-top">
+            <span class="fs-step-num">${st === 'done' ? '✓' : s.num}</span>
+            <span class="fs-step-time">${tm}</span>
+          </div>
+          <div class="fs-step-title">${s.title}</div>
+          <div class="fs-step-owner">${s.owner}</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderAnalysisPane() {
+    renderAnalysisPaneCore();
+    renderAgentsPane();
+  }
+
+  function renderAnalysisPaneCore() {
+    if (!paneAnalysisEl) return;
+    const bp = state.blueprint;
+    if (!bp) {
+      paneAnalysisEl.innerHTML = '<div class="fs-empty">Đang chờ AI Agent phân tích yêu cầu...</div>';
+      return;
+    }
+    const dirItems = (bp.programmingDirection || []).map((d, i) => `<li><strong>Bước ${i + 1}:</strong> ${escapeHtml(d)}</li>`).join('');
+    const modItems = (bp.modules || [])
+      .map((m) => `<div class="fs-mod-card"><strong>${escapeHtml(m.name)}</strong><span>${escapeHtml(m.owner)}</span><p>${escapeHtml(m.detail)}</p></div>`)
+      .join('');
+    const scrItems = (bp.uiSpec?.screens || []).map((s) => `<span class="fs-tag">🖼 ${escapeHtml(s)}</span>`).join('');
+    const revHist = (bp.revisionHistory || [])
+      .slice()
+      .reverse()
+      .map((r) => `<div class="fs-rev-row"><strong>v${r.revision}</strong> (${r.at ? formatClock(new Date(r.at)) : ''}): ${escapeHtml(r.summary || r.note)}</div>`)
+      .join('');
+
+    const traceRows = (bp.requirementTrace || [])
+      .map((r) => `<div class="fs-rev-row">✅ <strong>${escapeHtml(r.label)}</strong> → ${escapeHtml(r.screen)}</div>`)
+      .join('');
+    const originalReq = state.projectCfg?.description || '';
+
+    paneAnalysisEl.innerHTML = `
+      <div class="fs-box">
+        <div class="fs-box-title">📥 Yêu Cầu Đã Nhập (đối chiếu)</div>
+        <p class="fs-summary"><strong>${escapeHtml(state.projectCfg?.name || '')}</strong><br>${escapeHtml(originalReq)}</p>
+        ${traceRows || '<div class="fs-rev-row">Chưa trích xuất được ý chính từ mô tả.</div>'}
+      </div>
+      <div class="fs-box">
+        <div class="fs-box-title">🧠 AI Phụ Trách Phân Tích <button type="button" class="ag-report all" data-report-all="1" style="margin-left:8px">🔊 Nghe báo cáo</button></div>
+        <div class="ag-speaking" data-speaking></div>
+        <div class="fs-analyst-row">
+          <span class="fs-agent-pill">${escapeHtml(bp.analystAgent?.code || 'AGENT-BA-02')} • ${escapeHtml(bp.analystAgent?.name || 'Minh Thư')}</span>
+          <span class="fs-agent-pill">${escapeHtml(bp.architectAgent?.code || 'AGENT-ARC-04')} • ${escapeHtml(bp.architectAgent?.name || 'Huy Hoàng')}</span>
+          <span class="fs-agent-pill">${escapeHtml(bp.uxAgent?.code || 'AGENT-UX-03')} • ${escapeHtml(bp.uxAgent?.name || 'Quốc Anh')}</span>
+        </div>
+        <p class="fs-summary">${escapeHtml(bp.problemSummary || '')}</p>
+        <div class="fs-tags-row"><span class="fs-tag accent">${escapeHtml(bp.domainLabel || '')}</span>${scrItems}</div>
+      </div>
+      <div class="fs-box">
+        <div class="fs-box-title">📐 Hướng Lập Trình Cụ Thể</div>
+        <ol class="fs-dir-list">${dirItems}</ol>
+      </div>
+      <div class="fs-box">
+        <div class="fs-box-title">🧩 Phân Công Module AI</div>
+        <div class="fs-mod-grid">${modItems}</div>
+      </div>
+      ${revHist ? `<div class="fs-box"><div class="fs-box-title">📝 Nhật ký Phân tích & Chỉnh sửa</div>${revHist}</div>` : ''}
+    `;
+  }
+
+  function renderTimelinePane() {
+    if (!paneTimelineEl) return;
+    if (!state.handoffs.length) {
+      paneTimelineEl.innerHTML = '<div class="fs-empty">Chưa có mốc bàn giao nào.</div>';
+      return;
+    }
+    paneTimelineEl.innerHTML = state.handoffs
+      .slice()
+      .reverse()
+      .map(
+        (h) => `
+        <div class="fs-tl-item ${h.status === 'ERROR' ? 'err' : ''}">
+          <div class="fs-tl-head">
+            <span class="fs-tl-time">⏱ ${escapeHtml(h.timeStr)} (${escapeHtml(h.durationLabel)})</span>
+            <span class="fs-tl-badge">${escapeHtml(h.status)}</span>
+          </div>
+          <div class="fs-tl-route">${escapeHtml(h.from)} → ${escapeHtml(h.to)}</div>
+          <div class="fs-tl-stage">${escapeHtml(h.stage)}</div>
+        </div>
+      `
+      )
+      .join('');
+  }
+
+  function renderCodeRoomPane() {
+    if (!paneCodeRoomEl) return;
+    const bundle = state.codeRoomBundle;
+    if (!bundle) {
+      paneCodeRoomEl.innerHTML = `
+        <div class="fs-box">
+          <div class="fs-box-title">🏛 Trạng thái Tổng hợp Phòng Code</div>
+          <p class="fs-summary">Sau khi Sếp kiểm tra giao diện build ở khung bên phải và bấm <strong>"✓ Đạt yêu cầu → Leader tổng hợp"</strong>, Leader MRT sẽ đóng gói giao diện + toàn bộ mã nguồn chuyển thẳng vào <strong>Phòng Code (Bộ phận 3)</strong> và mở sẵn trên <strong>Antigravity IDE</strong>.</p>
+        </div>
+      `;
+      return;
+    }
+    const fileList = (bundle.files || [])
+      .map((f) => `<li><code>${escapeHtml(f.path)}</code> <span>(${f.lineCount || 0} dòng)</span></li>`)
+      .join('');
+    paneCodeRoomEl.innerHTML = `
+      <div class="fs-box ok-box">
+        <div class="fs-box-title">✅ Đã Bàn Giao Vào Phòng Code (Leader MRT)</div>
+        <p class="fs-summary">Dự án <strong>${escapeHtml(bundle.projectName)}</strong> (v${bundle.revision || 1}) đã được Leader MRT tổng hợp lúc ${formatClock(new Date(bundle.approvedAt || Date.now()))}.</p>
+        <ul class="fs-file-summary">${fileList}</ul>
+      </div>
+      <div class="fs-box">
+        <div class="fs-box-title">🚀 Prompt Tiếp Tục Code Trên Antigravity</div>
+        <pre class="fs-prompt-pre">${escapeHtml(state.antigravityPrompt || bundle.antigravityPrompt || '')}</pre>
+      </div>
+    `;
+  }
+
+  function renderCodeFiles() {
+    if (!codeFilesTabsEl || !codeViewerEl) return;
+    if (!state.files.length) {
+      codeFilesTabsEl.innerHTML = '';
+      codeViewerEl.textContent = '// Chưa tải tệp mã nguồn.';
+      return;
+    }
+    if (!state.files.some((f) => f.path === state.selectedFilePath)) {
+      state.selectedFilePath = state.files[0].path;
+    }
+    codeFilesTabsEl.innerHTML = state.files
+      .map(
+        (f) =>
+          `<button type="button" class="fs-code-tab ${f.path === state.selectedFilePath ? 'active' : ''}" data-code-path="${escapeHtml(f.path)}">${escapeHtml(f.path)}</button>`
+      )
+      .join('');
+    for (const btn of codeFilesTabsEl.querySelectorAll('[data-code-path]')) {
+      btn.addEventListener('click', () => {
+        state.selectedFilePath = btn.dataset.codePath;
+        renderCodeFiles();
+      });
+    }
+    const cur = state.files.find((f) => f.path === state.selectedFilePath) || state.files[0];
+    codeViewerEl.textContent = cur?.content || '';
+  }
+
+  function loadPreviewFrame(cacheBust = true) {
+    const frames = [previewFrameEl];
+    if (state.previewDevice !== 'desktop') frames.push(previewFrame2El);
+    frames.push(dsFrameEl);
+    if (state.dsDevice !== 'desktop') frames.push(dsFrame2El);
+    const name = state.blueprint?.name || state.projectCfg?.name || '';
+    if (devAppTitleEl) devAppTitleEl.textContent = `Windows • ${name || 'Ứng dụng'} (mô phỏng)`;
+    for (const fr of frames) {
+      if (!fr) continue;
+      if (state.previewHtmlFallback && !state.previewUrl) {
+        fr.removeAttribute('src');
+        fr.srcdoc = state.previewHtmlFallback;
+      } else if (state.previewUrl) {
+        const abs = resolveFactoryAssetUrl(state.previewUrl);
+        const sep = abs.includes('?') ? '&' : '?';
+        fr.removeAttribute('srcdoc');
+        fr.src = cacheBust ? `${abs}${sep}t=${Date.now()}` : abs;
+      }
+    }
+  }
+
+  async function refreshCodeBundle(slug) {
+    try {
+      const res = await fetchRealProjectCodeBundle(slug);
+      state.files = res.files || [];
+      if (res.previewHtml) state.previewHtmlFallback = res.previewHtml;
+      if (res.previewUrl) state.previewUrl = res.previewUrl;
+      renderCodeFiles();
+      loadPreviewFrame(true);
+    } catch {
+      // Non-fatal if server offline
+    }
+  }
+
+  async function startWorkflow(cfg) {
+    openWindow();
+    switchLeftTab('analysis');
+    switchRightView('preview');
+
+    state.projectCfg = { ...cfg };
+    {
+      const pl = Array.isArray(cfg.platforms) ? cfg.platforms : [];
+      const hasAnd = pl.includes('android');
+      const hasWin = pl.includes('windows') || pl.includes('web');
+      const dev = hasAnd && hasWin ? 'both' : hasAnd ? 'mobile' : 'desktop';
+      setPreviewDevice(dev);
+      setDsDevice(dev);
+    }
+    state.slug = '';
+    state.scaffolded = false;
+    state.dsLog = [];
+    state.blueprint = null;
+    state.handoffs = [];
+    state.files = [];
+    state.codeRoomBundle = null;
+    state.previewUrl = '';
+    state.previewHtmlFallback = '';
+    state.buildResult = null;
+    state.selectedFilePath = '';
+    // Wipe any leftover UI from a previous project so old screens never show through
+    {
+      const blank =
+        '<body style="margin:0;display:grid;place-items:center;height:100vh;background:#091020;color:#94a3b8;font:14px Segoe UI,sans-serif">⏳ Đang dựng giao diện mới...</body>';
+      for (const fr of [previewFrameEl, previewFrame2El, dsFrameEl, dsFrame2El]) {
+        if (!fr) continue;
+        fr.removeAttribute('src');
+        fr.srcdoc = blank;
+      }
+    }
+    state.lastMarkMs = Date.now();
+    state.stepState = ['active', 'pending', 'pending', 'pending', 'pending'];
+    state.stepTime = [formatClock(), '', '', '', ''];
+
+    renderHeader();
+    renderStepper();
+    renderAnalysisPane();
+    renderTimelinePane();
+    renderCodeRoomPane();
+    renderCodeFiles();
+
+    const geminiApiKey = citVoice.getState?.()?.config?.geminiApiKey || '';
+
+    try {
+      // GATE 1: AI Analyst Phân tích yêu cầu & đưa hướng lập trình cụ thể
+      setStatus('analyzing', '🧠 BƯỚC 1/5: AI PHÂN TÍCH', 'AI Agent Minh Thư & Huy Hoàng đang phân tích yêu cầu và chốt hướng lập trình...');
+      sim.jumpToStage(0);
+      if (leaderMrt.isAutoWalkEnabled()) leaderMrt.walkToDepartment(0);
+      agentNet.postExternalAgentUpdate?.(1, `Đang phân tích yêu cầu "${cfg.name}"`, `Soạn hướng lập trình & đặc tả SRS`);
+      agentNet.postExternalAgentUpdate?.(3, `Đang thiết kế kiến trúc "${cfg.name}"`, `Chốt stack & module đa nền tảng`);
+      appendFactoryLog(`[AI-ANALYST] Bắt đầu phân tích yêu cầu "${cfg.name}"...`);
+
+      const analysisRes = await analyzeRealRequirement({ ...cfg, geminiApiKey });
+      state.slug = analysisRes.slug;
+      state.blueprint = analysisRes.blueprint;
+      sim.applyBlueprint?.(state.blueprint);
+      agentNet.resetForProject?.(sim.getState());
+      appendFactoryLog(analysisRes.logs || []);
+      renderHeader();
+      renderAnalysisPane();
+
+      await pauseBeat(750);
+      state.stepState[0] = 'done';
+      state.stepState[1] = 'active';
+      state.stepTime[1] = formatClock();
+      recordHandoff(
+        'AGENT-BA-02 Minh Thư & Huy Hoàng',
+        'AGENT-UX-03 Quốc Anh & Tuấn Kiệt',
+        `Bàn giao hướng lập trình (${state.blueprint.domainLabel}) & ${state.blueprint.uiSpec?.screens?.length || 3} màn hình`,
+        'DONE'
+      );
+      renderStepper();
+
+      // GATE 2: Dựng giao diện & khung mã nguồn thật
+      setStatus('scaffolding', '📐 BƯỚC 2/5: DỰNG GIAO DIỆN', 'Quốc Anh (UX/UI) & Tuấn Kiệt đang dựng giao diện xem trước và khung mã nguồn...');
+      sim.jumpToStage(1);
+      if (leaderMrt.isAutoWalkEnabled()) leaderMrt.walkToDepartment(1);
+      agentNet.postExternalAgentUpdate?.(2, `Đang dựng giao diện mẫu "${cfg.name}"`, `Thiết kế UI preview tương tác`);
+
+      const isCloud = getFactoryConfig().mode === 'cloud' || getActiveFactoryEngine() === 'cloud';
+      if (isCloud) {
+        await runCloudWorkflowFinish(cfg);
+        return;
+      }
+
+      const scaf = await scaffoldRealProject({
+        ...cfg,
+        geminiApiKey,
+        blueprint: state.blueprint,
+        handoffs: state.handoffs,
+      });
+      state.slug = scaf.slug;
+      state.scaffolded = true;
+      if (scaf.blueprint) state.blueprint = scaf.blueprint;
+      if (scaf.previewUrl) state.previewUrl = scaf.previewUrl;
+      if (scaf.meta?.outputs?.[0]?.content) state.previewHtmlFallback = scaf.meta.outputs[0].content;
+      setActiveRealProject({ ...scaf.meta, projectDir: scaf.projectDir });
+      appendFactoryLog(scaf.logs || []);
+
+      // Load live UI immediately during build!
+      loadPreviewFrame(true);
+      await pauseBeat(600);
+
+      state.stepState[1] = 'done';
+      state.stepState[2] = 'active';
+      state.stepTime[2] = formatClock();
+      recordHandoff(
+        'AGENT-UX-03 Quốc Anh',
+        'Phòng Code (Phúc Thịnh • Bảo Long • Linh Trần)',
+        `Bàn giao UI Preview & khung code tại projects/${state.slug}`,
+        'DONE'
+      );
+      renderStepper();
+
+      // GATE 3: Biên dịch thật & hiển thị giao diện khi build
+      setStatus('building', '⚙ BƯỚC 3/5: ĐANG BUILD THẬT', 'Đang biên dịch mã nguồn trên máy; Sếp có thể dùng thử giao diện trực tiếp bên trên...');
+      sim.jumpToStage(2);
+      if (leaderMrt.isAutoWalkEnabled()) leaderMrt.walkToDepartment(2);
+
+      const built = await buildRealProject(state.slug);
+      state.buildResult = built;
+      if (built.previewUrl) state.previewUrl = built.previewUrl;
+      if (built.outputs?.[0]?.content) state.previewHtmlFallback = built.outputs[0].content;
+      setActiveRealProject({ ...built.meta, projectDir: built.projectDir });
+      appendFactoryLog(built.logs || []);
+      await refreshCodeBundle(state.slug);
+      await refreshFactoryState();
+
+      state.stepState[2] = 'done';
+      state.stepState[3] = 'active';
+      state.stepTime[3] = formatClock();
+      recordHandoff(
+        'Đội Xây dựng & QA Khang Đỗ',
+        'Sếp (Cổng Nghiệm Thu)',
+        `Hoàn tất build ${built.ok ? 'THÀNH CÔNG' : 'CẦN KIỂM TRA'} • Chờ duyệt giao diện hoặc yêu cầu AI sửa`,
+        built.ok ? 'AWAITING_REVIEW' : 'WARN'
+      );
+      renderStepper();
+
+      // GATE 4: Review Gate — Pause pipeline for user verification / revision
+      sim.jumpToStage(3);
+      if (leaderMrt.isAutoWalkEnabled()) leaderMrt.walkToDepartment(3);
+      sim.setPaused(true);
+
+      setStatus(
+        'awaiting_review',
+        '👁 CHỜ SẾP NGHIỆM THU',
+        'Kiểm tra giao diện ở khung bên phải: bấm "Đạt yêu cầu" để Leader đưa vào Phòng Code, hoặc nhập góp ý để AI chỉnh sửa.'
+      );
+
+      if (citVoice.getState?.().ready) {
+        citVoice.speakAsLeader(
+          `AI đã phân tích, dựng giao diện và build xong ${cfg.name}. Sếp vui lòng kiểm tra giao diện: nếu đạt hãy bấm Duyệt để Leader tổng hợp vào Phòng Code, hoặc nhập yêu cầu để các AI chỉnh sửa.`,
+          false
+        );
+      }
+    } catch (err) {
+      appendFactoryLog(`[LỖI QUY TRÌNH] ${err.message}`);
+      recordHandoff('Xưởng Thật', 'Sếp', `Lỗi: ${err.message}`, 'ERROR');
+      setStatus('error', '⚠ CÓ LỖI', `Lỗi: ${err.message}`);
+    }
+  }
+
+  async function runCloudWorkflowFinish(cfg) {
+    setStatus('building', '☁ BƯỚC 3/5: CLOUD BUILD', 'Đang đẩy lệnh GitHub Actions Cloud Build (.APK/.EXE)...');
+    sim.jumpToStage(2);
+    const built = await triggerCloudBuild({
+      ...cfg,
+      onLog: (line) => appendFactoryLog(line),
+      localDispatchFn: dispatchCloudViaLocalBridge,
+    });
+    state.buildResult = built;
+    state.slug = built.slug || state.slug;
+    setActiveRealProject({ ...built.meta, projectDir: built.projectDir });
+    await refreshFactoryState();
+
+    state.stepState[1] = 'done';
+    state.stepState[2] = 'done';
+    state.stepState[3] = 'active';
+    state.stepTime[2] = formatClock();
+    state.stepTime[3] = formatClock();
+    recordHandoff('GitHub Cloud Build', 'Sếp (Nghiệm Thu)', `Đã hoàn tất Cloud Build (${built.outputs?.length || 0} sản phẩm)`, 'AWAITING_REVIEW');
+    renderStepper();
+    setStatus('awaiting_review', '👁 CLOUD BUILD XONG', 'Sếp có thể kiểm tra kết quả Cloud Build hoặc duyệt hoàn tất.');
+    showBuildCompleteToast(built, cfg.name);
+  }
+
+  async function requestRevision(feedbackText) {
+    const clean = String(feedbackText || '').trim();
+    if (!clean || !state.slug) return;
+    const shown = clean === SYNC_DESIGN_TOKEN ? 'Đồng bộ thiết kế mới nhất & chỉ thị của các AI Agent vào mã nguồn' : clean;
+    try {
+      setStatus('revising', '🛠 AI ĐANG CHỈNH SỬA', `Đang chuyển góp ý "${shown}" tới Minh Thư, Quốc Anh & Huy Hoàng...`);
+      recordHandoff('Sếp (Góp ý)', 'Minh Thư • Quốc Anh • Huy Hoàng', `Yêu cầu chỉnh sửa: "${shown}"`, 'REVISE');
+
+      agentNet.postExternalAgentUpdate?.(1, `Tiếp nhận chỉnh sửa: ${shown}`, `Cập nhật đặc tả v${(state.blueprint?.revisionNumber || 1) + 1}`);
+      agentNet.postExternalAgentUpdate?.(2, `Đang chỉnh sửa giao diện`, shown);
+      agentNet.postExternalAgentUpdate?.(3, `Điều chỉnh kiến trúc theo góp ý`, shown);
+      if (leaderMrt.isAutoWalkEnabled()) leaderMrt.walkToDepartment(0);
+
+      const geminiApiKey = citVoice.getState?.()?.config?.geminiApiKey || '';
+      const res = await reviseRealProject({
+        slug: state.slug,
+        feedback: clean,
+        geminiApiKey,
+        handoffs: state.handoffs,
+      });
+
+      state.blueprint = res.blueprint;
+      sim.applyBlueprint?.(state.blueprint);
+      state.buildResult = res.buildResult || res;
+      if (res.previewUrl) state.previewUrl = res.previewUrl;
+      if (res.previewHtml) state.previewHtmlFallback = res.previewHtml;
+      if (res.files?.length) state.files = res.files;
+      if (res.meta) setActiveRealProject({ ...res.meta, projectDir: res.projectDir || res.meta.projectDir });
+      appendFactoryLog(res.logs || []);
+
+      renderHeader();
+      renderAnalysisPane();
+      renderCodeFiles();
+      loadPreviewFrame(true);
+      await refreshFactoryState();
+
+      recordHandoff(
+        'Quốc Anh & Đội Xây dựng',
+        'Sếp (Nghiệm Thu lại)',
+        `Đã cập nhật giao diện & build lại phiên bản v${state.blueprint?.revisionNumber || 2}`,
+        'AWAITING_REVIEW'
+      );
+      state.stepTime[3] = formatClock();
+      renderStepper();
+      if (revisionInputEl) revisionInputEl.value = '';
+      setStatus(
+        'awaiting_review',
+        `👁 ĐÃ SỬA v${state.blueprint?.revisionNumber || 2}`,
+        'Giao diện & mã nguồn đã được AI Agents cập nhật. Mời Sếp kiểm tra lại hoặc bấm Duyệt.'
+      );
+    } catch (err) {
+      appendFactoryLog(`[LỖI CHỈNH SỬA] ${err.message}`);
+      setStatus('awaiting_review', '⚠ LỖI CHỈNH SỬA', `Chưa sửa được: ${err.message}`);
+    }
+  }
+
+  async function approveAndConsolidate() {
+    if (!state.slug) return;
+    try {
+      setStatus('consolidating', '📦 LEADER ĐANG TỔNG HỢP', 'Leader MRT đang tổng hợp giao diện & code đưa vào Phòng Code...');
+      recordHandoff('Sếp', 'Leader MRT', 'Xác nhận ĐẠT YÊU CẦU — Lệnh tổng hợp giao diện & code vào Phòng Code', 'APPROVED');
+
+      const res = await consolidateRealProject({
+        slug: state.slug,
+        handoffs: state.handoffs,
+      });
+      state.codeRoomBundle = res.bundle;
+      state.antigravityPrompt = res.antigravityPrompt || res.bundle?.antigravityPrompt || '';
+      if (res.files?.length) state.files = res.files;
+      if (res.meta) setActiveRealProject({ ...res.meta, projectDir: res.projectDir || res.meta.projectDir });
+      appendFactoryLog(res.logs || []);
+
+      // Deliver into 3D Phòng Code (Department index 2: stations 9, 10, 11)
+      workstations.setCodeRoomBundle?.(res.bundle);
+      sim.setPaused(false);
+      sim.jumpToStage(2);
+      if (leaderMrt.isAutoWalkEnabled()) leaderMrt.walkToDepartment(2);
+      focusDepartment(2);
+      agentNet.broadcastDirective?.(
+        `Leader MRT đã tổng hợp giao diện v${res.bundle?.revision || 1} & mã nguồn "${res.bundle?.projectName || state.slug}" đưa vào Phòng Code (Phúc Thịnh, Bảo Long, Linh Trần)!`,
+        sim.getState()
+      );
+
+      state.stepState[3] = 'done';
+      state.stepState[4] = 'done';
+      state.stepTime[4] = formatClock();
+      recordHandoff(
+        'Leader MRT',
+        'Phòng Code (Phúc Thịnh • Bảo Long • Linh Trần)',
+        `Đã tổng hợp ${res.files?.length || 0} tệp mã nguồn & giao diện v${res.bundle?.revision || 1} vào Phòng Code`,
+        'DONE'
+      );
+
+      renderStepper();
+      renderCodeRoomPane();
+      renderCodeFiles();
+      switchLeftTab('coderoom');
+      await refreshFactoryState();
+
+      setStatus(
+        'code_room_ready',
+        '✅ ĐÃ ĐƯA VÀO PHÒNG CODE',
+        'Leader MRT đã đưa giao diện & code vào Phòng Code! Bấm "🚀 Mở trên Antigravity" để tiếp tục lập trình.'
+      );
+      if (state.buildResult) {
+        showBuildCompleteToast(state.buildResult, state.projectCfg?.name || res.bundle?.projectName || state.slug);
+      }
+      if (citVoice.getState?.().ready) {
+        citVoice.speakAsLeader(
+          `Đã nghiệm thu đạt yêu cầu. Leader MRT đã tổng hợp giao diện và mã nguồn đưa vào Phòng Code. Sếp có thể mở Antigravity để tiếp tục phát triển.`,
+          false
+        );
+      }
+    } catch (err) {
+      appendFactoryLog(`[LỖI TỔNG HỢP] ${err.message}`);
+      setStatus('awaiting_review', '⚠ LỖI TỔNG HỢP', err.message);
+    }
+  }
+
+  async function openInAntigravity() {
+    if (!state.slug) return;
+    try {
+      const res = await openRealProjectInAntigravity(state.slug);
+      state.antigravityPrompt = res.antigravityPrompt || state.antigravityPrompt;
+      try {
+        await navigator.clipboard.writeText(state.antigravityPrompt);
+      } catch {
+        // Ignore clipboard denial
+      }
+      recordHandoff('Leader MRT', 'Antigravity IDE', res.message || 'Mở dự án trên Antigravity', 'DONE');
+      appendFactoryLog(`[ANTIGRAVITY] ${res.message}`);
+      renderCodeRoomPane();
+      if (footerStatusEl) {
+        footerStatusEl.textContent = `${res.message} (Đã copy Prompt vào Clipboard!)`;
+      }
+    } catch (err) {
+      appendFactoryLog(`[LỖI ANTIGRAVITY] ${err.message}`);
+    }
+  }
+
+  async function loadExistingProject(proj) {
+    state.scaffolded = true;
+    state.dsLog = [];
+    renderDsLog();
+    if (!proj?.slug) return;
+    openWindow();
+    state.slug = proj.slug;
+    state.projectCfg = {
+      name: proj.name,
+      platforms: proj.platforms || ['android', 'windows'],
+      description: proj.description || proj.name,
+      warrantyMonths: proj.warrantyMonths || 24,
+    };
+    state.blueprint = proj.blueprint || null;
+    state.handoffs = Array.isArray(proj.workflow?.handoffs) ? [...proj.workflow.handoffs] : [];
+    state.previewUrl = proj.previewUrl || `/preview/${proj.slug}/`;
+    state.buildResult = { ok: true, slug: proj.slug, projectDir: proj.projectDir, outputs: proj.outputs || [], meta: proj };
+    state.stepState = proj.workflow?.status === 'code_room_ready'
+      ? ['done', 'done', 'done', 'done', 'done']
+      : ['done', 'done', 'done', 'active', 'pending'];
+    state.stepTime = ['✓', '✓', '✓', formatClock(), proj.workflow?.codeRoomDeliveredAt ? formatClock(new Date(proj.workflow.codeRoomDeliveredAt)) : ''];
+
+    renderHeader();
+    renderStepper();
+    renderTimelinePane();
+    await refreshCodeBundle(proj.slug);
+    if (!state.blueprint) {
+      const a = await analyzeRealRequirement(state.projectCfg);
+      state.blueprint = a.blueprint;
+    }
+    renderAnalysisPane();
+    renderCodeRoomPane();
+    setStatus(
+      proj.workflow?.status === 'code_room_ready' ? 'code_room_ready' : 'awaiting_review',
+      proj.workflow?.status === 'code_room_ready' ? '✅ ĐÃ VÀO PHÒNG CODE' : '👁 ĐANG XEM GIAO DIỆN',
+      'Sếp có thể kiểm thử giao diện, nhập góp ý để AI sửa, hoặc tổng hợp vào Phòng Code & mở Antigravity.'
+    );
+  }
+
+  // Bind UI events
+  btnClose?.addEventListener('click', closeWindow);
+  for (const btn of paneTabs) {
+    btn.addEventListener('click', () => switchLeftTab(btn.dataset.fsTab));
+  }
+  viewPreviewBtn?.addEventListener('click', () => switchRightView('preview'));
+  viewCodeBtn?.addEventListener('click', () => switchRightView('code'));
+  modeBothBtn?.addEventListener('click', () => setPreviewDevice('both'));
+  modeMobileBtn?.addEventListener('click', () => setPreviewDevice('mobile'));
+  modeDesktopBtn?.addEventListener('click', () => setPreviewDevice('desktop'));
+  reloadPreviewBtn?.addEventListener('click', () => loadPreviewFrame(true));
+  openTabBtn?.addEventListener('click', () => {
+    if (state.previewUrl) window.open(resolveFactoryAssetUrl(state.previewUrl), '_blank', 'noopener');
+  });
+
+  for (const chip of revisionChips) {
+    chip.addEventListener('click', () => {
+      if (!revisionInputEl) return;
+      revisionInputEl.value = chip.dataset.fsRevChip || chip.textContent;
+      revisionInputEl.focus();
+    });
+  }
+
+  revisionFormEl?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    requestRevision(revisionInputEl?.value || '');
+  });
+
+  btnApprove?.addEventListener('click', approveAndConsolidate);
+  btnAntigravity?.addEventListener('click', openInAntigravity);
+  btnCopyPrompt?.addEventListener('click', async () => {
+    const promptTxt =
+      state.antigravityPrompt ||
+      `Hãy mở dự án "${state.projectCfg?.name || state.slug}", đọc docs/PROGRAMMING_PLAN.md & docs/SRS.md để tiếp tục phát triển trên Antigravity.`;
+    try {
+      await navigator.clipboard.writeText(promptTxt);
+      if (footerStatusEl) footerStatusEl.textContent = '✓ Đã copy Prompt Antigravity vào Clipboard!';
+    } catch {
+      appendFactoryLog(`[PROMPT] ${promptTxt}`);
+    }
+  });
+  btnFocusCodeRoom?.addEventListener('click', () => {
+    sim.jumpToStage(2);
+    if (leaderMrt.isAutoWalkEnabled()) leaderMrt.walkToDepartment(2);
+    focusDepartment(2);
+  });
+
+  const LOCKED_STATUSES = ['analyzing', 'scaffolding', 'building', 'awaiting_review', 'revising', 'consolidating'];
+
+  // ------------------------------------------------------------------
+  // Per-agent prompts + Design Studio (real-time UI editing by Quốc Anh)
+  // ------------------------------------------------------------------
+  const dsAgent = AGENTS.find((a) => a.ux);
+
+  function projectPlatforms() {
+    return state.projectCfg?.platforms || getActiveRealProject?.()?.platforms || ['android', 'windows'];
+  }
+
+  function setDsDevice(mode) {
+    state.dsDevice = mode === 'mobile' || mode === 'both' ? mode : 'desktop';
+    for (const b of dsDevBtns) b.classList.toggle('active', b.dataset.dsDevice === state.dsDevice);
+    const desktopEl = document.getElementById('ds-dev-desktop');
+    desktopEl?.classList.toggle('hidden', state.dsDevice === 'mobile');
+    dsDevMobileEl?.classList.toggle('hidden', state.dsDevice === 'desktop');
+    if (state.dsDevice !== 'desktop') loadPreviewFrame(false);
+  }
+
+  function dsSetState(kind, text) {
+    if (!dsStateEl) return;
+    dsStateEl.dataset.state = kind;
+    dsStateEl.textContent = text;
+  }
+
+  let dsToastTimer = 0;
+  function dsToast(text, isErr = false) {
+    if (!dsToastEl) return;
+    dsToastEl.textContent = text;
+    dsToastEl.classList.toggle('err', isErr);
+    dsToastEl.classList.remove('hidden');
+    clearTimeout(dsToastTimer);
+    dsToastTimer = setTimeout(() => dsToastEl.classList.add('hidden'), 3400);
+  }
+
+  function renderDsLog() {
+    if (!dsLogEl) return;
+    dsLogEl.innerHTML = state.dsLog.length
+      ? state.dsLog
+          .slice(0, 6)
+          .map((e) => `<div><b>${escapeHtml(e.time)}</b> • ${escapeHtml(e.prompt)} → ${escapeHtml(e.summary)} <i>(${e.ms}ms)</i></div>`)
+          .join('')
+      : '<div>Chưa có chỉnh sửa nào. Gõ yêu cầu cho Quốc Anh rồi nhấn Gửi.</div>';
+  }
+
+  /** Push already-built HTML into every preview frame immediately (no reload, no rebuild). */
+  function pushPreviewHtml(html) {
+    state.previewHtmlFallback = html;
+    for (const fr of [previewFrameEl, previewFrame2El, dsFrameEl, dsFrame2El]) {
+      if (!fr) continue;
+      fr.removeAttribute('src');
+      fr.srcdoc = html;
+    }
+  }
+
+  function agentReadyError() {
+    if (!state.slug || !state.blueprint) return 'AI chưa phân tích xong yêu cầu — hãy chờ Bước 1 hoàn tất.';
+    if (!state.scaffolded) return 'Dự án chưa được dựng khung (Bước 2) — chờ giây lát rồi gửi lại.';
+    return '';
+  }
+
+  /** Send one prompt to one agent and reflect the result everywhere (3D office, timeline, preview). */
+  async function dispatchAgentPrompt(agentId, prompt) {
+    const agent = AGENTS.find((a) => a.id === agentId);
+    const err = agentReadyError();
+    if (!agent) throw new Error('AI Agent không tồn tại.');
+    if (err) throw new Error(err);
+
+    agentNet.postExternalAgentUpdate?.(agent.station, `Nhận chỉ thị riêng: ${prompt.slice(0, 60)}`, agent.ux ? 'Đang chỉnh giao diện trực tiếp' : `Cập nhật kế hoạch ${agent.role}`);
+    const t0 = performance.now();
+    const res = await sendAgentPrompt({ slug: state.slug, agentId, prompt });
+    const ms = Math.round(performance.now() - t0);
+
+    state.blueprint = res.blueprint;
+    sim.applyBlueprint?.(state.blueprint);
+    if (res.previewHtml) pushPreviewHtml(res.previewHtml);
+    const summary = (res.changes || []).join('; ') || 'Đã ghi nhận chỉ thị';
+    appendFactoryLog(`[AGENT • ${agent.name}] ${prompt} → ${summary}`);
+    recordHandoff('Sếp (Prompt riêng)', `${agent.name} • ${agent.role}`, `Chỉ thị: "${prompt}" → ${summary}`, 'REVISE');
+    renderHeader();
+    renderAnalysisPane();
+    renderTimelinePane();
+    return { res, ms, summary, agent };
+  }
+
+  async function submitDesignPrompt(raw) {
+    const prompt = String(raw || '').trim();
+    if (!prompt) return;
+    dsSetState('working', 'Quốc Anh đang chỉnh giao diện…');
+    if (dsSendBtn) dsSendBtn.disabled = true;
+    try {
+      const { ms, summary } = await dispatchAgentPrompt(dsAgent.id, prompt);
+      state.dsLog.unshift({ time: formatClock(), prompt, summary, ms });
+      renderDsLog();
+      dsSetState('done', `✓ Đã áp dụng trong ${ms}ms`);
+      dsToast(`✓ ${summary}`);
+      if (dsInputEl) dsInputEl.value = '';
+    } catch (err) {
+      dsSetState('error', err.message);
+      dsToast(err.message, true);
+    } finally {
+      if (dsSendBtn) dsSendBtn.disabled = false;
+    }
+  }
+
+  function renderAgentsPane() {
+    if (!paneAgentsEl) return;
+    const plats = projectPlatforms();
+    const sims = sim.getState();
+    const dirs = state.blueprint?.agentDirectives || [];
+    const list = AGENTS.filter((a) => !a.platform || plats.includes(a.platform));
+    // Preserve what the boss is typing while the pane re-renders
+    const drafts = {};
+    for (const ta of paneAgentsEl.querySelectorAll('textarea[data-agent-input]')) drafts[ta.dataset.agentInput] = ta.value;
+
+    paneAgentsEl.innerHTML = `
+      <div class="ag-team-bar"><button type="button" class="ag-report all" data-report-all="1">🔊 Nghe báo cáo cả đội</button><button type="button" class="ag-report" data-report-stop="1">⏹ Dừng</button><span class="ag-speaking" data-speaking></span></div>
+      <p class="ag-intro">Mỗi AI Agent có một ô <strong>prompt riêng</strong>: giao yêu cầu chỉnh sửa hoặc tùy biến đúng chuyên môn của họ. Quốc Anh (UX/UI) áp dụng ngay vào giao diện; các agent khác ghi chỉ thị vào kế hoạch lập trình và brief Antigravity để đội code tuân thủ.</p>
+      <div class="ag-grid">
+        ${list
+          .map((a) => {
+            const mine = dirs.filter((d) => d.agentId === a.id).slice(-2).reverse();
+            let doing = '';
+            try { doing = agentNet.getAgentStatus?.(a.station, sims)?.currentAction || ''; } catch { doing = ''; }
+            return `
+          <section class="ag-card ${a.ux ? 'ag-ux' : ''}" style="--ag:${a.color}" data-agent="${a.id}">
+            <div class="ag-head">
+              <span class="ag-avatar">${escapeHtml(a.short)}</span>
+              <div class="ag-who"><b>${escapeHtml(a.name)}</b><span>${escapeHtml(a.role)} • ${escapeHtml(a.id)}</span></div>
+            </div>
+            ${doing ? `<p class="ag-now">▸ ${escapeHtml(doing)}</p>` : ''}
+            <div class="ag-voice">
+              <select data-agent-voice="${a.id}" title="Giọng đọc của ${escapeHtml(a.name)}"><option value="${escapeHtml(getAgentVoice(a.id))}">${escapeHtml(getAgentVoice(a.id) || 'Giọng mặc định')}</option></select>
+              <button type="button" class="ag-report" data-agent-report="${a.id}">🔊 Báo cáo</button>
+            </div>
+            <div class="ag-chips">${a.chips.map((c) => `<button type="button" class="ag-chip" data-agent-chip="${a.id}" data-text="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join('')}</div>
+            <div class="ag-form">
+              <textarea data-agent-input="${a.id}" rows="2" maxlength="600" placeholder="${escapeHtml(a.ph)}">${escapeHtml(drafts[a.id] || '')}</textarea>
+              <button type="button" class="ag-send" data-agent-send="${a.id}">Gửi ▶</button>
+            </div>
+            <div class="ag-msg" data-agent-msg="${a.id}"></div>
+            ${mine.length ? `<ul class="ag-hist">${mine.map((d) => `<li><b>${escapeHtml(formatClock(new Date(d.at)))}</b> ${escapeHtml(d.prompt)}</li>`).join('')}</ul>` : ''}
+            ${a.ux ? '<button type="button" class="mini-ctrl-btn ds-open-btn ag-open-studio" data-open-studio="1">🎨 Mở Studio Thiết kế (xem giao diện thay đổi tức thì)</button>' : ''}
+          </section>`;
+          })
+          .join('')}
+      </div>`;
+    fillVoiceSelects();
+  }
+
+  async function fillVoiceSelects() {
+    if (!paneAgentsEl) return;
+    const voices = await listVoices();
+    for (const sel of paneAgentsEl.querySelectorAll('select[data-agent-voice]')) {
+      const cur = getAgentVoice(sel.dataset.agentVoice);
+      sel.innerHTML = voices
+        .map((v) => `<option value="${escapeHtml(v.id)}" ${v.id === cur ? 'selected' : ''}>${escapeHtml(v.name)}${v.gender === 'female' ? ' ♀' : v.gender === 'male' ? ' ♂' : ''}</option>`)
+        .join('');
+    }
+  }
+
+  function agentReportText(a) {
+    const bp = state.blueprint;
+    const pname = state.projectCfg?.name || 'dự án';
+    if (!bp) return `Em là ${a.name}, ${a.role}. Em chưa nhận được yêu cầu nào để báo cáo. Sếp hãy nhập yêu cầu trước nhé.`;
+    const mods = (bp.modules || []).filter((m) => String(m.owner || '').includes(a.id));
+    const dirs = (bp.agentDirectives || []).filter((d) => d.agentId === a.id);
+    const parts = [`Chào Sếp, em là ${a.name}, ${a.role}.`];
+    if (a.id === 'AGENT-BA-02') {
+      const labels = (bp.requirementTrace || []).map((r) => r.label).filter(Boolean).slice(0, 6);
+      parts.push(`Dự án ${pname}, thuộc lĩnh vực ${bp.domainLabel || 'chưa xác định'}.`, bp.problemSummary || '');
+      if (labels.length) parts.push(`Em đã trích ra ${labels.length} ý chính từ yêu cầu của Sếp: ${labels.join(', ')}.`);
+    } else if (a.id === 'AGENT-ARC-04') {
+      const steps = (bp.programmingDirection || []).slice(0, 4);
+      parts.push(`Về hướng lập trình cho ${pname}, em chốt ${(bp.programmingDirection || []).length} bước.`);
+      steps.forEach((s, i) => parts.push(`Bước ${i + 1}: ${s}`));
+    } else if (a.id === 'AGENT-UX-03') {
+      const scr = bp.uiSpec?.screens || [];
+      parts.push(`Giao diện ${pname} gồm ${scr.length} màn hình: ${scr.join(', ')}.`);
+      if (bp.uiSpec?.theme) parts.push(`Chủ đề ${bp.uiSpec.theme === 'light' ? 'sáng' : 'tối'}, màu nhấn ${bp.uiSpec.accentColor || 'mặc định'}.`);
+    }
+    if (a.id !== 'AGENT-BA-02' && a.id !== 'AGENT-ARC-04' && mods.length) {
+      parts.push(`Em phụ trách ${mods.length} module: ` + mods.map((m) => `${m.name}, ${m.detail}`).join('. ') + '.');
+    }
+    if (dirs.length) parts.push(`Chỉ thị mới nhất Sếp giao cho em: ${dirs[dirs.length - 1].prompt}.`);
+    if (parts.length === 1) parts.push(`Hiện em chưa có hạng mục riêng trong ${pname}. Em đang sẵn sàng chờ bàn giao.`);
+    return parts.filter(Boolean).join(' ');
+  }
+
+  function teamReportSegments() {
+    const plats = projectPlatforms();
+    const core = ['AGENT-BA-02', 'AGENT-ARC-04', 'AGENT-UX-03', 'AGENT-TL-05'];
+    const bp = state.blueprint;
+    const list = AGENTS.filter((a) => (!a.platform || plats.includes(a.platform)) && (core.includes(a.id) ||
+      (bp?.modules || []).some((m) => String(m.owner || '').includes(a.id)) ||
+      (bp?.agentDirectives || []).some((d) => d.agentId === a.id)));
+    const segs = list.map((a) => ({ agentId: a.id, label: a.name + ' (' + a.role + ')', text: agentReportText(a) }));
+    const hand = state.handoffs.length;
+    segs.push({
+      agentId: 'LEADER',
+      label: 'Leader MRT',
+      text: `Leader MRT tổng hợp: dự án ${state.projectCfg?.name || ''} đã qua ${hand} mốc bàn giao, hiện ở phiên bản ${(bp?.revisionHistory || []).length + 1}. Mời Sếp xem giao diện và duyệt hoặc góp ý chỉnh sửa.`,
+    });
+    return segs;
+  }
+
+  function showSpeaking(text) {
+    for (const el of document.querySelectorAll('[data-speaking]')) el.textContent = text;
+  }
+
+  function runReport(segments) {
+    showSpeaking('⏳ Đang chuẩn bị giọng đọc…');
+    speakSegments(segments, {
+      onSegment: (s) => showSpeaking(`🔊 ${s.label} đang báo cáo (${s.index + 1}/${s.total}) — giọng ${s.voice || 'mặc định'}`),
+      onEnd: () => showSpeaking(''),
+      onError: (e) => showSpeaking('⚠ ' + (e.message || 'Không đọc được')),
+    });
+  }
+
+  async function handleAgentSend(agentId) {
+    const ta = paneAgentsEl.querySelector(`textarea[data-agent-input="${agentId}"]`);
+    const msg = paneAgentsEl.querySelector(`[data-agent-msg="${agentId}"]`);
+    const btn = paneAgentsEl.querySelector(`[data-agent-send="${agentId}"]`);
+    const prompt = (ta?.value || '').trim();
+    if (!prompt) {
+      if (msg) { msg.className = 'ag-msg err'; msg.textContent = 'Hãy nhập yêu cầu cho agent này.'; }
+      return;
+    }
+    if (btn) btn.disabled = true;
+    if (msg) { msg.className = 'ag-msg'; msg.textContent = 'Đang gửi chỉ thị…'; }
+    try {
+      const { ms, summary, agent } = await dispatchAgentPrompt(agentId, prompt);
+      if (agent.ux) {
+        state.dsLog.unshift({ time: formatClock(), prompt, summary, ms });
+        renderDsLog();
+      }
+      renderAgentsPane();
+      const msg2 = paneAgentsEl.querySelector(`[data-agent-msg="${agentId}"]`);
+      if (msg2) { msg2.className = 'ag-msg ok'; msg2.textContent = `✓ ${summary} (${ms}ms)`; }
+    } catch (err) {
+      if (msg) { msg.className = 'ag-msg err'; msg.textContent = err.message; }
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  paneAnalysisEl?.addEventListener('click', (e) => {
+    if (e.target.closest('[data-report-all]')) runReport(teamReportSegments());
+  });
+  paneAgentsEl?.addEventListener('change', (e) => {
+    const sel = e.target.closest?.('select[data-agent-voice]');
+    if (!sel) return;
+    setAgentVoice(sel.dataset.agentVoice, sel.value);
+    const a = AGENTS.find((x) => x.id === sel.dataset.agentVoice);
+    if (a) runReport([{ agentId: a.id, label: a.name, text: `Xin chào Sếp, em là ${a.name}. Đây là giọng đọc mới của em.` }]);
+  });
+  paneAgentsEl?.addEventListener('click', (e) => {
+    const rep1 = e.target.closest('[data-agent-report]');
+    if (rep1) {
+      const a = AGENTS.find((x) => x.id === rep1.dataset.agentReport);
+      if (a) runReport([{ agentId: a.id, label: a.name + ' (' + a.role + ')', text: agentReportText(a) }]);
+      return;
+    }
+    if (e.target.closest('[data-report-all]')) { runReport(teamReportSegments()); return; }
+    if (e.target.closest('[data-report-stop]')) { stopSpeaking(); showSpeaking(''); return; }
+    const chip = e.target.closest('[data-agent-chip]');
+    if (chip) {
+      const ta = paneAgentsEl.querySelector(`textarea[data-agent-input="${chip.dataset.agentChip}"]`);
+      if (ta) { ta.value = chip.dataset.text; ta.focus(); }
+      return;
+    }
+    const send = e.target.closest('[data-agent-send]');
+    if (send) { handleAgentSend(send.dataset.agentSend); return; }
+    if (e.target.closest('[data-open-studio]')) { switchRightView('design'); dsInputEl?.focus(); }
+  });
+  paneAgentsEl?.addEventListener('keydown', (e) => {
+    const ta = e.target.closest?.('textarea[data-agent-input]');
+    if (ta && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); handleAgentSend(ta.dataset.agentInput); }
+  });
+
+  viewDesignBtn?.addEventListener('click', () => { switchRightView('design'); dsInputEl?.focus(); });
+  document.getElementById('btn-fs-studio-page')?.addEventListener('click', () => {
+    const q = state.slug ? `?slug=${encodeURIComponent(state.slug)}` : '';
+    window.open(resolveFactoryAssetUrl(`/studio.html${q}`), '_blank', 'noopener');
+  });
+  for (const b of dsDevBtns) b.addEventListener('click', () => setDsDevice(b.dataset.dsDevice));
+  dsFormEl?.addEventListener('submit', (e) => { e.preventDefault(); submitDesignPrompt(dsInputEl?.value); });
+  for (const c of document.querySelectorAll('[data-ds-chip]')) {
+    c.addEventListener('click', () => { if (dsInputEl) dsInputEl.value = c.dataset.dsChip; submitDesignPrompt(c.dataset.dsChip); });
+  }
+  let dsLiveTimer = 0;
+  dsInputEl?.addEventListener('input', () => {
+    if (!dsLiveEl?.checked) return;
+    clearTimeout(dsLiveTimer);
+    const v = dsInputEl.value;
+    if (v.trim().length >= 4) dsLiveTimer = setTimeout(() => submitDesignPrompt(v), 900);
+  });
+  dsSyncBtn?.addEventListener('click', () => {
+    if (state.status === 'awaiting_review' || state.status === 'idle') requestRevision(SYNC_DESIGN_TOKEN);
+  });
+  renderDsLog();
+
+  return {
+    startWorkflow,
+    requestRevision,
+    approveAndConsolidate,
+    openInAntigravity,
+    loadExistingProject,
+    openWindow,
+    closeWindow,
+    // True while the factory waits for the boss: the 3D company must NOT auto-advance
+    // to testing/release/warranty before "Đạt yêu cầu" is pressed.
+    isGateLocked: () => LOCKED_STATUSES.includes(state.status),
+    getState: () => state,
+  };
+}

@@ -29,6 +29,7 @@ import { initWindowControls } from './ui/windowManager.js';
 import { createYouTubeMiniPlayer } from './ui/youtubeMini.js';
 import { createSystemCustomizer } from './ui/customizer.js';
 import { createCitVoiceController } from './ui/citVoiceClient.js';
+import { initAiProCard } from './ui/aiProCard.js';
 import { createReportScreen } from './ui/reportScreen.js';
 import { createScreenZoomViewer } from './ui/screenZoom.js';
 import { createAiModelAdvisor } from './ui/modelAdvisor.js';
@@ -44,9 +45,11 @@ import {
   buildRealProject,
   pushRealProjectToGithub,
   openRealProjectFolder,
+  openRealProjectInAntigravity,
   launchRealProjectTest,
   dispatchCloudViaLocalBridge,
 } from './ui/factoryClient.js';
+import { createFactoryWorkflowController } from './ui/factoryWorkflow.js';
 import {
   openBrowserOutputPreview,
   downloadBrowserOutput,
@@ -117,6 +120,8 @@ const factoryToolsEl = document.getElementById('factory-tools');
 const factoryActiveCardEl = document.getElementById('factory-active-card');
 const btnRealBuild = document.getElementById('btn-real-build');
 const btnOpenFolder = document.getElementById('btn-open-folder');
+const btnOpenFactoryStage = document.getElementById('btn-open-factory-stage');
+const btnOpenAntigravityQuick = document.getElementById('btn-open-antigravity-quick');
 const selGhVis = document.getElementById('sel-gh-vis');
 const btnPushGithub = document.getElementById('btn-push-github');
 const factoryConsoleEl = document.getElementById('factory-console');
@@ -646,6 +651,7 @@ const citVoice = createCitVoiceController({
   },
 });
 citVoice.init();
+initAiProCard();
 
 const aiModelAdvisor = createAiModelAdvisor({
   windowEl: aiModelsWindowEl,
@@ -1360,7 +1366,10 @@ async function refreshFactoryState(opts = {}) {
         ...(status.isRemote ? [['🔗 Tunnel Online', true]] : status.isLocalBridge ? [['🖥 Cầu nối PC Local', true]] : []),
         ['.NET ' + (status.dotnet?.version || ''), status.dotnet?.ok],
         ['Android SDK', status.androidSdk?.ok],
-        [status.github?.user ? `GH: ${status.github.user}` : 'GitHub CLI', status.github?.ok],
+        ['Antigravity IDE', status.antigravity?.ok],
+        ...(status.localOnly
+          ? [['🔒 Chỉ localhost — GitHub đã ngắt', true]]
+          : [[status.github?.user ? `GH: ${status.github.user}` : 'GitHub CLI', status.github?.ok]]),
         ['Node ' + (status.node?.version || ''), status.node?.ok],
       ];
       factoryToolsEl.innerHTML = pills
@@ -1560,58 +1569,32 @@ btnCloudReleases?.addEventListener('click', async () => {
   }
 });
 
+const factoryWorkflow = createFactoryWorkflowController({
+  sim,
+  agentNet,
+  leaderMrt,
+  workstations,
+  citVoice,
+  focusDepartment,
+  appendFactoryLog,
+  refreshFactoryState,
+  showBuildCompleteToast,
+  getActiveRealProject: () => activeRealProject,
+  setActiveRealProject: (proj) => {
+    activeRealProject = proj;
+    renderActiveRealProject();
+    renderRealProjectsList();
+  },
+});
+
 async function triggerRealFactoryPipeline(cfg) {
-  if (getFactoryConfig().mode === 'cloud' || getActiveFactoryEngine() === 'cloud') {
-    await runCloudBuildFlow(cfg);
-    return;
-  }
   const prevBuildBtnText = btnRealBuild.textContent;
   try {
     btnRealBuild.disabled = true;
-    btnRealBuild.textContent = '⏳ Đang Build Thật...';
-
-    // Phase 1: Scaffold source code & advance 3D company to Planning (Stage 2)
-    appendFactoryLog(`[FACTORY] Đang tiếp nhận yêu cầu & khởi tạo mã nguồn thật cho "${cfg.name}"...`);
-    const geminiApiKey = citVoice.getState?.()?.config?.geminiApiKey || '';
-    const scaf = await scaffoldRealProject({ ...cfg, geminiApiKey });
-    appendFactoryLog(scaf.logs);
-    activeRealProject = { ...scaf.meta, projectDir: scaf.projectDir };
-    renderActiveRealProject();
-
-    sim.jumpToStage(1);
-    if (leaderMrt.isAutoWalkEnabled()) leaderMrt.walkToDepartment(1);
-    syncPipelineDom(true);
-
-    // Phase 2: Real compilation & advance 3D company to Build & Code (Stage 3)
-    appendFactoryLog('[FACTORY] Chuyển sang Phòng Xây dựng — Đang biên dịch thật trên máy...');
-    sim.jumpToStage(2);
-    if (leaderMrt.isAutoWalkEnabled()) leaderMrt.walkToDepartment(2);
-    syncPipelineDom(true);
-
-    const built = await buildRealProject(scaf.slug);
-    appendFactoryLog(built.logs);
-    activeRealProject = { ...built.meta, projectDir: built.projectDir };
-
-    // Phase 3: Advance 3D company to Release/Distribution (Stage 5) & show Test Notification
-    if (built.ok) {
-      sim.jumpToStage(4);
-      if (leaderMrt.isAutoWalkEnabled()) leaderMrt.walkToDepartment(4);
-    }
-
-    agentNet.broadcastDirective(
-      `Đã tạo & build thật "${cfg.name}" lưu tại ${built.projectDir} (${built.outputs.map((o) => o.file).join(', ')})`,
-      sim.getState()
-    );
+    btnRealBuild.textContent = '⏳ Đang chạy quy trình...';
+    await factoryWorkflow.startWorkflow(cfg);
     syncAgentFeedDom(true);
     syncPipelineDom(true);
-    await refreshFactoryState();
-    showBuildCompleteToast(built, cfg.name);
-  } catch (err) {
-    appendFactoryLog(`[LỖI] ${err.message}`);
-    showBuildCompleteToast(
-      { ok: false, slug: cfg.name, projectDir: '', outputs: [], error: err.message },
-      cfg.name
-    );
   } finally {
     btnRealBuild.disabled = false;
     btnRealBuild.textContent = prevBuildBtnText;
@@ -1670,6 +1653,32 @@ btnOpenFolder.addEventListener('click', async () => {
     appendFactoryLog(`[EXPLORER] Đã mở thư mục: ${res.projectDir}`);
   } catch (err) {
     appendFactoryLog(`[LỖI] ${err.message}`);
+  }
+});
+
+btnOpenFactoryStage?.addEventListener('click', () => {
+  if (activeRealProject) {
+    factoryWorkflow.loadExistingProject(activeRealProject);
+  } else {
+    factoryWorkflow.openWindow();
+  }
+});
+
+document.getElementById('btn-open-studio-page')?.addEventListener('click', () => {
+  const q = activeRealProject?.slug ? `?slug=${encodeURIComponent(activeRealProject.slug)}` : '';
+  window.open(resolveFactoryAssetUrl(`/studio.html${q}`), '_blank', 'noopener');
+});
+
+btnOpenAntigravityQuick?.addEventListener('click', async () => {
+  if (!activeRealProject) return;
+  try {
+    const res = await openRealProjectInAntigravity(activeRealProject.slug);
+    if (res.antigravityPrompt) {
+      navigator.clipboard?.writeText(res.antigravityPrompt).catch(() => {});
+    }
+    appendFactoryLog(`[ANTIGRAVITY] ${res.message}`);
+  } catch (err) {
+    appendFactoryLog(`[LỖI ANTIGRAVITY] ${err.message}`);
   }
 });
 
@@ -2116,7 +2125,7 @@ function animate() {
   const elapsed = clock.getElapsedTime();
 
   // Advance Software Company 6-stage simulation & 18-Agent Vietnamese dialogue
-  const stageChanged = sim.update(delta);
+  const stageChanged = factoryWorkflow.isGateLocked?.() ? false : sim.update(delta);
   const simState = sim.getState();
   agentNet.update(delta, simState, stageChanged);
   const agentState = agentNet.getState();

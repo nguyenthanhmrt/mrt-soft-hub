@@ -197,6 +197,11 @@
           <input id="factory-api-key" type="password" class="voice-mini-select" placeholder="Mã PIN Server (tùy chọn, nếu bật MRT_FACTORY_KEY)" />
         </div>
 
+        <div id="local-only-card" class="voice-gemini-card local-only-card">
+          <div class="voice-conn-head"><span class="field-label">🔒 CHẾ ĐỘ CHỈ LOCALHOST</span></div>
+          <p class="local-only-text">Đã ngắt mọi kết nối GitHub (đẩy mã, Cloud Build, Releases, token). Xưởng build và test hoàn toàn trên máy này (PC Local). Bật lại GitHub sau khi hoàn thiện.</p>
+        </div>
+
         <div id="factory-cloud-card" class="voice-gemini-card">
           <div class="voice-conn-head">
             <span class="field-label">☁ Cloud Build GitHub (.APK &amp; .EXE miễn phí)</span>
@@ -224,6 +229,9 @@
         <div class="factory-actions">
           <button id="btn-real-build" type="button" class="mini-ctrl-btn send-btn">⚡ Build Thật</button>
           <button id="btn-open-folder" type="button" class="mini-ctrl-btn">📂 Mở Thư Mục</button>
+          <button id="btn-open-factory-stage" type="button" class="mini-ctrl-btn send-btn">👁 Giao diện &amp; Nghiệm thu</button>
+          <button id="btn-open-studio-page" type="button" class="mini-ctrl-btn" title="Mở trang Studio toàn màn hình: build theo prompt hoặc dán prompt từ AI">🪟 Studio toàn trang</button>
+          <button id="btn-open-antigravity-quick" type="button" class="mini-ctrl-btn">🚀 Mở Antigravity</button>
         </div>
 
         <div class="factory-gh-row">
@@ -1243,6 +1251,156 @@
         </div>
       </div>
     </nav>
+
+    <!-- Interactive Real-Factory Stage, AI Analysis, Live UI Preview & Review Gate Window -->
+    <section id="factory-stage-window" class="factory-stage-window glass-panel hidden" aria-label="Xưởng Thật — Phân tích AI, Giao diện Build & Nghiệm thu">
+      <div class="fs-header">
+        <div class="fs-title-wrap">
+          <span class="fs-badge">⚙ XƯỞNG THẬT • QUY TRÌNH AI</span>
+          <h2 id="fs-project-title" class="fs-project-title">Dự án Xưởng Thật</h2>
+          <span id="fs-rev-badge" class="fs-rev-badge">v1</span>
+          <span id="fs-status-pill" class="fs-status-pill" data-state="idle">SẴN SÀNG</span>
+        </div>
+        <div class="win-actions">
+          <button id="btn-min-factory-stage" type="button" class="icon-btn min-btn" title="Thu nhỏ cửa sổ Xưởng Thật" aria-label="Thu nhỏ">–</button>
+          <button id="btn-close-factory-stage" type="button" class="icon-btn" title="Đóng" aria-label="Đóng">✕</button>
+        </div>
+      </div>
+
+      <div id="fs-stepper" class="fs-stepper"></div>
+
+      <div class="fs-main">
+        <div class="fs-left">
+          <div class="fs-pane-tabs">
+            <button type="button" class="set-tab-btn active" data-fs-tab="analysis">🧠 Phân tích &amp; Hướng Code</button>
+            <button type="button" class="set-tab-btn" data-fs-tab="timeline">⏱ Thời gian Bàn giao</button>
+            <button type="button" class="set-tab-btn" data-fs-tab="agents">🤖 AI Agent &amp; Prompt</button>
+            <button type="button" class="set-tab-btn" data-fs-tab="coderoom">🏛 Phòng Code (Leader)</button>
+          </div>
+          <div id="fs-pane-analysis" class="fs-pane-body"></div>
+          <div id="fs-pane-timeline" class="fs-pane-body hidden"></div>
+          <div id="fs-pane-agents" class="fs-pane-body hidden"></div>
+          <div id="fs-pane-coderoom" class="fs-pane-body hidden"></div>
+        </div>
+
+        <div class="fs-right">
+          <div class="fs-toolbar">
+            <div class="fs-tool-group">
+              <button type="button" id="btn-fs-view-preview" class="mini-ctrl-btn send-btn active">👁 Giao diện Build</button>
+              <button type="button" id="btn-fs-view-code" class="mini-ctrl-btn">&lt;/&gt; Mã nguồn thật</button>
+              <button type="button" id="btn-fs-view-design" class="mini-ctrl-btn ds-open-btn" title="Màn hình mô phỏng giao diện của AI Agent thiết kế">🎨 Studio Thiết kế</button>
+              <button type="button" id="btn-fs-studio-page" class="mini-ctrl-btn ds-open-btn" title="Mở trang Studio toàn màn hình để build theo prompt hoặc dán prompt từ AI">🪟 Studio toàn trang</button>
+            </div>
+            <span id="fs-preview-build-badge" class="fs-build-badge hidden">⚙ Đang build...</span>
+            <div class="fs-tool-group">
+              <button type="button" id="btn-fs-both" class="mini-ctrl-btn" title="Xem song song Windows + Android">⇄ Song song</button>
+              <button type="button" id="btn-fs-mobile" class="mini-ctrl-btn" title="Xem khung Mobile">📱 Mobile</button>
+              <button type="button" id="btn-fs-desktop" class="mini-ctrl-btn active" title="Xem khung Desktop">🖥 Desktop</button>
+              <button type="button" id="btn-fs-reload" class="mini-ctrl-btn" title="Tải lại giao diện">🔄</button>
+              <button type="button" id="btn-fs-open-tab" class="mini-ctrl-btn" title="Mở giao diện trên tab mới">↗</button>
+            </div>
+          </div>
+
+          <div id="fs-preview-wrap" class="fs-preview-wrap">
+            <div id="fs-device-desktop" class="fs-device fs-device-desktop">
+              <div class="fs-device-bar">
+                <span class="fs-dev-dots"><i></i><i></i><i></i></span>
+                <span class="fs-dev-title fs-dev-app-title">Windows • Ứng dụng</span>
+                <span class="fs-dev-win-btns">— ▢ ✕</span>
+              </div>
+              <iframe id="fs-preview-frame" title="Xem trước Giao diện Xưởng Thật"></iframe>
+            </div>
+            <div id="fs-device-mobile" class="fs-device fs-device-mobile hidden">
+              <div class="fs-phone-notch"></div>
+              <div class="fs-phone-status"><span>9:41</span><span>5G ▮▮▮ 100%</span></div>
+              <iframe id="fs-preview-frame-2" title="Xem trước Giao diện Android"></iframe>
+              <div class="fs-phone-nav"><span>◁</span><span>○</span><span>▢</span></div>
+            </div>
+          </div>
+
+
+          <div id="fs-design-wrap" class="fs-design-wrap hidden">
+            <div class="ds-head">
+              <div class="ds-agent">
+                <span class="ds-avatar" aria-hidden="true">QA</span>
+                <div class="ds-agent-txt">
+                  <b>Quốc Anh • UX/UI Designer</b>
+                  <span id="ds-state" class="ds-state" data-state="idle">Sẵn sàng nhận chỉ thị thiết kế</span>
+                </div>
+              </div>
+              <div class="ds-devices" role="group" aria-label="Thiết bị mô phỏng">
+                <button type="button" class="ds-dev-btn active" data-ds-device="desktop" title="Windows">🖥</button>
+                <button type="button" class="ds-dev-btn" data-ds-device="mobile" title="Android">📱</button>
+                <button type="button" class="ds-dev-btn" data-ds-device="both" title="Song song">⇄</button>
+              </div>
+            </div>
+
+            <div id="ds-stage" class="ds-stage">
+              <div class="ds-glow ds-glow-a"></div>
+              <div class="ds-glow ds-glow-b"></div>
+              <div id="ds-dev-desktop" class="ds-device ds-desktop">
+                <div class="ds-bar"><span class="ds-dots"><i></i><i></i><i></i></span><span class="ds-bar-title" id="ds-bar-title">Windows • bản mô phỏng</span><span class="ds-live"><i></i>LIVE</span></div>
+                <iframe id="ds-frame" title="Studio thiết kế — Windows"></iframe>
+              </div>
+              <div id="ds-dev-mobile" class="ds-device ds-mobile hidden">
+                <div class="ds-notch"></div>
+                <iframe id="ds-frame-2" title="Studio thiết kế — Android"></iframe>
+              </div>
+              <div id="ds-toast" class="ds-toast hidden" role="status"></div>
+            </div>
+
+            <div class="ds-dock">
+              <div class="ds-chips" id="ds-chips">
+                <button type="button" class="ds-chip" data-ds-chip="đổi màu tím, bo góc tròn hơn">🟣 Tím + bo tròn</button>
+                <button type="button" class="ds-chip" data-ds-chip="nền sáng, chữ phím to hơn">☀ Sáng + chữ to</button>
+                <button type="button" class="ds-chip" data-ds-chip="màu xanh lá, bố cục gọn gàng">🟢 Xanh lá + gọn</button>
+                <button type="button" class="ds-chip" data-ds-chip="nền tối, màu hồng, góc vuông">🌙 Tối + hồng + vuông</button>
+                <button type="button" class="ds-chip" data-ds-chip="màu xanh dương, bo vừa, cỡ chữ 18px">↺ Mặc định</button>
+              </div>
+              <form id="ds-form" class="ds-form" autocomplete="off">
+                <input id="ds-input" type="text" maxlength="400" placeholder="Nhắn cho Quốc Anh để chỉnh giao diện ngay — VD: đổi màu cam, bo góc tròn, chữ phím to hơn" aria-label="Prompt chỉnh sửa giao diện" />
+                <label class="ds-live-toggle" title="Tự áp dụng khi dừng gõ"><input id="ds-live" type="checkbox" /> Áp dụng khi gõ</label>
+                <button id="ds-send" type="submit" class="ds-send">Gửi ▶</button>
+              </form>
+              <div class="ds-foot">
+                <div id="ds-log" class="ds-log"></div>
+                <button type="button" id="ds-sync" class="mini-ctrl-btn" title="Ghi thiết kế mới nhất vào mã nguồn Android/Windows và build lại">🔨 Đồng bộ vào mã nguồn &amp; build lại</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="fs-code-wrap" class="fs-code-wrap hidden">
+            <div id="fs-code-files" class="fs-code-files"></div>
+            <pre id="fs-code-viewer" class="fs-code-viewer">// Chưa có mã nguồn.</pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="fs-footer">
+        <div class="fs-rev-chips-row">
+          <span class="fs-chip-label">Góp ý nhanh cho AI Agent:</span>
+          <button type="button" class="fs-chip" data-fs-rev-chip="Chuyển sang giao diện nền sáng, màu sắc rõ ràng hơn">☀ Giao diện sáng</button>
+          <button type="button" class="fs-chip" data-fs-rev-chip="Bổ sung danh bạ gọi nhanh 1 chạm và nút SOS">📞 Thêm nút gọi nhanh</button>
+          <button type="button" class="fs-chip" data-fs-rev-chip="Bổ sung thống kê lịch sử & nút xuất dữ liệu nhanh">📊 Thêm thống kê &amp; lịch sử</button>
+          <button type="button" class="fs-chip" data-fs-rev-chip="Thu gọn bố cục tối ưu cho màn hình điện thoại">📱 Tối ưu Mobile gọn</button>
+        </div>
+
+        <form id="fs-revision-form" class="fs-revision-form">
+          <input id="fs-revision-input" type="text" placeholder="Nếu chưa OK: nhập yêu cầu để các AI Agent chỉnh sửa lại giao diện &amp; code..." required />
+          <button id="btn-fs-revise" type="submit" class="mini-ctrl-btn warranty-btn">🛠 Chưa OK — AI Agent sửa lại</button>
+        </form>
+
+        <div class="fs-action-row">
+          <span id="fs-footer-status" class="fs-footer-status">Kiểm tra giao diện khi build rồi chọn duyệt hoặc yêu cầu AI sửa.</span>
+          <div class="fs-action-btns">
+            <button type="button" id="btn-fs-focus-coderoom" class="mini-ctrl-btn" title="Đưa camera 3D tới Phòng Code">👁 Xem Phòng Code 3D</button>
+            <button type="button" id="btn-fs-copy-prompt" class="mini-ctrl-btn">📋 Copy Prompt</button>
+            <button type="button" id="btn-fs-antigravity" class="mini-ctrl-btn send-btn">🚀 Tiếp tục Code trên Antigravity</button>
+            <button type="button" id="btn-fs-approve" class="primary-btn fs-approve-btn">✓ Đạt yêu cầu → Leader tổng hợp vào Phòng Code</button>
+          </div>
+        </div>
+      </div>
+    </section>
 
     <!-- Full-Screen Live HD Screen Zoom Modal -->
     <section id="screen-zoom-modal" class="screen-zoom-modal hidden" role="dialog" aria-modal="true" aria-label="Phóng to màn hình xem chi tiết">

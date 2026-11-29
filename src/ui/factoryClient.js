@@ -1,13 +1,17 @@
 import {
+  toBrowserSlug,
   listBrowserProjects,
   scaffoldBrowserProject,
   buildBrowserProject,
+  getBrowserOutputRecord,
   openBrowserOutputPreview,
+  generateStandaloneWebAppHtml,
 } from './browserBuilder.js';
 import {
   getCloudConfig,
   listCloudReleases,
 } from './cloudBuilder.js';
+import { LOCAL_ONLY, LOCAL_ONLY_MSG } from './localOnly.js';
 
 const FACTORY_CFG_KEY = 'mrt_factory_remote_cfg_v1';
 
@@ -34,7 +38,9 @@ export function getFactoryConfig() {
   if (typeof localStorage === 'undefined') return { ...DEFAULT_FACTORY_CFG };
   try {
     const raw = localStorage.getItem(FACTORY_CFG_KEY);
-    return raw ? { ...DEFAULT_FACTORY_CFG, ...JSON.parse(raw) } : { ...DEFAULT_FACTORY_CFG };
+    const c = raw ? { ...DEFAULT_FACTORY_CFG, ...JSON.parse(raw) } : { ...DEFAULT_FACTORY_CFG };
+    if (LOCAL_ONLY && c.mode === 'cloud') c.mode = 'auto';
+    return c;
   } catch {
     return { ...DEFAULT_FACTORY_CFG };
   }
@@ -121,7 +127,7 @@ function isRemoteConfigured() {
 
 export async function fetchFactoryStatus({ allowAutoRecover = false } = {}) {
   let cfg = getFactoryConfig();
-  if (cfg.mode === 'cloud') {
+  if (cfg.mode === 'cloud' && !LOCAL_ONLY) {
     activeEngineCache = 'cloud';
     return {
       engineMode: 'cloud',
@@ -194,7 +200,7 @@ export async function fetchFactoryStatus({ allowAutoRecover = false } = {}) {
 
   // 3. Auto-upgrade to GitHub Cloud Build if user already saved a GitHub Token
   const cloudCfg = getCloudConfig();
-  if (cloudCfg.token) {
+  if (cloudCfg.token && !LOCAL_ONLY) {
     activeEngineCache = 'cloud';
     return {
       engineMode: 'cloud',
@@ -220,7 +226,7 @@ export async function fetchFactoryStatus({ allowAutoRecover = false } = {}) {
 
 export async function fetchFactoryProjects() {
   const cfg = getFactoryConfig();
-  if (activeEngineCache === 'cloud' || cfg.mode === 'cloud') {
+  if (!LOCAL_ONLY && (activeEngineCache === 'cloud' || cfg.mode === 'cloud')) {
     const projects = await listCloudReleases().catch(() => []);
     return { projects, engineMode: 'cloud' };
   }
@@ -285,6 +291,7 @@ export async function buildRealProject(slug) {
 }
 
 export function pushRealProjectToGithub({ slug, visibility = 'private', repoName = null }) {
+  if (LOCAL_ONLY) return Promise.reject(new Error(LOCAL_ONLY_MSG));
   return apiRequest('/api/factory/github-push', {
     method: 'POST',
     body: JSON.stringify({ slug, visibility, repoName }),
@@ -319,6 +326,7 @@ export async function launchRealProjectTest({ slug, platform }) {
  * works from a local browser or paired HTTPS page without requiring a GitHub PAT.
  */
 export async function dispatchCloudViaLocalBridge(payload) {
+  if (LOCAL_ONLY) throw new Error(LOCAL_ONLY_MSG);
   if (isLocalHostEnv() || isRemoteConfigured() || getEffectiveServerBaseUrl()) {
     return apiRequest('/api/factory/cloud-dispatch', {
       method: 'POST',
@@ -343,4 +351,183 @@ export async function dispatchCloudViaLocalBridge(payload) {
     }
   }
   throw lastErr || new Error('Không kết nối được cầu nối PC Local (localhost:5173).');
+}
+
+function buildClientFallbackBlueprint(payload = {}) {
+  const name = String(payload.name || 'MRT Smart App').trim();
+  const description = String(payload.description || name).trim();
+  const platforms = Array.isArray(payload.platforms) && payload.platforms.length ? payload.platforms : ['android', 'windows'];
+  const prev = payload.previousBlueprint || null;
+  const revNote = String(payload.revisionNote || '').trim();
+  const revNum = revNote ? (Number(prev?.revisionNumber) || 1) + 1 : Number(prev?.revisionNumber) || 1;
+  const prevUi = prev?.uiSpec || { theme: 'dark', accentColor: '#38bdf8', layoutMode: 'standard', screens: [], extraFeatures: [], extraControls: [] };
+  const nextUi = {
+    ...prevUi,
+    screens: prevUi.screens?.length ? [...prevUi.screens] : ['Màn hình Chính', 'Quản lý Dữ liệu', 'Cài đặt & Bảo hành'],
+    extraFeatures: [...(prevUi.extraFeatures || [])],
+    extraControls: [...(prevUi.extraControls || [])],
+  };
+  if (revNote) {
+    if (/sáng|trắng|light/i.test(revNote)) nextUi.theme = 'light';
+    if (/tối|đêm|dark/i.test(revNote)) nextUi.theme = 'dark';
+    nextUi.extraFeatures.push(revNote);
+  }
+  return {
+    analyzedAt: new Date().toISOString(),
+    analystAgent: { code: 'AGENT-BA-02', name: 'Minh Thư', role: 'Business Analyst AI' },
+    architectAgent: { code: 'AGENT-ARC-04', name: 'Huy Hoàng', role: 'Solution Architect AI' },
+    uxAgent: { code: 'AGENT-UX-03', name: 'Quốc Anh', role: 'UX/UI Designer AI' },
+    domain: 'smart_workspace',
+    domainLabel: 'Web & Cross-Platform App',
+    problemSummary: `Phân tích & xây dựng "${name}" cho ${platforms.map((p) => p.toUpperCase()).join(' + ')}.`,
+    programmingDirection: [
+      'Chuẩn hóa mô hình dữ liệu & nghiệp vụ cốt lõi theo yêu cầu.',
+      'Dựng giao diện tương tác trực quan, hỗ trợ desktop & mobile.',
+      'Lưu trữ trạng thái cục bộ & kiểm thử nghiệm thu trước khi đóng gói.',
+      ...(revNote ? [`[Chỉnh sửa #${revNum}] ${revNote}`] : []),
+    ],
+    modules: [
+      { name: 'Core Logic', owner: 'AGENT-TL-05 Tuấn Kiệt', detail: 'Xử lý nghiệp vụ chính' },
+      { name: 'Interactive UI', owner: 'AGENT-UX-03 Quốc Anh', detail: 'Giao diện đáp ứng đa thiết bị' },
+    ],
+    uiSpec: nextUi,
+    revisionNumber: revNum,
+    revisionSummary: revNote || 'Phân tích yêu cầu ban đầu',
+    revisionHistory: [
+      ...(prev?.revisionHistory || []),
+      { revision: revNum, at: new Date().toISOString(), note: revNote || 'Khởi tạo', summary: revNote || 'Phân tích yêu cầu ban đầu' },
+    ],
+  };
+}
+
+export async function analyzeRealRequirement(payload) {
+  const cfg = getFactoryConfig();
+  if (cfg.mode === 'browser' || activeEngineCache === 'browser') {
+    const bp = buildClientFallbackBlueprint(payload);
+    return { ok: true, slug: toBrowserSlug(payload.name), blueprint: bp, analyzedAt: bp.analyzedAt, logs: [`[AI-ANALYST] Đã phân tích "${payload.name}" (Browser Mode)`] };
+  }
+  try {
+    return await apiRequest('/api/factory/analyze', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      timeoutMs: 12000,
+    });
+  } catch (err) {
+    if (cfg.mode === 'remote') throw err;
+    const bp = buildClientFallbackBlueprint(payload);
+    return { ok: true, slug: toBrowserSlug(payload.name), blueprint: bp, analyzedAt: bp.analyzedAt, logs: [`[AI-ANALYST] Phân tích dự phòng: ${err.message}`] };
+  }
+}
+
+export async function fetchRealProjectCodeBundle(slug) {
+  const cfg = getFactoryConfig();
+  if (cfg.mode === 'browser' || activeEngineCache === 'browser') {
+    const proj = listBrowserProjects().find((p) => p.slug === slug);
+    const out = getBrowserOutputRecord(slug, 'web');
+    const html = out?.content || (proj ? generateStandaloneWebAppHtml(proj) : '');
+    return {
+      ok: true,
+      slug,
+      meta: proj || { name: slug, slug, platforms: ['web'] },
+      blueprint: buildClientFallbackBlueprint(proj || { name: slug }),
+      previewUrl: '',
+      previewHtml: html,
+      files: html
+        ? [{ path: `${slug}-app.html`, platform: 'web', language: 'html', lineCount: html.split('\n').length, excerpt: html.split('\n').slice(0, 20).join('\n'), content: html }]
+        : [],
+    };
+  }
+  return apiRequest(`/api/factory/code-bundle?slug=${encodeURIComponent(slug)}`, { timeoutMs: 8000 });
+}
+
+export async function reviseRealProject(payload) {
+  const cfg = getFactoryConfig();
+  if (cfg.mode === 'browser' || activeEngineCache === 'browser') {
+    const existing = listBrowserProjects().find((p) => p.slug === payload.slug);
+    const nextDesc = `${existing?.description || payload.slug}\n[Chỉnh sửa]: ${payload.feedback}`;
+    const scaf = scaffoldBrowserProject({
+      name: existing?.name || payload.slug,
+      platforms: existing?.platforms || ['web'],
+      description: nextDesc,
+      warrantyMonths: existing?.warrantyMonths || 24,
+    });
+    const built = buildBrowserProject(scaf.slug);
+    const html = built.outputs?.[0]?.content || '';
+    const bp = buildClientFallbackBlueprint({ ...existing, description: nextDesc, revisionNote: payload.feedback });
+    return {
+      ok: true,
+      slug: scaf.slug,
+      blueprint: bp,
+      buildResult: built,
+      previewHtml: html,
+      files: [{ path: `${scaf.slug}-app.html`, platform: 'web', language: 'html', lineCount: html.split('\n').length, excerpt: html.split('\n').slice(0, 20).join('\n'), content: html }],
+      logs: [`[AI-REVISE] Đã cập nhật bản Web Builder theo góp ý: "${payload.feedback}"`],
+      meta: built.meta,
+    };
+  }
+  return apiRequest('/api/factory/revise', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+    timeoutMs: 240000,
+  });
+}
+
+export async function consolidateRealProject(payload) {
+  const cfg = getFactoryConfig();
+  if (cfg.mode === 'browser' || activeEngineCache === 'browser') {
+    const bundleData = await fetchRealProjectCodeBundle(payload.slug);
+    return {
+      ok: true,
+      slug: payload.slug,
+      bundle: {
+        projectName: bundleData.meta?.name || payload.slug,
+        slug: payload.slug,
+        revision: bundleData.blueprint?.revisionNumber || 1,
+        approvedAt: new Date().toISOString(),
+        files: bundleData.files || [],
+      },
+      antigravityPrompt: `Mở dự án "${bundleData.meta?.name || payload.slug}" trên Antigravity và tiếp tục hoàn thiện mã nguồn.`,
+      logs: ['[LEADER-MRT] Đã tổng hợp giao diện & mã nguồn (Browser Mode) vào Phòng Code.'],
+    };
+  }
+  return apiRequest('/api/factory/consolidate', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+    timeoutMs: 15000,
+  });
+}
+
+export async function openRealProjectInAntigravity(slug) {
+  const cfg = getFactoryConfig();
+  if (cfg.mode === 'browser' || activeEngineCache === 'browser') {
+    return {
+      ok: true,
+      launched: false,
+      projectDir: `browser://${slug}`,
+      antigravityPrompt: `Hãy tạo & mở thư mục dự án "${slug}" trong Antigravity IDE để tiếp tục phát triển.`,
+      message: 'Đang chạy trên Trình duyệt — đã chuẩn bị Prompt để dán vào Antigravity IDE.',
+    };
+  }
+  return apiRequest('/api/factory/open-antigravity', {
+    method: 'POST',
+    body: JSON.stringify({ slug }),
+    timeoutMs: 10000,
+  });
+}
+
+/**
+ * Send a customisation prompt to ONE specific AI agent.
+ * The UX/UI agent (AGENT-UX-03) returns a rebuilt interactive preview immediately.
+ * Needs the PC Local / Tunnel factory server (the analysis blueprint lives on disk there).
+ */
+export async function sendAgentPrompt({ slug, agentId, prompt }) {
+  const cfg = getFactoryConfig();
+  if (cfg.mode === 'browser' || cfg.mode === 'cloud' || activeEngineCache === 'browser' || activeEngineCache === 'cloud') {
+    throw new Error('Prompt cho từng AI Agent cần chế độ PC Local / Tunnel (đang ở chế độ Trình duyệt/Cloud).');
+  }
+  return apiRequest('/api/factory/agent-prompt', {
+    method: 'POST',
+    body: JSON.stringify({ slug, agentId, prompt }),
+    timeoutMs: 15000,
+  });
 }

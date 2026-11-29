@@ -2,9 +2,13 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
+import { designSpecFromGemini, generateGeminiBrief, geminiConfigured, listGeminiModels, testGemini, generateGeminiImage, chatGemini } from './geminiStudio.js';
 import {
   buildAppSpec,
   tryEnrichSpecWithAi,
+  analyzeRequirementPlan,
+  applyDesignPrompt,
+  generateUiPreviewHtml,
   generateWindowsWinFormsCode,
   generateAndroidKotlinProject,
   generateWebAppFiles,
@@ -13,6 +17,19 @@ import {
 const execFileAsync = promisify(execFile);
 
 export const DEFAULT_PROJECTS_DIR = path.resolve(process.cwd(), 'projects');
+
+// LOCAL-ONLY: while building, nothing may reach GitHub (push, gh workflow, gh auth). Set MRT_LOCAL_ONLY=0 to re-enable.
+export const LOCAL_ONLY = process.env.MRT_LOCAL_ONLY !== '0';
+const LOCAL_ONLY_MSG =
+  'Chế độ CHỈ LOCALHOST đang bật: đã ngắt mọi kết nối GitHub (push, Cloud Build, Releases). Build & test hoàn toàn trên máy này.';
+
+function assertGithubAllowed() {
+  if (LOCAL_ONLY) {
+    const err = new Error(LOCAL_ONLY_MSG);
+    err.statusCode = 403;
+    throw err;
+  }
+}
 
 function toSlug(name) {
   const s = (name || 'mrt-app')
@@ -165,13 +182,34 @@ function extractBullets(description) {
   return ['Quản lý dữ liệu trung tâm', 'Đồng bộ thời gian thực', 'Báo cáo & bảo hành SLA'];
 }
 
+async function findAntigravityExecutable() {
+  const localAppData = process.env.LOCALAPPDATA || '';
+  const candidates = [
+    localAppData ? path.join(localAppData, 'Programs', 'Antigravity IDE', 'bin', 'antigravity-ide.cmd') : '',
+    localAppData ? path.join(localAppData, 'Programs', 'Antigravity IDE', 'Antigravity IDE.exe') : '',
+    localAppData ? path.join(localAppData, 'Programs', 'antigravity', 'Antigravity.exe') : '',
+  ].filter(Boolean);
+
+  for (const cand of candidates) {
+    if (await pathExists(cand)) return cand;
+  }
+  for (const cmd of ['antigravity-ide', 'antigravity', 'agy', 'code']) {
+    const chk = await runTool(process.platform === 'win32' ? 'where' : 'which', [cmd], process.cwd(), 5000);
+    if (chk.ok && chk.stdout) {
+      return chk.stdout.split(/\r?\n/)[0].trim();
+    }
+  }
+  return '';
+}
+
 export async function getToolchainStatus(baseDir = DEFAULT_PROJECTS_DIR) {
-  const [gitRes, ghRes, dotnetRes, nodeRes, gradleExe] = await Promise.all([
+  const [gitRes, ghRes, dotnetRes, nodeRes, gradleExe, antigravityExe] = await Promise.all([
     runTool('git', ['--version']),
-    runTool('gh', ['auth', 'status']),
+    LOCAL_ONLY ? Promise.resolve({ ok: false, stdout: '', stderr: '' }) : runTool('gh', ['auth', 'status']),
     runTool('dotnet', ['--version']),
     runTool('node', ['-v']),
     findGradleExecutable(),
+    findAntigravityExecutable(),
   ]);
 
   const localAppData = process.env.LOCALAPPDATA || '';
@@ -197,12 +235,88 @@ export async function getToolchainStatus(baseDir = DEFAULT_PROJECTS_DIR) {
   return {
     projectsDir: path.resolve(baseDir),
     git: { ok: gitRes.ok, version: gitRes.stdout },
-    github: { ok: ghRes.ok && Boolean(githubUser), user: githubUser },
+    localOnly: LOCAL_ONLY,
+    github: { ok: ghRes.ok && Boolean(githubUser), user: githubUser, disabled: LOCAL_ONLY },
     dotnet: { ok: dotnetRes.ok, version: dotnetRes.stdout },
     node: { ok: nodeRes.ok, version: nodeRes.stdout },
     androidSdk: { ok: Boolean(androidSdkPath), path: androidSdkPath },
     gradle: { ok: Boolean(gradleExe), path: gradleExe || '' },
+    antigravity: { ok: Boolean(antigravityExe), path: antigravityExe || '' },
   };
+}
+
+export async function analyzeProjectRequirement({
+  name,
+  description = '',
+  platforms = ['windows', 'android'],
+  warrantyMonths = 24,
+  revisionNote = '',
+  previousBlueprint = null,
+  geminiApiKey = '',
+} = {}) {
+  const cleanName = (name || 'MRT Smart App').trim();
+  const slug = toSlug(cleanName);
+  const blueprint = await analyzeRequirementPlan({
+    name: cleanName,
+    description,
+    platforms,
+    warrantyMonths,
+    revisionNote,
+    previousBlueprint,
+    geminiApiKey,
+  });
+  return {
+    ok: true,
+    slug,
+    blueprint,
+    analyzedAt: blueprint.analyzedAt,
+    logs: [
+      `[AI-ANALYST] ${blueprint.analystAgent.name} (${blueprint.analystAgent.code}) đã phân loại domain: ${blueprint.domainLabel}`,
+      `[AI-PLAN] Đề xuất ${blueprint.programmingDirection.length} hướng lập trình & ${blueprint.uiSpec.screens.length} màn hình UI (v${blueprint.revisionNumber}).`,
+    ],
+  };
+}
+
+function buildProgrammingPlanMarkdown(cleanName, blueprint, platList) {
+  const dirLines = (blueprint?.programmingDirection || []).map((d, i) => `${i + 1}. ${d}`).join('\n');
+  const modLines = (blueprint?.modules || []).map((m) => `- **${m.name}** (${m.owner}): ${m.detail}`).join('\n');
+  const scrLines = (blueprint?.uiSpec?.screens || []).map((s, i) => `${i + 1}. ${s}`).join('\n');
+  const revLines = (blueprint?.revisionHistory || [])
+    .map((r) => `- **v${r.revision}** (${r.at}): ${r.note} — _${r.summary}_`)
+    .join('\n');
+  return (
+    `# Kế hoạch & Hướng Lập Trình — ${cleanName}\n\n` +
+    `- **AI Phân tích**: ${blueprint?.analystAgent?.name || 'Minh Thư'} (${blueprint?.analystAgent?.code || 'AGENT-BA-02'})\n` +
+    `- **Kiến trúc sư**: ${blueprint?.architectAgent?.name || 'Huy Hoàng'} (${blueprint?.architectAgent?.code || 'AGENT-ARC-04'})\n` +
+    `- **UX/UI**: ${blueprint?.uxAgent?.name || 'Quốc Anh'} (${blueprint?.uxAgent?.code || 'AGENT-UX-03'})\n` +
+    `- **Domain**: ${blueprint?.domainLabel || 'General'} (\`${blueprint?.domain || ''}\`)\n` +
+    `- **Nền tảng**: ${platList.join(', ')}\n` +
+    `- **Phiên bản thiết kế**: v${blueprint?.revisionNumber || 1} (Theme: ${blueprint?.uiSpec?.theme || 'dark'})\n\n` +
+    `## Tóm tắt bài toán\n${blueprint?.problemSummary || cleanName}\n\n` +
+    `## Hướng lập trình cụ thể\n${dirLines}\n\n` +
+    `## Module & Phân công AI Agent\n${modLines}\n\n` +
+    `## Màn hình giao diện\n${scrLines}\n\n` +
+    `## Lịch sử chỉnh sửa\n${revLines || '- Khởi tạo v1'}\n`
+  );
+}
+
+function buildHandoffTimelineMarkdown(cleanName, handoffs = []) {
+  const rows =
+    Array.isArray(handoffs) && handoffs.length > 0
+      ? handoffs
+          .map(
+            (h, idx) =>
+              `| ${idx + 1} | ${h.timeStr || h.at || '-'} | ${h.from || '-'} → ${h.to || '-'} | ${h.stage || h.action || '-'} | ${h.durationLabel || '-'} | ${h.status || 'DONE'} |`
+          )
+          .join('\n')
+      : '| 1 | Khởi tạo | Leader MRT → AI Team | Khởi tạo & scaffold | - | DONE |';
+  return (
+    `# Lịch sử Thời gian Bàn giao — ${cleanName}\n\n` +
+    `| # | Thời gian | Bàn giao | Nội dung | Thời lượng | Trạng thái |\n` +
+    `|---|---|---|---|---|---|\n` +
+    rows +
+    '\n'
+  );
 }
 
 export async function scaffoldProject({
@@ -212,6 +326,8 @@ export async function scaffoldProject({
   warrantyMonths = 24,
   slugOverride = null,
   geminiApiKey = '',
+  blueprint = null,
+  handoffs = [],
   baseDir = DEFAULT_PROJECTS_DIR,
 }) {
   const cleanName = (name || 'MRT Smart App').trim();
@@ -223,6 +339,37 @@ export async function scaffoldProject({
   const createdFiles = [];
   const logs = [];
 
+  let existingMeta = null;
+  const metaFilePath = path.join(projectDir, 'project.meta.json');
+  if (await pathExists(metaFilePath)) {
+    try {
+      existingMeta = JSON.parse(await fs.readFile(metaFilePath, 'utf8'));
+    } catch {
+      existingMeta = null;
+    }
+  }
+
+  // A NEW requirement must never inherit the blueprint of an older project that shares the slug.
+  // Revisions pass their evolved blueprint explicitly (reviseProject), so no implicit reuse here.
+  const resolvedBlueprint =
+    blueprint ||
+    (await analyzeRequirementPlan({
+      name: cleanName,
+      description,
+      platforms: platList,
+      warrantyMonths,
+      previousBlueprint: null,
+      geminiApiKey,
+    }));
+
+  const isRevisionRun = Number(resolvedBlueprint.revisionNumber) > 1;
+  if (existingMeta && !isRevisionRun) {
+    // Fresh requirement on a reused slug: clear stale outputs/previews from the old project
+    await fs.rm(path.join(projectDir, 'release'), { recursive: true, force: true });
+    await fs.rm(path.join(projectDir, 'ui-preview'), { recursive: true, force: true });
+    existingMeta = null;
+  }
+
   const preliminarySpec = buildAppSpec({
     name: cleanName,
     slug,
@@ -231,6 +378,7 @@ export async function scaffoldProject({
     description,
     platforms: platList,
     warrantyMonths,
+    blueprint: resolvedBlueprint,
   });
   const aiSpec = await tryEnrichSpecWithAi({
     name: cleanName,
@@ -247,10 +395,11 @@ export async function scaffoldProject({
     platforms: platList,
     warrantyMonths,
     aiSpec,
+    blueprint: resolvedBlueprint,
   });
   const bullets = spec.bullets;
   logs.push(
-    `[SPEC] Phân loại ứng dụng: ${spec.domainLabel} (${spec.domain})${aiSpec ? ' + AI Gemini Spec' : ''}`
+    `[SPEC] Phân loại ứng dụng: ${spec.domainLabel} (${spec.domain}) • v${resolvedBlueprint.revisionNumber || 1}${aiSpec ? ' + AI Gemini Spec' : ''}`
   );
 
   await fs.mkdir(projectDir, { recursive: true });
@@ -263,7 +412,7 @@ export async function scaffoldProject({
     createdFiles.push(relPath);
   };
 
-  // 1. Core Docs & Antigravity IDE Brief
+  // 1. Core Docs, Interactive UI Preview & Antigravity IDE Brief
   await writeProjFile(
     '.gitignore',
     `bin/\nobj/\nrelease/\nnode_modules/\n.gradle/\nbuild/\n*.user\n`
@@ -293,15 +442,28 @@ export async function scaffoldProject({
     `# Kiến trúc Hệ thống — ${cleanName}\n\n` +
       `- **Windows**: C# .NET 10 WinForms Desktop (\`windows/${safeId}.csproj\`)\n` +
       `- **Web**: HTML5 / CSS3 / ES Module (\`web/\`)\n` +
-      `- **Android**: Kotlin + Jetpack Compose (\`android/\`)\n` +
+      `- **Android**: Kotlin (\`android/\`)\n` +
+      `- **Live UI Preview**: \`ui-preview/index.html\`\n` +
       `- **Đóng gói phát hành**: \`release/\`\n`
   );
 
+  await writeProjFile('docs/PROGRAMMING_PLAN.md', buildProgrammingPlanMarkdown(cleanName, resolvedBlueprint, platList));
+  await writeProjFile('docs/HANDOFF_TIMELINE.md', buildHandoffTimelineMarkdown(cleanName, handoffs));
+
+  const uiPreviewHtml = generateUiPreviewHtml(spec, resolvedBlueprint);
+  await writeProjFile('ui-preview/index.html', uiPreviewHtml);
+  logs.push(`[UI-PREVIEW] Đã dựng giao diện tương tác trực tiếp (v${resolvedBlueprint.revisionNumber || 1}) tại ui-preview/index.html`);
+
+  const directionPromptList = (resolvedBlueprint.programmingDirection || []).map((d, i) => `${i + 1}. ${d}`).join('\n');
   await writeProjFile(
     'ANTIGRAVITY_BRIEF.md',
     `# Antigravity Development Brief — ${cleanName}\n\n` +
-      `Mở thư mục \`${projectDir}\` trong **Antigravity** và dùng prompt sau để phát triển sâu thêm:\n\n` +
-      `> Hãy đọc \`docs/SRS.md\` và mã nguồn hiện có trong thư mục này, sau đó mở rộng đầy đủ giao diện, cơ sở dữ liệu cục bộ và kiểm thử tự động cho các nền tảng: ${platList.join(', ')}.\n`
+      `Mở thư mục \`${projectDir}\` trong **Antigravity IDE** và dùng prompt sau để tiếp tục code sâu hơn:\n\n` +
+      `> Hãy đọc \`docs/PROGRAMMING_PLAN.md\`, \`docs/SRS.md\` và mã nguồn hiện có trong thư mục này (${platList.join(', ')}). ` +
+      `Giao diện đã được chốt ở phiên bản v${resolvedBlueprint.revisionNumber || 1} (tham chiếu \`ui-preview/index.html\`). ` +
+      `Hãy tiếp tục hoàn thiện nghiệp vụ, lưu trữ dữ liệu cục bộ và kiểm thử tự động.\n\n` +
+      `## Hướng lập trình đã phân tích\n${directionPromptList}\n` +
+      directivesSection(resolvedBlueprint)
   );
 
   // 2. Real Windows C# .NET 10 WinForms App (Full Domain Implementation + Single-File Publish)
@@ -420,7 +582,23 @@ android {
 `
     );
     await writeProjFile('android/app/src/main/res/values/strings.xml', androidFiles.stringsXml);
-    await writeProjFile('android/app/src/main/AndroidManifest.xml', androidFiles.manifestXml);
+    // An app icon created in Studio (Gemini image) is packaged into the real Android build.
+    let manifestXml = androidFiles.manifestXml;
+    const iconRel = resolvedBlueprint.uiSpec?.appIcon;
+    if (iconRel && /^assets\/icon-[a-z0-9]+\.(png|jpg|webp)$/.test(iconRel)) {
+      const iconSrc = path.join(projectDir, 'ui-preview', iconRel);
+      if (await pathExists(iconSrc)) {
+        const drawableDir = path.join(projectDir, 'android/app/src/main/res/drawable');
+        await fs.mkdir(drawableDir, { recursive: true });
+        for (const e of ['png', 'jpg', 'webp']) await fs.rm(path.join(drawableDir, `ic_launcher.${e}`), { force: true });
+        const ext = iconRel.split('.').pop();
+        await fs.copyFile(iconSrc, path.join(drawableDir, `ic_launcher.${ext}`));
+        createdFiles.push(`android/app/src/main/res/drawable/ic_launcher.${ext}`);
+        manifestXml = manifestXml.replace('<application ', '<application android:icon="@drawable/ic_launcher" ');
+        logs.push('[ANDROID] Đã đóng gói icon ứng dụng từ ảnh Gemini.');
+      }
+    }
+    await writeProjFile('android/app/src/main/AndroidManifest.xml', manifestXml);
     await writeProjFile(`android/app/src/main/java/com/mrtsofthub/${pkgSlug}/MainActivity.kt`, androidFiles.mainActivityKt);
     if (tools.androidSdk.ok) {
       const sdkEsc = tools.androidSdk.path.replace(/\\/g, '\\\\');
@@ -457,10 +635,19 @@ struct ${safeId}App: App {
     platforms: platList,
     description: description || cleanName,
     warrantyMonths: Number(warrantyMonths) || 24,
-    createdAt: new Date().toISOString(),
-    lastBuildAt: null,
-    outputs: [],
-    githubUrl: null,
+    createdAt: existingMeta?.createdAt || new Date().toISOString(),
+    lastBuildAt: existingMeta?.lastBuildAt || null,
+    outputs: existingMeta?.outputs || [],
+    githubUrl: existingMeta?.githubUrl || null,
+    previewUrl: `/preview/${slug}/`,
+    blueprint: resolvedBlueprint,
+    workflow: {
+      status: 'scaffolded',
+      revision: resolvedBlueprint.revisionNumber || 1,
+      handoffs: Array.isArray(handoffs) && handoffs.length > 0 ? handoffs : existingMeta?.workflow?.handoffs || [],
+      approvedAt: existingMeta?.workflow?.approvedAt || null,
+      codeRoomDeliveredAt: existingMeta?.workflow?.codeRoomDeliveredAt || null,
+    },
   };
   await writeProjFile('project.meta.json', JSON.stringify(meta, null, 2));
 
@@ -480,6 +667,8 @@ struct ${safeId}App: App {
     slug,
     projectDir,
     filesCreated: createdFiles,
+    previewUrl: `/preview/${slug}/`,
+    blueprint: resolvedBlueprint,
     meta,
     logs,
   };
@@ -646,6 +835,12 @@ export async function buildProject({ slug, baseDir = DEFAULT_PROJECTS_DIR }) {
 
   meta.lastBuildAt = new Date().toISOString();
   meta.outputs = enrichedOutputs;
+  meta.previewUrl = `/preview/${cleanSlug}/`;
+  meta.workflow = {
+    ...(meta.workflow || {}),
+    status: overallOk ? 'awaiting_review' : 'build_error',
+    lastBuildAt: meta.lastBuildAt,
+  };
   await fs.writeFile(metaPath, JSON.stringify(meta, null, 2), 'utf8');
 
   await fs.writeFile(
@@ -666,6 +861,8 @@ export async function buildProject({ slug, baseDir = DEFAULT_PROJECTS_DIR }) {
     slug: cleanSlug,
     projectDir,
     releaseDir,
+    previewUrl: `/preview/${cleanSlug}/`,
+    blueprint: meta.blueprint || null,
     outputs: enrichedOutputs,
     logs,
     meta,
@@ -678,6 +875,7 @@ export async function pushProjectToGithub({
   visibility = 'private',
   repoName = null,
 }) {
+  assertGithubAllowed();
   const { target: projectDir, slug: cleanSlug } = resolveProjectDir(slug, baseDir);
   const metaPath = path.join(projectDir, 'project.meta.json');
   if (!(await pathExists(metaPath))) {
@@ -921,6 +1119,7 @@ export async function dispatchCloudBuildViaGh({
   warrantyMonths = 24,
   buildId = '',
 } = {}) {
+  assertGithubAllowed();
   const cleanRepo = String(repo || '')
     .trim()
     .replace(/^https?:\/\/github\.com\//i, '')
@@ -1001,4 +1200,719 @@ export async function dispatchCloudBuildViaGh({
     slug: cleanSlug,
     buildId: cleanBuildId,
   };
+}
+
+async function collectProjectCodeFiles(projectDir, meta = {}) {
+  const pkgSlug = String(meta.slug || path.basename(projectDir)).replace(/[^a-z0-9]/g, '').slice(0, 20) || 'mrtapp';
+  const candidates = [
+    { rel: 'ui-preview/index.html', platform: 'ui', language: 'html' },
+    { rel: `android/app/src/main/java/com/mrtsofthub/${pkgSlug}/MainActivity.kt`, platform: 'android', language: 'kotlin' },
+    { rel: 'windows/MainForm.cs', platform: 'windows', language: 'csharp' },
+    { rel: 'windows/Program.cs', platform: 'windows', language: 'csharp' },
+    { rel: 'web/index.html', platform: 'web', language: 'html' },
+    { rel: 'web/app.js', platform: 'web', language: 'javascript' },
+    { rel: 'docs/PROGRAMMING_PLAN.md', platform: 'docs', language: 'markdown' },
+    { rel: 'docs/LEADER_HANDOFF.md', platform: 'docs', language: 'markdown' },
+    { rel: 'ANTIGRAVITY_BRIEF.md', platform: 'docs', language: 'markdown' },
+  ];
+
+  const files = [];
+  for (const item of candidates) {
+    const full = path.join(projectDir, item.rel);
+    if (!(await pathExists(full))) continue;
+    try {
+      const raw = await fs.readFile(full, 'utf8');
+      const capped = raw.length > 16000 ? raw.slice(0, 16000) + '\n// ... (truncated for preview)' : raw;
+      const lines = raw.split(/\r?\n/);
+      const excerpt = lines.slice(0, 24).join('\n');
+      files.push({
+        path: item.rel,
+        platform: item.platform,
+        language: item.language,
+        lineCount: lines.length,
+        excerpt,
+        content: capped,
+      });
+    } catch {
+      // Ignore unreadable file
+    }
+  }
+  return files;
+}
+
+export async function getProjectCodeBundle({ slug, baseDir = DEFAULT_PROJECTS_DIR }) {
+  const { target: projectDir, slug: cleanSlug } = resolveProjectDir(slug, baseDir);
+  const metaPath = path.join(projectDir, 'project.meta.json');
+  if (!(await pathExists(metaPath))) {
+    throw new Error(`Không tìm thấy dự án "${cleanSlug}" trong ${projectDir}`);
+  }
+  const meta = JSON.parse(await fs.readFile(metaPath, 'utf8'));
+
+  // Ensure legacy projects also have a live UI preview on demand
+  const previewPath = path.join(projectDir, 'ui-preview', 'index.html');
+  if (!(await pathExists(previewPath))) {
+    const bp =
+      meta.blueprint ||
+      (await analyzeRequirementPlan({
+        name: meta.name,
+        description: meta.description || meta.name,
+        platforms: meta.platforms || ['android', 'windows'],
+        warrantyMonths: meta.warrantyMonths || 24,
+      }));
+    const spec = buildAppSpec({
+      name: meta.name,
+      slug: cleanSlug,
+      safeId: meta.safeId || toSafeIdentifier(cleanSlug),
+      pkgSlug: cleanSlug.replace(/[^a-z0-9]/g, '').slice(0, 20) || 'mrtapp',
+      description: meta.description || meta.name,
+      platforms: meta.platforms || ['android', 'windows'],
+      warrantyMonths: meta.warrantyMonths || 24,
+      blueprint: bp,
+    });
+    await fs.mkdir(path.join(projectDir, 'ui-preview'), { recursive: true });
+    await fs.writeFile(previewPath, generateUiPreviewHtml(spec, bp), 'utf8');
+    meta.blueprint = bp;
+    meta.previewUrl = `/preview/${cleanSlug}/`;
+    await fs.writeFile(metaPath, JSON.stringify(meta, null, 2), 'utf8');
+  }
+
+  const files = await collectProjectCodeFiles(projectDir, meta);
+  return {
+    ok: true,
+    slug: cleanSlug,
+    projectDir,
+    previewUrl: `/preview/${cleanSlug}/`,
+    blueprint: meta.blueprint || null,
+    meta,
+    files,
+  };
+}
+
+export async function reviseProject({
+  slug,
+  feedback = '',
+  geminiApiKey = '',
+  handoffs = [],
+  baseDir = DEFAULT_PROJECTS_DIR,
+}) {
+  const cleanFeedback = String(feedback || '').trim();
+  if (!cleanFeedback) {
+    throw new Error('Vui lòng nhập nội dung góp ý để AI Agent chỉnh sửa.');
+  }
+
+  const { target: projectDir, slug: cleanSlug } = resolveProjectDir(slug, baseDir);
+  const metaPath = path.join(projectDir, 'project.meta.json');
+  if (!(await pathExists(metaPath))) {
+    throw new Error(`Không tìm thấy dự án "${cleanSlug}" trong ${projectDir}`);
+  }
+  const meta = JSON.parse(await fs.readFile(metaPath, 'utf8'));
+  const prevBp = meta.blueprint || null;
+
+  let nextBlueprint;
+  if (cleanFeedback === SYNC_DESIGN_TOKEN && prevBp) {
+    // Push the latest live design edits + agent directives into the real source code and rebuild.
+    const rev = (Number(prevBp.revisionNumber) || 1) + 1;
+    const summary = 'Đồng bộ thiết kế mới nhất & chỉ thị của các AI Agent vào mã nguồn';
+    nextBlueprint = {
+      ...prevBp,
+      revisionNumber: rev,
+      revision: rev,
+      revisionSummary: summary,
+      revisedByAgents: ['AGENT-UX-03 Quốc Anh (UX/UI)', 'AGENT-AND-10 Phúc Thịnh (Android)', 'AGENT-WIN-11 Bảo Long (Windows)'],
+      revisionHistory: [
+        ...(prevBp.revisionHistory || []),
+        { revision: rev, at: new Date().toISOString(), note: summary, summary, agents: ['Quốc Anh', 'Phúc Thịnh', 'Bảo Long'] },
+      ],
+    };
+  } else {
+    nextBlueprint = await analyzeRequirementPlan({
+      name: meta.name,
+      description: meta.description || meta.name,
+      platforms: meta.platforms || ['android', 'windows'],
+      warrantyMonths: meta.warrantyMonths || 24,
+      revisionNote: cleanFeedback,
+      previousBlueprint: prevBp,
+      geminiApiKey,
+    });
+    // Never lose what the user told individual agents.
+    nextBlueprint.agentDirectives = prevBp?.agentDirectives || [];
+    const directiveLines = (prevBp?.agentDirectives || []).map((d) => `[Chỉ thị ${d.agent} • ${d.role}] ${d.prompt}`);
+    nextBlueprint.programmingDirection = [...(nextBlueprint.programmingDirection || []), ...directiveLines].slice(-20);
+    nextBlueprint.requirementTrace = [
+      ...(nextBlueprint.requirementTrace || []),
+      ...(prevBp?.requirementTrace || []).filter((r) => String(r.id).startsWith('ba-')),
+    ];
+  }
+
+  const revEntry =
+    `\n## Phiên bản v${nextBlueprint.revisionNumber} — ${new Date().toISOString()}\n` +
+    `- **Yêu cầu chỉnh sửa**: ${cleanFeedback}\n` +
+    `- **AI Agent thực hiện**: ${(nextBlueprint.revisedByAgents || []).join(', ')}\n` +
+    `- **Thay đổi áp dụng**: ${nextBlueprint.revisionSummary}\n`;
+  await fs.mkdir(path.join(projectDir, 'docs'), { recursive: true });
+  await fs.appendFile(path.join(projectDir, 'docs', 'REVISION_LOG.md'), revEntry, 'utf8');
+
+  const mergedHandoffs =
+    Array.isArray(handoffs) && handoffs.length > 0 ? handoffs : meta.workflow?.handoffs || [];
+
+  const scaf = await scaffoldProject({
+    name: meta.name,
+    platforms: meta.platforms || ['android', 'windows'],
+    description: meta.description || meta.name,
+    warrantyMonths: meta.warrantyMonths || 24,
+    slugOverride: cleanSlug,
+    geminiApiKey,
+    blueprint: nextBlueprint,
+    handoffs: mergedHandoffs,
+    baseDir,
+  });
+
+  const buildRes = await buildProject({ slug: cleanSlug, baseDir });
+  const files = await collectProjectCodeFiles(projectDir, buildRes.meta);
+
+  return {
+    ok: buildRes.ok,
+    slug: cleanSlug,
+    projectDir,
+    blueprint: nextBlueprint,
+    buildResult: buildRes,
+    previewUrl: `/preview/${cleanSlug}/?rev=${nextBlueprint.revisionNumber}&t=${Date.now()}`,
+    files,
+    logs: [
+      `[AI-REVISE] Đã áp dụng chỉnh sửa v${nextBlueprint.revisionNumber}: ${nextBlueprint.revisionSummary}`,
+      ...(scaf.logs || []),
+      ...(buildRes.logs || []),
+    ],
+    meta: buildRes.meta,
+  };
+}
+
+export async function consolidateToCodeRoom({
+  slug,
+  handoffs = [],
+  baseDir = DEFAULT_PROJECTS_DIR,
+}) {
+  const { target: projectDir, slug: cleanSlug } = resolveProjectDir(slug, baseDir);
+  const metaPath = path.join(projectDir, 'project.meta.json');
+  if (!(await pathExists(metaPath))) {
+    throw new Error(`Không tìm thấy dự án "${cleanSlug}" trong ${projectDir}`);
+  }
+  const meta = JSON.parse(await fs.readFile(metaPath, 'utf8'));
+  const blueprint = meta.blueprint || {};
+  const files = await collectProjectCodeFiles(projectDir, meta);
+  const nowIso = new Date().toISOString();
+  const rev = Number(blueprint.revisionNumber || meta.workflow?.revision || 1);
+
+  const antigravityPrompt =
+    `Hãy đọc docs/LEADER_HANDOFF.md, docs/PROGRAMMING_PLAN.md và mã nguồn trong "${projectDir}". ` +
+    `Dự án "${meta.name}" (v${rev}) đã được nghiệm thu giao diện & đóng gói cho ${(meta.platforms || []).join(', ')}. ` +
+    `Tiếp tục phát triển chi tiết nghiệp vụ, kết nối dữ liệu và hoàn thiện test tự động trong Phòng Code.`;
+
+  const bundle = {
+    projectName: meta.name,
+    slug: cleanSlug,
+    domain: meta.domain,
+    domainLabel: meta.domainLabel,
+    revision: rev,
+    approvedAt: nowIso,
+    previewUrl: `/preview/${cleanSlug}/`,
+    theme: blueprint.uiSpec?.theme || 'dark',
+    accentColor: blueprint.uiSpec?.accentColor || '#38bdf8',
+    programmingDirection: blueprint.programmingDirection || [],
+    uiScreens: blueprint.uiSpec?.screens || [],
+    outputs: meta.outputs || [],
+    files: files.map((f) => ({
+      path: f.path,
+      platform: f.platform,
+      language: f.language,
+      lineCount: f.lineCount,
+      excerpt: f.excerpt,
+    })),
+    antigravityPrompt,
+  };
+
+  await fs.mkdir(path.join(projectDir, 'docs'), { recursive: true });
+  await fs.writeFile(
+    path.join(projectDir, 'docs', 'CODE_ROOM_BUNDLE.json'),
+    JSON.stringify(bundle, null, 2),
+    'utf8'
+  );
+
+  const leaderHandoffMd =
+    `# Hồ Sơ Tổng Hợp Leader MRT → Phòng Code\n\n` +
+    `- **Dự án**: ${meta.name} (\`${cleanSlug}\`)\n` +
+    `- **Phiên bản nghiệm thu**: v${rev}\n` +
+    `- **Thời gian bàn giao vào Phòng Code**: ${nowIso}\n` +
+    `- **Giao diện đã duyệt**: \`ui-preview/index.html\` (${bundle.theme}, accent ${bundle.accentColor})\n\n` +
+    `## Hướng lập trình đã chốt\n` +
+    `${(bundle.programmingDirection || []).map((d, i) => `${i + 1}. ${d}`).join('\n')}\n\n` +
+    `## Tệp mã nguồn bàn giao cho Phòng Code\n` +
+    `${files.map((f) => `- \`${f.path}\` (${f.platform.toUpperCase()}, ${f.lineCount} dòng)`).join('\n')}\n\n` +
+    `## Prompt tiếp tục code trên Antigravity\n> ${antigravityPrompt}\n`;
+  await fs.writeFile(path.join(projectDir, 'docs', 'LEADER_HANDOFF.md'), leaderHandoffMd, 'utf8');
+
+  if (Array.isArray(handoffs) && handoffs.length > 0) {
+    await fs.writeFile(
+      path.join(projectDir, 'docs', 'HANDOFF_TIMELINE.md'),
+      buildHandoffTimelineMarkdown(meta.name, handoffs),
+      'utf8'
+    );
+  }
+
+  await fs.writeFile(
+    path.join(projectDir, 'ANTIGRAVITY_BRIEF.md'),
+    `# Antigravity Development Brief — ${meta.name} (Đã nghiệm thu v${rev})\n\n` +
+      `Leader MRT đã tổng hợp giao diện & mã nguồn vào **Phòng Code** lúc ${nowIso}.\n\n` +
+      `## Prompt tiếp tục code trên Antigravity\n\n> ${antigravityPrompt}\n`,
+    'utf8'
+  );
+
+  meta.workflow = {
+    ...(meta.workflow || {}),
+    status: 'code_room_ready',
+    revision: rev,
+    approvedAt: nowIso,
+    codeRoomDeliveredAt: nowIso,
+    handoffs: Array.isArray(handoffs) && handoffs.length > 0 ? handoffs : meta.workflow?.handoffs || [],
+  };
+  await fs.writeFile(metaPath, JSON.stringify(meta, null, 2), 'utf8');
+
+  if (await pathExists(path.join(projectDir, '.git'))) {
+    await runTool('git', ['add', '-A'], projectDir);
+    const st = await runTool('git', ['status', '--porcelain'], projectDir);
+    if (st.stdout) {
+      await runTool('git', ['commit', '-m', `chore: Leader MRT tổng hợp v${rev} vào Phòng Code`], projectDir);
+    }
+  }
+
+  return {
+    ok: true,
+    slug: cleanSlug,
+    projectDir,
+    bundle,
+    antigravityPrompt,
+    files,
+    meta,
+    logs: [
+      `[LEADER-MRT] Đã tổng hợp giao diện v${rev} + ${files.length} tệp mã nguồn vào Phòng Code.`,
+      `[CODE-ROOM] Đã lưu docs/LEADER_HANDOFF.md & docs/CODE_ROOM_BUNDLE.json.`,
+    ],
+  };
+}
+
+export async function openProjectInAntigravity({ slug, baseDir = DEFAULT_PROJECTS_DIR }) {
+  const { target: projectDir, slug: cleanSlug } = resolveProjectDir(slug, baseDir);
+  if (!(await pathExists(projectDir))) {
+    throw new Error(`Thư mục dự án "${cleanSlug}" chưa tồn tại.`);
+  }
+
+  let meta = {};
+  const metaPath = path.join(projectDir, 'project.meta.json');
+  if (await pathExists(metaPath)) {
+    try {
+      meta = JSON.parse(await fs.readFile(metaPath, 'utf8'));
+    } catch {
+      meta = {};
+    }
+  }
+
+  const antigravityPrompt =
+    `Hãy mở thư mục "${projectDir}", đọc docs/LEADER_HANDOFF.md và docs/PROGRAMMING_PLAN.md, sau đó tiếp tục phát triển mã nguồn cho "${meta.name || cleanSlug}" trên các nền tảng ${(meta.platforms || ['android', 'windows']).join(', ')}.`;
+
+  const exe = await findAntigravityExecutable();
+  if (!exe) {
+    return {
+      ok: true,
+      launched: false,
+      executable: '',
+      projectDir,
+      antigravityPrompt,
+      message: 'Không tìm thấy CLI/App Antigravity IDE trên máy — hãy mở thư mục dự án thủ công và dán prompt.',
+    };
+  }
+
+  try {
+    const isWinCmd = process.platform === 'win32' && /\.(bat|cmd)$/i.test(exe);
+    const spawnCmd = isWinCmd ? 'cmd.exe' : exe;
+    const spawnArgs = isWinCmd ? ['/c', exe, projectDir] : [projectDir];
+    const child = spawn(spawnCmd, spawnArgs, {
+      cwd: projectDir,
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: false,
+    });
+    child.unref();
+    return {
+      ok: true,
+      launched: true,
+      executable: exe,
+      projectDir,
+      antigravityPrompt,
+      message: `Đã mở dự án "${meta.name || cleanSlug}" trong Antigravity IDE (${path.basename(exe)})!`,
+    };
+  } catch (err) {
+    return {
+      ok: true,
+      launched: false,
+      executable: exe,
+      projectDir,
+      antigravityPrompt,
+      message: `Không thể khởi chạy tự động Antigravity (${err.message}) — đã chuẩn bị sẵn prompt để copy.`,
+    };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Per-agent prompts (Xưởng Thật): every AI agent can receive its own customisation prompt.
+// The UX/UI agent (Quốc Anh) applies it live to the interactive design preview.
+// Other agents record a directive that flows into the programming plan and the Antigravity brief.
+// ---------------------------------------------------------------------------
+export const AGENT_ROSTER = {
+  'AGENT-BA-02': { name: 'Minh Thư', role: 'Business Analyst', station: 1 },
+  'AGENT-ARC-04': { name: 'Huy Hoàng', role: 'Solution Architect', station: 3 },
+  'AGENT-UX-03': { name: 'Quốc Anh', role: 'UX/UI Designer', station: 2 },
+  'AGENT-TL-05': { name: 'Tuấn Kiệt', role: 'Tech Lead', station: 4 },
+  'AGENT-AND-10': { name: 'Phúc Thịnh', role: 'Android Lead', station: 9 },
+  'AGENT-WIN-11': { name: 'Bảo Long', role: 'Windows Lead', station: 10 },
+  'AGENT-BE-12': { name: 'Linh Trần', role: 'Backend / Core', station: 11 },
+  'AGENT-QA-13': { name: 'Khang Đỗ', role: 'QA Lead', station: 12 },
+};
+
+const DIRECTIVES_MARKER = '\n## Chỉ thị bổ sung từ AI Agent';
+const SYNC_DESIGN_TOKEN = '__SYNC_DESIGN__';
+
+function directivesSection(bp) {
+  const list = bp?.agentDirectives || [];
+  if (!list.length) return '';
+  const lines = list
+    .map((d, i) => `${i + 1}. **${d.agent}** (${d.role}) — ${d.prompt}${d.changes?.length ? `\n   - ${d.changes.join('\n   - ')}` : ''}`)
+    .join('\n');
+  return `${DIRECTIVES_MARKER}\nCác chỉ thị dưới đây do người dùng giao riêng cho từng AI Agent; hãy tuân thủ khi tiếp tục code:\n\n${lines}\n`;
+}
+
+function badRequest(msg) {
+  const err = new Error(msg);
+  err.statusCode = 400;
+  return err;
+}
+
+export async function applyAgentPrompt({ slug, agentId, prompt, parseText = '', maxLen = 600, mutate = null, skipParse = false, baseDir = DEFAULT_PROJECTS_DIR }) {
+  const clean = String(prompt || '').trim().slice(0, maxLen);
+  if (!clean) throw badRequest('Prompt trống — hãy nhập yêu cầu cho AI Agent.');
+  const agent = AGENT_ROSTER[agentId];
+  if (!agent) throw badRequest(`AI Agent không tồn tại: ${agentId}`);
+
+  const { target: projectDir, slug: cleanSlug } = resolveProjectDir(slug, baseDir);
+  const metaPath = path.join(projectDir, 'project.meta.json');
+  if (!(await pathExists(metaPath))) throw new Error(`Không tìm thấy dự án "${cleanSlug}".`);
+  const meta = JSON.parse(await fs.readFile(metaPath, 'utf8'));
+  const bp = meta.blueprint;
+  if (!bp) throw new Error('Dự án chưa có bản phân tích AI — hãy chạy quy trình trước.');
+
+  const platList = Array.isArray(meta.platforms) && meta.platforms.length ? meta.platforms : ['android', 'windows'];
+  const entry = {
+    at: new Date().toISOString(),
+    agentId,
+    agent: agent.name,
+    role: agent.role,
+    prompt: clean,
+    changes: [],
+  };
+
+  if (agentId === 'AGENT-UX-03') {
+    if (!skipParse) {
+      const r = applyDesignPrompt(String(parseText || clean).slice(0, 8000), bp, platList);
+      bp.uiSpec = r.uiSpec;
+      entry.changes = r.changesApplied;
+    }
+    bp.theme = bp.uiSpec.theme;
+    bp.accentColor = bp.uiSpec.accentColor;
+  } else if (agentId === 'AGENT-BA-02') {
+    meta.description = `${meta.description} | ${clean}`.slice(0, 1500);
+    bp.requirementTrace = [
+      ...(bp.requirementTrace || []),
+      { id: `ba-${Date.now().toString(36)}`, label: clean, screen: 'Chờ đội phát triển triển khai' },
+    ];
+    entry.changes = ['Bổ sung yêu cầu nghiệp vụ vào đặc tả và ma trận truy vết'];
+  } else {
+    entry.changes = [`Ghi nhận chỉ thị cho ${agent.name} (${agent.role}) vào kế hoạch lập trình và brief Antigravity`];
+  }
+
+  if (typeof mutate === 'function') mutate(bp, entry);
+  bp.agentDirectives = [...(bp.agentDirectives || []), entry].slice(-40);
+  const dirLine = `[Chỉ thị ${agent.name} • ${agent.role}] ${clean}`;
+  bp.programmingDirection = [...(bp.programmingDirection || []), dirLine].slice(-20);
+
+  // Rebuild the live design preview with the (possibly) evolved design spec
+  const spec = buildAppSpec({
+    name: meta.name,
+    slug: meta.slug || cleanSlug,
+    safeId: meta.safeId || toSafeIdentifier(cleanSlug),
+    pkgSlug: cleanSlug.replace(/[^a-z0-9]/g, '').slice(0, 20) || 'mrtapp',
+    description: meta.description,
+    platforms: platList,
+    warrantyMonths: meta.warrantyMonths,
+    blueprint: bp,
+  });
+  // The product type was decided by the analyst; later prompts must not flip it.
+  spec.domain = bp.domain || spec.domain;
+  spec.domainLabel = bp.domainLabel || spec.domainLabel;
+
+  const html = generateUiPreviewHtml(spec, bp);
+  await fs.mkdir(path.join(projectDir, 'ui-preview'), { recursive: true });
+  await fs.writeFile(path.join(projectDir, 'ui-preview', 'index.html'), html, 'utf8');
+  await fs.mkdir(path.join(projectDir, 'docs'), { recursive: true });
+  await fs.writeFile(
+    path.join(projectDir, 'docs', 'PROGRAMMING_PLAN.md'),
+    buildProgrammingPlanMarkdown(meta.name, bp, platList),
+    'utf8'
+  );
+
+  // Keep the Antigravity brief in sync: it must carry every agent directive forward.
+  const briefPath = path.join(projectDir, 'ANTIGRAVITY_BRIEF.md');
+  let brief = (await pathExists(briefPath)) ? await fs.readFile(briefPath, 'utf8') : `# Antigravity Development Brief — ${meta.name}\n`;
+  const cut = brief.indexOf(DIRECTIVES_MARKER);
+  if (cut >= 0) brief = brief.slice(0, cut);
+  brief = `${brief.trimEnd()}\n${directivesSection(bp)}`;
+  await fs.writeFile(briefPath, brief, 'utf8');
+
+  meta.blueprint = bp;
+  meta.previewUrl = `/preview/${cleanSlug}/`;
+  await fs.writeFile(metaPath, JSON.stringify(meta, null, 2), 'utf8');
+
+  return {
+    ok: true,
+    slug: cleanSlug,
+    agentId,
+    agent: agent.name,
+    entry,
+    changes: entry.changes,
+    blueprint: bp,
+    previewHtml: html,
+    previewUrl: `/preview/${cleanSlug}/`,
+    meta,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Studio page: build from a typed prompt or from a brief pasted from another AI.
+// ---------------------------------------------------------------------------
+const VALID_PLATFORMS = ['android', 'windows', 'web', 'ios'];
+
+export async function applyStudioPrompt({
+  mode = 'design',
+  slug = '',
+  name = '',
+  platforms = ['android', 'windows'],
+  prompt = '',
+  agentId = 'AGENT-UX-03',
+  warrantyMonths = 24,
+  geminiApiKey = '',
+  baseDir = DEFAULT_PROJECTS_DIR,
+}) {
+  const text = String(prompt || '').trim().slice(0, 8000);
+  if (!text) throw badRequest('Prompt trống — hãy gõ hoặc dán prompt vào Studio.');
+  const collapsed = text.replace(/\s+/g, ' ').slice(0, 1500);
+
+  if (mode === 'new') {
+    const firstLine = text.split(/\r?\n/).map((s) => s.trim()).find(Boolean) || 'Ứng dụng từ Studio';
+    const cleanName = (String(name || '').trim() || firstLine.replace(/^[#>*\-\s]+/, '').slice(0, 60)).trim() || 'MRT Studio App';
+    const plats = (Array.isArray(platforms) ? platforms : []).filter((p) => VALID_PLATFORMS.includes(p));
+    const platList = plats.length ? plats : ['android', 'windows'];
+    const bp = await analyzeRequirementPlan({
+      name: cleanName,
+      description: collapsed,
+      platforms: platList,
+      warrantyMonths,
+      geminiApiKey,
+    });
+    // Design hints written inside the brief (colours, theme, corners, key size) are applied from the start.
+    const d = applyDesignPrompt(text, bp, platList);
+    const hasDesign = d.changesApplied.some((c) => !c.startsWith('Ghi nhận yêu cầu tùy biến'));
+    if (hasDesign) bp.uiSpec = d.uiSpec;
+    const scaf = await scaffoldProject({
+      name: cleanName,
+      description: collapsed,
+      platforms: platList,
+      warrantyMonths,
+      blueprint: bp,
+      baseDir,
+    });
+    const html = await fs.readFile(path.join(scaf.projectDir, 'ui-preview', 'index.html'), 'utf8');
+    return {
+      ok: true,
+      mode,
+      slug: scaf.slug,
+      blueprint: scaf.blueprint,
+      previewHtml: html,
+      previewUrl: scaf.previewUrl,
+      meta: scaf.meta,
+      changes: [
+        `Tạo dự án "${cleanName}" từ prompt (${text.length} ký tự) • ${bp.domainLabel}`,
+        `Phân tích ${bp.uiSpec.screens.length} màn hình: ${bp.uiSpec.screens.join(' • ')}`,
+        ...(hasDesign ? d.changesApplied : []),
+      ],
+    };
+  }
+
+  if (!slug) throw badRequest('Chưa chọn dự án — hãy chọn dự án hoặc dùng "Tạo app mới từ prompt".');
+
+  if (mode === 'design') {
+    return applyAgentPrompt({ slug, agentId: 'AGENT-UX-03', prompt: text, parseText: text, maxLen: 1200, baseDir });
+  }
+  if (mode === 'agent') {
+    return applyAgentPrompt({ slug, agentId, prompt: text, parseText: text, maxLen: 1200, baseDir });
+  }
+  if (mode !== 'requirements') throw badRequest(`Chế độ Studio không hợp lệ: ${mode}`);
+
+  // mode === 'requirements': the pasted brief replaces the requirements; the approved design is kept.
+  const { target: projectDir, slug: cleanSlug } = resolveProjectDir(slug, baseDir);
+  const metaPath = path.join(projectDir, 'project.meta.json');
+  if (!(await pathExists(metaPath))) throw new Error(`Không tìm thấy dự án "${cleanSlug}".`);
+  const meta = JSON.parse(await fs.readFile(metaPath, 'utf8'));
+  const prev = meta.blueprint || {};
+  const platList = Array.isArray(meta.platforms) && meta.platforms.length ? meta.platforms : ['android', 'windows'];
+  const bp = await analyzeRequirementPlan({
+    name: meta.name,
+    description: collapsed,
+    platforms: platList,
+    warrantyMonths: meta.warrantyMonths || 24,
+    geminiApiKey,
+  });
+  const keep = prev.uiSpec || {};
+  bp.uiSpec = {
+    ...bp.uiSpec,
+    theme: keep.theme || bp.uiSpec.theme,
+    accentColor: keep.accentColor || bp.uiSpec.accentColor,
+    layoutMode: keep.layoutMode || bp.uiSpec.layoutMode,
+    radius: keep.radius || bp.uiSpec.radius,
+    keySize: keep.keySize || bp.uiSpec.keySize,
+    appIcon: keep.appIcon || '',
+  };
+  bp.agentDirectives = prev.agentDirectives || [];
+  bp.programmingDirection = [
+    ...(bp.programmingDirection || []),
+    ...bp.agentDirectives.map((d) => `[Chỉ thị ${d.agent} • ${d.role}] ${d.prompt}`),
+  ].slice(-20);
+  const rev = (Number(prev.revisionNumber) || 1) + 1;
+  bp.revisionNumber = rev;
+  bp.revision = rev;
+  bp.revisionSummary = 'Thay yêu cầu nghiệp vụ bằng prompt dán từ AI (giữ thiết kế đã duyệt)';
+  bp.revisionHistory = [
+    ...(prev.revisionHistory || []),
+    { revision: rev, at: new Date().toISOString(), note: bp.revisionSummary, summary: bp.revisionSummary, agents: ['Minh Thư', 'Huy Hoàng'] },
+  ];
+  const scaf = await scaffoldProject({
+    name: meta.name,
+    description: collapsed,
+    platforms: platList,
+    warrantyMonths: meta.warrantyMonths || 24,
+    slugOverride: cleanSlug,
+    blueprint: bp,
+    baseDir,
+  });
+  const html = await fs.readFile(path.join(projectDir, 'ui-preview', 'index.html'), 'utf8');
+  return {
+    ok: true,
+    mode,
+    slug: cleanSlug,
+    blueprint: scaf.blueprint,
+    previewHtml: html,
+    previewUrl: scaf.previewUrl,
+    meta: scaf.meta,
+    changes: [bp.revisionSummary, `Màn hình mới: ${bp.uiSpec.screens.join(' • ')}`],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Gemini inside the Studio design page
+// ---------------------------------------------------------------------------
+export { generateGeminiBrief, geminiConfigured, listGeminiModels, testGemini, generateGeminiImage };
+
+export async function applyGeminiDesign({ slug, request, apiKey = '', model = '', baseDir = DEFAULT_PROJECTS_DIR }) {
+  const req = String(request || '').trim().slice(0, 1200);
+  if (!req) throw badRequest('Hãy mô tả phong cách/giao diện bạn muốn để Gemini thiết kế.');
+  if (!slug) throw badRequest('Chưa chọn dự án — hãy chọn dự án trước khi nhờ Gemini thiết kế.');
+  const { target: projectDir } = resolveProjectDir(slug, baseDir);
+  const metaPath = path.join(projectDir, 'project.meta.json');
+  if (!(await pathExists(metaPath))) throw new Error(`Không tìm thấy dự án "${slug}".`);
+  const meta = JSON.parse(await fs.readFile(metaPath, 'utf8'));
+  if (!meta.blueprint) throw new Error('Dự án chưa có bản phân tích AI.');
+
+  const g = await designSpecFromGemini({ request: req, blueprint: meta.blueprint, apiKey, model });
+  const res = await applyAgentPrompt({
+    slug,
+    agentId: 'AGENT-UX-03',
+    prompt: `[Gemini] ${req}`,
+    parseText: g.parsePrompt,
+    maxLen: 1200,
+    baseDir,
+  });
+  res.gemini = { summary: g.summary, theme: g.theme, accentColor: g.accent, radius: g.radius, keySize: g.keySize, layoutMode: g.layoutMode };
+  res.changes = [`Gemini: ${g.summary}`, ...(res.changes || [])];
+  return res;
+}
+
+// ---------------------------------------------------------------------------
+// App icon created in Studio (Gemini image) -> design preview + Android package
+// ---------------------------------------------------------------------------
+const ICON_EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
+
+function sniffImage(buf) {
+  if (buf.length > 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return 'image/png';
+  if (buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8) return 'image/jpeg';
+  if (buf.length > 12 && buf.slice(0, 4).toString() === 'RIFF' && buf.slice(8, 12).toString() === 'WEBP') return 'image/webp';
+  return '';
+}
+
+export async function saveProjectIcon({ slug, data, baseDir = DEFAULT_PROJECTS_DIR }) {
+  const buf = Buffer.from(String(data || '').replace(/^data:[^,]+,/, ''), 'base64');
+  if (!buf.length) throw badRequest('Ảnh rỗng.');
+  if (buf.length > 8 * 1024 * 1024) throw badRequest('Ảnh quá lớn (tối đa 8MB).');
+  const mime = sniffImage(buf);
+  if (!mime) throw badRequest('Chỉ nhận ảnh PNG, JPEG hoặc WebP.');
+  const { target: projectDir, slug: cleanSlug } = resolveProjectDir(slug, baseDir);
+  if (!(await pathExists(path.join(projectDir, 'project.meta.json')))) throw new Error(`Không tìm thấy dự án "${cleanSlug}".`);
+
+  const dir = path.join(projectDir, 'ui-preview', 'assets');
+  await fs.mkdir(dir, { recursive: true });
+  for (const f of await fs.readdir(dir)) if (/^icon-/.test(f)) await fs.rm(path.join(dir, f), { force: true });
+  const file = `icon-${Date.now().toString(36)}.${ICON_EXT[mime]}`;
+  await fs.writeFile(path.join(dir, file), buf);
+  const rel = `assets/${file}`;
+
+  const res = await applyAgentPrompt({
+    slug: cleanSlug,
+    agentId: 'AGENT-UX-03',
+    prompt: 'Dùng ảnh do Gemini tạo làm icon ứng dụng',
+    skipParse: true,
+    baseDir,
+    mutate: (bp, entry) => {
+      bp.uiSpec = { ...bp.uiSpec, appIcon: rel };
+      entry.changes = ['Đặt icon ứng dụng bằng ảnh Gemini (hiện trong giao diện và đóng gói vào bản Android khi build)'];
+    },
+  });
+  res.icon = { path: rel, bytes: buf.length, mime };
+  return res;
+}
+
+export async function geminiChat({ slug = '', includeProject = false, baseDir = DEFAULT_PROJECTS_DIR, ...rest }) {
+  let context = '';
+  if (includeProject && slug) {
+    try {
+      const { target } = resolveProjectDir(slug, baseDir);
+      const meta = JSON.parse(await fs.readFile(path.join(target, 'project.meta.json'), 'utf8'));
+      const bp = meta.blueprint || {};
+      const ui = bp.uiSpec || {};
+      context = [
+        `Tên ứng dụng: ${meta.name}`,
+        `Loại: ${bp.domainLabel || meta.domainLabel || ''} • Nền tảng: ${(meta.platforms || []).join(', ')}`,
+        `Màn hình: ${(ui.screens || []).join(' | ')}`,
+        `Thiết kế hiện tại: nền ${ui.theme || 'dark'}, màu nhấn ${ui.accentColor || ''}, bo góc ${ui.radius || 'soft'}, cỡ chữ phím ${ui.keySize || 18}px, bố cục ${ui.layoutMode || 'standard'}`,
+        `Yêu cầu gốc: ${String(meta.description || '').slice(0, 400)}`,
+        ...(bp.agentDirectives || []).slice(-4).map((d) => `Chỉ thị ${d.agent}: ${String(d.prompt).slice(0, 120)}`),
+      ].join('\n');
+    } catch { /* project context is optional */ }
+  }
+  return chatGemini({ ...rest, context });
 }
