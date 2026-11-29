@@ -29,6 +29,7 @@ import { createCitVoiceController } from './ui/citVoiceClient.js';
 import { createReportScreen } from './ui/reportScreen.js';
 import { createScreenZoomViewer } from './ui/screenZoom.js';
 import { createAiModelAdvisor } from './ui/modelAdvisor.js';
+import { initWebI18n, tr, getDeptShortLabel, getDeptFullLabel } from './ui/i18n.js';
 import {
   getFactoryConfig,
   setFactoryConfig,
@@ -80,6 +81,7 @@ const headerProjectNameEl = document.getElementById('header-project-name');
 const headerVersionEl = document.getElementById('header-version');
 const headerStatusDotEl = document.getElementById('header-status-dot');
 const opsStatusPillEl = document.getElementById('ops-status-pill');
+const btnLangToggle = document.getElementById('btn-lang-toggle');
 
 const pipelineBarEl = document.getElementById('pipeline-bar');
 const pipelineStepsEl = document.getElementById('pipeline-steps');
@@ -437,7 +439,7 @@ function updateLighting(nightFactor) {
 function setNightMode(isNight) {
   targetNightFactor = isNight ? 1 : 0;
   btnLighting.classList.toggle('active', isNight);
-  lightingLabel.textContent = isNight ? 'Ban đêm' : 'Ban ngày';
+  lightingLabel.textContent = isNight ? tr('Ban đêm', 'Night') : tr('Ban ngày', 'Day');
 }
 
 function toggleNightMode() {
@@ -461,7 +463,7 @@ function toggleAutoOrbit() {
 function setAlertModeState(nextAlert) {
   alertMode = Boolean(nextAlert);
   btnAlert.classList.toggle('alert-active', alertMode);
-  alertLabel.textContent = alertMode ? 'Cảnh báo P1' : 'Bình thường';
+  alertLabel.textContent = alertMode ? tr('Cảnh báo P1', 'Alert P1') : tr('Bình thường', 'Normal');
 
   headerStatusDotEl.classList.toggle('alert', alertMode);
   opsStatusPillEl.textContent = alertMode ? 'ALERT DETECTED' : 'SYSTEM HEALTHY';
@@ -497,7 +499,10 @@ const customizer = createSystemCustomizer({
     const isSpace = cfg.hubMode === 'space';
     hudTitleEl.textContent = cfg.brandName;
     if (isSpace) {
-      headerProjectNameEl.textContent = 'Hệ thống Vận hành Vũ trụ • Quỹ đạo MRT-ORION VII';
+      headerProjectNameEl.textContent = tr(
+        'Hệ thống Vận hành Vũ trụ • Quỹ đạo MRT-ORION VII',
+        'Space Mission Control • Orbit MRT-ORION VII'
+      );
     } else if (prevHubMode === 'space') {
       headerProjectNameEl.textContent = sim.getState().project?.name || 'SmartPOS Bán Hàng Đa Chi Nhánh';
     }
@@ -506,7 +511,7 @@ const customizer = createSystemCustomizer({
     room.setSpaceMode(isSpace);
     btnSpaceMode?.classList.toggle('active', isSpace);
     if (spaceModeLabel) {
-      spaceModeLabel.textContent = isSpace ? '🌌 Đang: Vũ trụ' : '🚀 Vũ trụ';
+      spaceModeLabel.textContent = isSpace ? tr('🌌 Đang: Vũ trụ', '🌌 Space Active') : tr('🚀 Vũ trụ', '🚀 Space');
     }
 
     if (prevHubMode !== cfg.hubMode) {
@@ -540,7 +545,7 @@ const customizer = createSystemCustomizer({
     const isMeeting = Boolean(cfg.roomLayout && cfg.roomLayout !== 'work');
     btnMeetingMode?.classList.toggle('active', isMeeting);
     if (meetingModeLabel) {
-      meetingModeLabel.textContent = isMeeting ? '🏛 Phòng họp' : '🪑 Bàn họp';
+      meetingModeLabel.textContent = isMeeting ? tr('🏛 Phòng họp', '🏛 Boardroom') : tr('🪑 Bàn họp', '🪑 Meeting');
     }
     if (isMeeting) {
       leaderMrt.setAutoWalk(false);
@@ -883,6 +888,8 @@ function syncPipelineDom(forceFull = false) {
 
   DEPARTMENTS.forEach((_, idx) => {
     const node = pipeStepNodes[idx];
+    const lblSpan = node.btn.querySelector('span');
+    if (lblSpan) lblSpan.textContent = getDeptShortLabel(idx);
     const status = st.stageStatus[idx];
     node.btn.classList.toggle('active', status === 'active');
     node.btn.classList.toggle('done', status === 'done');
@@ -897,7 +904,7 @@ function syncPipelineDom(forceFull = false) {
   if (!forceFull && sig === lastDomSignature) return;
   lastDomSignature = sig;
 
-  btnSimPause.textContent = st.paused ? 'Tiếp tục' : 'Tạm dừng';
+  btnSimPause.textContent = st.paused ? tr('Tiếp tục', 'Resume') : tr('Tạm dừng', 'Pause');
   for (const sb of speedButtons) {
     sb.classList.toggle('active', Number(sb.dataset.speed) === st.speed);
   }
@@ -905,8 +912,12 @@ function syncPipelineDom(forceFull = false) {
   stageStepperEl.innerHTML = st.project.stageDetails
     .map((detail, idx) => {
       const status = st.stageStatus[idx];
-      const dept = DEPARTMENTS[idx];
-      const statusLabel = status === 'done' ? 'HOÀN TẤT' : status === 'active' ? 'ĐANG CHẠY' : 'CHỜ';
+      const statusLabel =
+        status === 'done'
+          ? tr('HOÀN TẤT', 'DONE')
+          : status === 'active'
+            ? tr('ĐANG CHẠY', 'ACTIVE')
+            : tr('CHỜ', 'PENDING');
       const delivs = detail.deliverables
         .slice(0, 3)
         .map((d) => `<li>${d}</li>`)
@@ -914,7 +925,7 @@ function syncPipelineDom(forceFull = false) {
       return `
         <div class="stage-card ${status}" data-stage-idx="${idx}">
           <div class="stage-card-head">
-            <span>${dept.name}</span>
+            <span>${getDeptFullLabel(idx)}</span>
             <span class="stage-card-status">${statusLabel}</span>
           </div>
           <div class="stage-card-summary">${detail.summary}</div>
@@ -938,7 +949,7 @@ function syncPipelineDom(forceFull = false) {
       (a) => `
       <div class="artifact-item ${a.ready ? 'ready' : ''}">
         <span>${a.name}</span>
-        <span>${a.ready ? 'SẴN SÀNG' : 'CHỜ'}</span>
+        <span>${a.ready ? tr('SẴN SÀNG', 'READY') : tr('CHỜ', 'PENDING')}</span>
       </div>`
     )
     .join('');
@@ -2183,8 +2194,35 @@ function animate() {
   renderer.render(scene, camera);
 }
 
+const webI18n = initWebI18n({
+  toggleBtnEl: btnLangToggle,
+  onLangChange: () => {
+    setNightMode(targetNightFactor > 0.5);
+    setAlertModeState(alertMode);
+    const curCfg = customizer.getSettings();
+    if (curCfg.hubMode === 'space') {
+      headerProjectNameEl.textContent = tr(
+        'Hệ thống Vận hành Vũ trụ • Quỹ đạo MRT-ORION VII',
+        'Space Mission Control • Orbit MRT-ORION VII'
+      );
+    }
+    if (spaceModeLabel) {
+      spaceModeLabel.textContent =
+        curCfg.hubMode === 'space' ? tr('🌌 Đang: Vũ trụ', '🌌 Space Active') : tr('🚀 Vũ trụ', '🚀 Space');
+    }
+    if (meetingModeLabel) {
+      const isMeeting = Boolean(curCfg.roomLayout && curCfg.roomLayout !== 'work');
+      meetingModeLabel.textContent = isMeeting ? tr('🏛 Phòng họp', '🏛 Boardroom') : tr('🪑 Bàn họp', '🪑 Meeting');
+    }
+    syncPipelineDom(true);
+  },
+});
+
 syncPipelineDom(true);
 updateLighting(0);
+webI18n.applyDomTranslations();
+setNightMode(false);
+setAlertModeState(false);
 if (leaderMrt.isAutoWalkEnabled()) {
   leaderMrt.walkToDepartment(0);
 }
