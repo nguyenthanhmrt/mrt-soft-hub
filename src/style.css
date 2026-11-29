@@ -4054,3 +4054,11 @@ body.theme-light .aim-mini-chip {
 .ag-report.all{background:linear-gradient(135deg,#10b981,#0ea5e9)}
 .ag-team-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
 .ag-speaking{font-size:11px;color:#7dd3fc;min-height:14px}
+/* ===== Studio nhúng ngay trong trang hub ===== */
+#studio-overlay{position:fixed;inset:0;z-index:99999;display:none;flex-direction:column;background:#0b1220}
+#studio-overlay.open{display:flex}
+#studio-overlay .so-bar{display:flex;align-items:center;gap:8px;padding:6px 12px;background:#111b30;border-bottom:1px solid rgba(148,163,184,.25);color:#e2e8f0;font-size:13px}
+#studio-overlay .so-sp{flex:1}
+#studio-overlay .so-btn{background:rgba(148,163,184,.18);color:#e2e8f0;border:0;border-radius:8px;padding:5px 12px;font-size:12px;cursor:pointer;text-decoration:none}
+#studio-overlay .so-btn:hover{background:rgba(148,163,184,.32)}
+#studio-overlay iframe{flex:1;border:0;width:100%;background:#0b1220}

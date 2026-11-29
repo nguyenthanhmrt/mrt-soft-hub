@@ -553,6 +553,7 @@ export function createFactoryWorkflowController({
       if (scaf.blueprint) state.blueprint = scaf.blueprint;
       if (scaf.previewUrl) state.previewUrl = scaf.previewUrl;
       if (scaf.meta?.outputs?.[0]?.content) state.previewHtmlFallback = scaf.meta.outputs[0].content;
+      if (scaf.previewHtml) state.previewHtmlFallback = scaf.previewHtml;
       setActiveRealProject({ ...scaf.meta, projectDir: scaf.projectDir });
       appendFactoryLog(scaf.logs || []);
 
@@ -580,6 +581,7 @@ export function createFactoryWorkflowController({
       state.buildResult = built;
       if (built.previewUrl) state.previewUrl = built.previewUrl;
       if (built.outputs?.[0]?.content) state.previewHtmlFallback = built.outputs[0].content;
+      if (built.previewHtml) state.previewHtmlFallback = built.previewHtml;
       setActiveRealProject({ ...built.meta, projectDir: built.projectDir });
       appendFactoryLog(built.logs || []);
       await refreshCodeBundle(state.slug);
@@ -1150,10 +1152,25 @@ export function createFactoryWorkflowController({
     if (ta && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); handleAgentSend(ta.dataset.agentInput); }
   });
 
+  // Mở Studio ngay trong trang hub (lớp phủ toàn màn hình), không mở tab mới.
+  function openStudioInPage(url) {
+    let ov = document.getElementById('studio-overlay');
+    if (!ov) {
+      ov = document.createElement('div');
+      ov.id = 'studio-overlay';
+      ov.innerHTML = '<div class="so-bar"><b>🎨 Studio Thiết kế</b><span class="so-sp"></span><a class="so-btn" id="so-tab" target="_blank" rel="noopener">↗ Tab mới</a><button class="so-btn" id="so-close" type="button">✕ Đóng</button></div><iframe id="so-frame" title="Studio Thiết kế"></iframe>';
+      document.body.appendChild(ov);
+      ov.querySelector('#so-close').addEventListener('click', () => { ov.classList.remove('open'); ov.querySelector('#so-frame').src = 'about:blank'; });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ov.classList.contains('open')) ov.querySelector('#so-close').click(); });
+    }
+    ov.querySelector('#so-frame').src = url;
+    ov.querySelector('#so-tab').href = url;
+    ov.classList.add('open');
+  }
   viewDesignBtn?.addEventListener('click', () => { switchRightView('design'); dsInputEl?.focus(); });
   document.getElementById('btn-fs-studio-page')?.addEventListener('click', () => {
     const q = state.slug ? `?slug=${encodeURIComponent(state.slug)}` : '';
-    window.open(resolveFactoryAssetUrl(`/studio.html${q}`), '_blank', 'noopener');
+    openStudioInPage(resolveFactoryAssetUrl(`/studio.html${q}`));
   });
   for (const b of dsDevBtns) b.addEventListener('click', () => setDsDevice(b.dataset.dsDevice));
   dsFormEl?.addEventListener('submit', (e) => { e.preventDefault(); submitDesignPrompt(dsInputEl?.value); });

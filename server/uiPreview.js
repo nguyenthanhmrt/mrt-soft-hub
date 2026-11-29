@@ -3,12 +3,9 @@
 // thumb-zone primary actions, empty/error/loading/success states, peak-end moments, 44pt tap targets).
 // Interactive parts ported from skill "lucian-uxui" (MIT): #039 Sliding pill tabs, #435 Toast notifications,
 // #021 Day–night sky switch. Their CSS/JS is kept as returned by the CLI; only sizes/data were adapted.
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { LUCIAN_HTML } from './lucianData.js';
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
-const LUCIAN = (id) => fs.readFileSync(path.join(HERE, 'lucian', `lucian-${id}.html`), 'utf8');
+const LUCIAN = (id) => LUCIAN_HTML[id];
 
 function esc(str) {
   return String(str ?? '')

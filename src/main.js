@@ -1,3 +1,5 @@
+import { installWebEngine } from './web/webEngine.js';
+installWebEngine();
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { createMaterials } from './scene/materials.js';

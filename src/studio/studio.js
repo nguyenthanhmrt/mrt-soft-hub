@@ -1,4 +1,6 @@
 // MRT Studio — full-page builder: type a prompt, paste a brief written by another AI, or create a new app from it.
+import { installWebEngine } from '../web/webEngine.js';
+installWebEngine();
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 

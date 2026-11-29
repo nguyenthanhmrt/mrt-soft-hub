@@ -315,6 +315,15 @@ export default defineConfig({
       input: { main: path.resolve(process.cwd(), 'index.html'), studio: path.resolve(process.cwd(), 'studio.html') },
     },
   },
+  // Bản web tĩnh chạy động cơ Xưởng Thật trong trình duyệt: thay các module Node bằng bản shim.
+  resolve: {
+    alias: [
+      { find: /^node:fs\/promises$/, replacement: path.resolve(process.cwd(), 'src/web/shims/fs.js') },
+      { find: /^node:path$/, replacement: path.resolve(process.cwd(), 'src/web/shims/path.js') },
+      { find: /^node:child_process$/, replacement: path.resolve(process.cwd(), 'src/web/shims/child_process.js') },
+      { find: /^node:util$/, replacement: path.resolve(process.cwd(), 'src/web/shims/util.js') },
+    ],
+  },
   plugins: [mrtFactoryPlugin()],
   server: {
     host: true,

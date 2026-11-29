@@ -27,6 +27,7 @@ function normalizeBaseUrl(raw) {
 
 function isLocalHostEnv() {
   if (typeof window === 'undefined') return true;
+  if (window.__MRT_WEB_ENGINE__) return true; // Web Engine trả lời các /api/factory/* ngay trong trình duyệt
   const h = String(window.location.hostname || '').toLowerCase();
   return h === 'localhost' || h === '127.0.0.1' || h === '[::1]';
 }
@@ -78,6 +79,7 @@ export function getActiveFactoryEngine() {
 export function resolveFactoryAssetUrl(relUrl) {
   if (!relUrl) return '';
   if (/^https?:\/\//i.test(relUrl)) return relUrl;
+  if (typeof window !== 'undefined' && window.__MRT_WEB_ENGINE__) return new URL(String(relUrl).replace(/^\//, ''), window.location.href).href;
   const base = getEffectiveServerBaseUrl();
   return base ? `${base}${relUrl}` : `${window.location.origin}${relUrl}`;
 }
@@ -160,7 +162,7 @@ export async function fetchFactoryStatus({ allowAutoRecover = false } = {}) {
         engineMode: 'server',
         selectedModeValue: cfg.mode === 'remote' ? 'remote' : 'auto',
         isRemote: isRemoteConfigured(),
-        connectionLabel: isRemoteConfigured() ? 'Tunnel Server (.APK/.EXE)' : 'PC Local (localhost:5173)',
+        connectionLabel: window.__MRT_WEB_ENGINE__ ? 'Web Engine (chạy trong trình duyệt)' : isRemoteConfigured() ? 'Tunnel Server (.APK/.EXE)' : 'PC Local (localhost:5173)',
       };
     } catch (err) {
       if (cfg.mode === 'remote' && !allowAutoRecover) {
