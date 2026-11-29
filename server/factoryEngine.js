@@ -2,6 +2,13 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
+import {
+  buildAppSpec,
+  tryEnrichSpecWithAi,
+  generateWindowsWinFormsCode,
+  generateAndroidKotlinProject,
+  generateWebAppFiles,
+} from './appGenerators.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -204,16 +211,47 @@ export async function scaffoldProject({
   description = '',
   warrantyMonths = 24,
   slugOverride = null,
+  geminiApiKey = '',
   baseDir = DEFAULT_PROJECTS_DIR,
 }) {
   const cleanName = (name || 'MRT Smart App').trim();
   const slug = slugOverride ? resolveProjectDir(slugOverride, baseDir).slug : toSlug(cleanName);
   const { target: projectDir } = resolveProjectDir(slug, baseDir);
   const safeId = toSafeIdentifier(slug);
+  const pkgSlug = slug.replace(/[^a-z0-9]/g, '').slice(0, 20) || 'mrtapp';
   const platList = Array.isArray(platforms) && platforms.length > 0 ? platforms : ['windows'];
-  const bullets = extractBullets(description);
   const createdFiles = [];
   const logs = [];
+
+  const preliminarySpec = buildAppSpec({
+    name: cleanName,
+    slug,
+    safeId,
+    pkgSlug,
+    description,
+    platforms: platList,
+    warrantyMonths,
+  });
+  const aiSpec = await tryEnrichSpecWithAi({
+    name: cleanName,
+    description,
+    domain: preliminarySpec.domain,
+    geminiApiKey,
+  });
+  const spec = buildAppSpec({
+    name: cleanName,
+    slug,
+    safeId,
+    pkgSlug,
+    description,
+    platforms: platList,
+    warrantyMonths,
+    aiSpec,
+  });
+  const bullets = spec.bullets;
+  logs.push(
+    `[SPEC] Phân loại ứng dụng: ${spec.domainLabel} (${spec.domain})${aiSpec ? ' + AI Gemini Spec' : ''}`
+  );
 
   await fs.mkdir(projectDir, { recursive: true });
   await fs.mkdir(path.join(projectDir, 'docs'), { recursive: true });
@@ -266,7 +304,7 @@ export async function scaffoldProject({
       `> Hãy đọc \`docs/SRS.md\` và mã nguồn hiện có trong thư mục này, sau đó mở rộng đầy đủ giao diện, cơ sở dữ liệu cục bộ và kiểm thử tự động cho các nền tảng: ${platList.join(', ')}.\n`
   );
 
-  // 2. Real Windows C# .NET 10 WinForms App
+  // 2. Real Windows C# .NET 10 WinForms App (Full Domain Implementation + Single-File Publish)
   if (platList.includes('windows')) {
     const csproj = `<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
@@ -277,6 +315,11 @@ export async function scaffoldProject({
     <ImplicitUsings>enable</ImplicitUsings>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AssemblyName>${safeId}</AssemblyName>
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>false</SelfContained>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
   </PropertyGroup>
 </Project>
 `;
@@ -294,178 +337,31 @@ internal static class Program
 }
 `;
 
-    const featureItems = bullets.map((b) => `"• ${escapeCSharp(b)}"`).join(', ');
-    const mainFormCs = `using System.Drawing;
-using System.Windows.Forms;
-
-namespace ${safeId};
-
-public class MainForm : Form
-{
-    private readonly Label _clockLabel;
-    private readonly Label _statusLabel;
-
-    public MainForm()
-    {
-        Text = "${escapeCSharp(cleanName)} — MRT SOFT HUB";
-        Size = new Size(860, 560);
-        StartPosition = FormStartPosition.CenterScreen;
-        BackColor = Color.FromArgb(15, 23, 42);
-        ForeColor = Color.FromArgb(248, 250, 252);
-        Font = new Font("Segoe UI", 10F, FontStyle.Regular);
-
-        var header = new Panel
-        {
-            Dock = DockStyle.Top,
-            Height = 76,
-            BackColor = Color.FromArgb(11, 17, 29),
-            Padding = new Padding(20, 14, 20, 10)
-        };
-
-        var title = new Label
-        {
-            Text = "${escapeCSharp(cleanName)}",
-            Font = new Font("Segoe UI", 16F, FontStyle.Bold),
-            ForeColor = Color.FromArgb(56, 189, 248),
-            AutoSize = true,
-            Location = new Point(20, 12)
-        };
-
-        var sub = new Label
-        {
-            Text = "Xây dựng bởi MRT SOFT HUB • Bảo hành ${warrantyMonths} tháng • .NET 10 Windows",
-            Font = new Font("Segoe UI", 9.5F),
-            ForeColor = Color.FromArgb(148, 163, 184),
-            AutoSize = true,
-            Location = new Point(22, 44)
-        };
-
-        _clockLabel = new Label
-        {
-            Text = DateTime.Now.ToString("HH:mm:ss"),
-            Font = new Font("Consolas", 13F, FontStyle.Bold),
-            ForeColor = Color.FromArgb(52, 211, 153),
-            AutoSize = true,
-            Anchor = AnchorStyles.Top | AnchorStyles.Right,
-            Location = new Point(720, 24)
-        };
-
-        header.Controls.AddRange(new Control[] { title, sub, _clockLabel });
-
-        var listBox = new ListBox
-        {
-            Location = new Point(24, 100),
-            Size = new Size(796, 300),
-            BackColor = Color.FromArgb(30, 41, 59),
-            ForeColor = Color.FromArgb(241, 245, 249),
-            BorderStyle = BorderStyle.FixedSingle,
-            Font = new Font("Segoe UI", 11F),
-            ItemHeight = 32
-        };
-        listBox.Items.AddRange(new object[] { ${featureItems} });
-
-        _statusLabel = new Label
-        {
-            Text = "Trạng thái hệ thống: Sẵn sàng vận hành",
-            Location = new Point(24, 420),
-            AutoSize = true,
-            ForeColor = Color.FromArgb(110, 231, 183),
-            Font = new Font("Segoe UI", 10.5F, FontStyle.Bold)
-        };
-
-        var actionBtn = new Button
-        {
-            Text = "Kiểm tra kết nối & Đồng bộ dữ liệu",
-            Location = new Point(24, 456),
-            Size = new Size(280, 40),
-            BackColor = Color.FromArgb(14, 165, 233),
-            ForeColor = Color.White,
-            FlatStyle = FlatStyle.Flat,
-            Font = new Font("Segoe UI", 10F, FontStyle.Bold)
-        };
-        actionBtn.FlatAppearance.BorderSize = 0;
-        actionBtn.Click += (_, _) =>
-        {
-            _statusLabel.Text = $"Đã đồng bộ thành công lúc {DateTime.Now:HH:mm:ss} — SLA 99.98%";
-        };
-
-        Controls.AddRange(new Control[] { header, listBox, _statusLabel, actionBtn });
-
-        var timer = new System.Windows.Forms.Timer { Interval = 1000 };
-        timer.Tick += (_, _) => _clockLabel.Text = DateTime.Now.ToString("HH:mm:ss");
-        timer.Start();
-    }
-}
-`;
+    const mainFormCs = generateWindowsWinFormsCode(spec);
 
     await writeProjFile(`windows/${safeId}.csproj`, csproj);
     await writeProjFile('windows/Program.cs', programCs);
     await writeProjFile('windows/MainForm.cs', mainFormCs);
-    logs.push(`[WIN] Tạo mã nguồn C# .NET 10 WinForms tại windows/${safeId}.csproj`);
+    logs.push(`[WIN] Tạo ứng dụng C# .NET 10 WinForms đầy đủ nghiệp vụ (${spec.domainLabel}) tại windows/${safeId}.csproj`);
   }
 
-  // 3. Real Web Application
+  // 3. Real Domain-Aware Web Application
   if (platList.includes('web')) {
+    const webFiles = generateWebAppFiles(spec);
     await writeProjFile(
       'web/package.json',
       JSON.stringify({ name: `${slug}-web`, version: '1.0.0', private: true, type: 'module' }, null, 2)
     );
-    await writeProjFile(
-      'web/index.html',
-      `<!DOCTYPE html>
-<html lang="vi">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${escapeHtml(cleanName)}</title>
-  <link rel="stylesheet" href="./styles.css" />
-</head>
-<body>
-  <main class="app-shell">
-    <header>
-      <span class="badge">MRT SOFT HUB • WEB APP</span>
-      <h1>${escapeHtml(cleanName)}</h1>
-      <p>${escapeHtml(description || cleanName)}</p>
-    </header>
-    <section class="card">
-      <h2>Danh sách module nghiệp vụ</h2>
-      <ul id="feature-list">${bullets.map((b) => `<li>${escapeHtml(b)}</li>`).join('')}</ul>
-      <button id="btn-sync">Kiểm tra đồng bộ</button>
-      <p id="sync-status"></p>
-    </section>
-  </main>
-  <script type="module" src="./app.js"></script>
-</body>
-</html>
-`
-    );
-    await writeProjFile(
-      'web/styles.css',
-      `body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 32px; }
-.app-shell { max-width: 820px; margin: 0 auto; }
-.badge { display: inline-block; padding: 4px 10px; border-radius: 6px; background: rgba(56,189,248,0.2); color: #7dd3fc; font-size: 12px; font-weight: 700; }
-.card { margin-top: 20px; padding: 20px; border-radius: 12px; background: #1e293b; border: 1px solid rgba(148,163,184,0.25); }
-button { margin-top: 12px; padding: 10px 16px; border-radius: 8px; border: none; background: #0ea5e9; color: #fff; font-weight: 700; cursor: pointer; }
-`
-    );
-    await writeProjFile(
-      'web/app.js',
-      `const btn = document.getElementById('btn-sync');
-const statusEl = document.getElementById('sync-status');
-if (btn && statusEl) {
-  btn.addEventListener('click', () => {
-    statusEl.textContent = 'Đồng bộ thành công lúc ' + new Date().toLocaleTimeString('vi-VN');
-  });
-}
-`
-    );
-    logs.push('[WEB] Tạo ứng dụng Web tại web/index.html');
+    await writeProjFile('web/index.html', webFiles.indexHtml);
+    await writeProjFile('web/styles.css', webFiles.stylesCss);
+    await writeProjFile('web/app.js', webFiles.appJs);
+    logs.push(`[WEB] Tạo ứng dụng Web (${spec.domainLabel}) tại web/index.html`);
   }
 
-  // 4. Real Android Kotlin + Jetpack Compose Project Structure
+  // 4. Real Domain-Aware Android Kotlin Application
   if (platList.includes('android')) {
-    const pkgSlug = slug.replace(/[^a-z0-9]/g, '').slice(0, 20) || 'mrtapp';
     const tools = await getToolchainStatus(baseDir);
+    const androidFiles = generateAndroidKotlinProject(spec);
 
     await writeProjFile(
       'android/settings.gradle.kts',
@@ -523,47 +419,14 @@ android {
 }
 `
     );
-    await writeProjFile(
-      'android/app/src/main/res/values/strings.xml',
-      `<resources>\n  <string name="app_name">${escapeHtml(cleanName)}</string>\n</resources>\n`
-    );
-    await writeProjFile(
-      'android/app/src/main/AndroidManifest.xml',
-      `<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-  <application android:label="@string/app_name">
-    <activity android:name=".MainActivity" android:exported="true">
-      <intent-filter>
-        <action android:name="android.intent.action.MAIN" />
-        <category android:name="android.intent.category.LAUNCHER" />
-      </intent-filter>
-    </activity>
-  </application>
-</manifest>
-`
-    );
-    await writeProjFile(
-      `android/app/src/main/java/com/mrtsofthub/${pkgSlug}/MainActivity.kt`,
-      `package com.mrtsofthub.${pkgSlug}
-
-import android.app.Activity
-import android.os.Bundle
-import android.widget.TextView
-
-class MainActivity : Activity() {
-  override fun onCreate(savedInstanceState: Bundle?) {
-    super.onCreate(savedInstanceState)
-    val tv = TextView(this)
-    tv.text = "${escapeCSharp(cleanName)} — MRT SOFT HUB"
-    setContentView(tv)
-  }
-}
-`
-    );
+    await writeProjFile('android/app/src/main/res/values/strings.xml', androidFiles.stringsXml);
+    await writeProjFile('android/app/src/main/AndroidManifest.xml', androidFiles.manifestXml);
+    await writeProjFile(`android/app/src/main/java/com/mrtsofthub/${pkgSlug}/MainActivity.kt`, androidFiles.mainActivityKt);
     if (tools.androidSdk.ok) {
       const sdkEsc = tools.androidSdk.path.replace(/\\/g, '\\\\');
       await writeProjFile('android/local.properties', `sdk.dir=${sdkEsc}\n`);
     }
-    logs.push(`[ANDROID] Tạo mã nguồn Kotlin Android tại android/app/src/main/java/com/mrtsofthub/${pkgSlug}/MainActivity.kt`);
+    logs.push(`[ANDROID] Tạo ứng dụng Kotlin Android đầy đủ (${spec.domainLabel}) tại android/app/src/main/java/com/mrtsofthub/${pkgSlug}/MainActivity.kt`);
   }
 
   // 5. Optional iOS SwiftUI Starter
@@ -589,6 +452,8 @@ struct ${safeId}App: App {
     name: cleanName,
     slug,
     safeId,
+    domain: spec.domain,
+    domainLabel: spec.domainLabel,
     platforms: platList,
     description: description || cleanName,
     warrantyMonths: Number(warrantyMonths) || 24,
@@ -635,16 +500,34 @@ export async function buildProject({ slug, baseDir = DEFAULT_PROJECTS_DIR }) {
   const logs = [];
   let overallOk = true;
 
-  // 1. Real Windows .NET Build -> actual .exe on disk
+  // 1. Real Windows .NET Build -> true single-file .exe on disk
   if (meta.platforms.includes('windows')) {
     const winDir = path.join(projectDir, 'windows');
     const csprojName = `${meta.safeId}.csproj`;
     const outWinDir = path.join(releaseDir, 'windows');
-    logs.push(`[WIN] Đang biên dịch dotnet publish ${csprojName} -c Release ...`);
+    await fs.rm(outWinDir, { recursive: true, force: true });
+    await fs.mkdir(outWinDir, { recursive: true });
+    logs.push(`[WIN] Đang biên dịch Single-File dotnet publish ${csprojName} -c Release -r win-x64 ...`);
 
     const pubRes = await runTool(
       'dotnet',
-      ['publish', csprojName, '-c', 'Release', '-o', outWinDir, '--nologo'],
+      [
+        'publish',
+        csprojName,
+        '-c',
+        'Release',
+        '-r',
+        'win-x64',
+        '--self-contained',
+        'false',
+        '-p:PublishSingleFile=true',
+        '-p:IncludeNativeLibrariesForSelfExtract=true',
+        '-p:DebugType=none',
+        '-p:DebugSymbols=false',
+        '-o',
+        outWinDir,
+        '--nologo',
+      ],
       winDir,
       180000
     );

@@ -1230,6 +1230,7 @@ function renderActiveRealProject() {
     : '';
   factoryActiveCardEl.innerHTML = `
     <div class="factory-card-title">${activeRealProject.name}</div>
+    ${activeRealProject.domainLabel ? `<div class="factory-card-path" style="color:#38bdf8;">⚙ ${activeRealProject.domainLabel}</div>` : ''}
     <div class="factory-card-path">${activeRealProject.projectDir || ''}</div>
     ${outputsHtml || '<div class="factory-card-outputs">Mã nguồn đã sẵn sàng — bấm ⚡ Build Thật</div>'}
     ${ghHtml}
@@ -1571,7 +1572,8 @@ async function triggerRealFactoryPipeline(cfg) {
 
     // Phase 1: Scaffold source code & advance 3D company to Planning (Stage 2)
     appendFactoryLog(`[FACTORY] Đang tiếp nhận yêu cầu & khởi tạo mã nguồn thật cho "${cfg.name}"...`);
-    const scaf = await scaffoldRealProject(cfg);
+    const geminiApiKey = citVoice.getState?.()?.config?.geminiApiKey || '';
+    const scaf = await scaffoldRealProject({ ...cfg, geminiApiKey });
     appendFactoryLog(scaf.logs);
     activeRealProject = { ...scaf.meta, projectDir: scaf.projectDir };
     renderActiveRealProject();
