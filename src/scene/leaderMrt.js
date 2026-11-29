@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { getAgentAssignment } from '../sim/agentModels.js';
+import { tr } from '../ui/i18n.js';
 import {
   NAV_NODES,
   DEPT_TO_NODE,
@@ -12,9 +13,9 @@ export const LEADER_POS = new THREE.Vector3(0, 0, -4.15);
 
 function drawConsoleScreen(ctx, w, h, simState, agentState, alertMode, t, supremeOrder = null) {
   const proj = simState?.project;
-  const projName = proj?.name || 'SmartPOS Bán Hàng';
+  const projName = proj?.name || tr('SmartPOS Bán Hàng', 'SmartPOS Omnichannel Suite');
   const pct = Math.round((simState?.overallProgress ?? 0.1) * 100);
-  const deptName = simState?.currentDept?.name || '1. Yêu cầu & BA';
+  const deptName = simState?.currentDept?.name || tr('1. Yêu cầu & BA', '1. Intake & BA');
   const latest = agentState?.latestMessage;
 
   ctx.fillStyle = '#050c1a';
@@ -28,7 +29,11 @@ function drawConsoleScreen(ctx, w, h, simState, agentState, alertMode, t, suprem
   ctx.fillRect(10, 10, w - 20, 42);
   ctx.fillStyle = '#f59e0b';
   ctx.font = 'bold 16px Segoe UI, sans-serif';
-  ctx.fillText('★ LEADER MRT // BẢNG ĐIỀU HÀNH TRUNG TÂM', 22, 37);
+  ctx.fillText(
+    tr('★ LEADER MRT // BẢNG ĐIỀU HÀNH TRUNG TÂM', '★ LEADER MRT // CENTRAL COMMAND'),
+    22,
+    37
+  );
 
   ctx.fillStyle = '#f8fafc';
   ctx.font = 'bold 18px Segoe UI, sans-serif';
@@ -36,7 +41,14 @@ function drawConsoleScreen(ctx, w, h, simState, agentState, alertMode, t, suprem
 
   ctx.fillStyle = '#38bdf8';
   ctx.font = 'bold 14px Consolas, monospace';
-  ctx.fillText(`TIẾN ĐỘ TỔNG: ${pct}%  |  PHIÊN BẢN: ${simState?.version || 'v1.0.0'}`, 22, 110);
+  ctx.fillText(
+    tr(
+      `TIẾN ĐỘ TỔNG: ${pct}%  |  PHIÊN BẢN: ${simState?.version || 'v1.0.0'}`,
+      `OVERALL PROGRESS: ${pct}%  |  VERSION: ${simState?.version || 'v1.0.0'}`
+    ),
+    22,
+    110
+  );
 
   ctx.fillStyle = '#1e293b';
   ctx.fillRect(22, 124, w - 44, 14);
@@ -45,7 +57,7 @@ function drawConsoleScreen(ctx, w, h, simState, agentState, alertMode, t, suprem
 
   ctx.fillStyle = '#cbd5e1';
   ctx.font = 'bold 14px Segoe UI, sans-serif';
-  ctx.fillText(`Bộ phận đang xử lý: ${deptName}`, 22, 168);
+  ctx.fillText(`${tr('Bộ phận đang xử lý:', 'Active Department:')} ${deptName}`, 22, 168);
 
   if (supremeOrder?.prompt) {
     ctx.fillStyle = 'rgba(245, 158, 11, 0.2)';
@@ -56,7 +68,7 @@ function drawConsoleScreen(ctx, w, h, simState, agentState, alertMode, t, suprem
 
     ctx.fillStyle = '#fde68a';
     ctx.font = 'bold 12.5px Segoe UI, sans-serif';
-    ctx.fillText('★ LỆNH TỐI CAO ĐANG THỰC THI:', 32, 208);
+    ctx.fillText(tr('★ LỆNH TỐI CAO ĐANG THỰC THI:', '★ EXECUTING EXECUTIVE DIRECTIVE:'), 32, 208);
 
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 12.5px Segoe UI, sans-serif';
@@ -84,11 +96,9 @@ function drawConsoleScreen(ctx, w, h, simState, agentState, alertMode, t, suprem
   ctx.fill();
 }
 
-function makeLeaderNameplateTexture() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 460;
-  canvas.height = 96;
+function drawLeaderNameplate(canvas) {
   const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
 
   ctx.fillStyle = 'rgba(11, 17, 29, 0.92)';
   ctx.beginPath();
@@ -102,14 +112,21 @@ function makeLeaderNameplateTexture() {
   ctx.fillStyle = '#fbbf24';
   ctx.font = 'bold 24px Segoe UI, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('★ LEADER MRT — ĐIỀU HÀNH', 230, 44);
+  ctx.fillText(tr('★ LEADER MRT — ĐIỀU HÀNH', '★ LEADER MRT — EXECUTIVE'), 230, 44);
 
   ctx.fillStyle = '#7dd3fc';
   ctx.font = 'bold 16px Consolas, monospace';
-  ctx.fillText('EXECUTIVE AI COMMANDER • 6 PHÒNG BAN', 230, 72);
+  ctx.fillText(tr('EXECUTIVE AI COMMANDER • 6 PHÒNG BAN', 'EXECUTIVE AI COMMANDER • 6 DEPTS'), 230, 72);
+}
 
+function makeLeaderNameplateTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 460;
+  canvas.height = 96;
+  drawLeaderNameplate(canvas);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.userData = { canvas };
   return tex;
 }
 
@@ -361,19 +378,34 @@ export function createLeaderMrt(materials) {
     stationIndex: LEADER_STATION_IDX,
     kind: 'EXECUTIVE LEADER • AI',
     id: 'leader-mrt',
-    title: 'MRT — Leader Điều Hành',
-    role: 'CEO AI & Điều phối 6 phòng ban (18 AI Agents)',
-    desc: 'Leader MRT trực tiếp đi tới từng phòng ban để giao việc, kiểm tra tiến độ, duyệt chuyển giai đoạn và đảm bảo chất lượng bàn giao.',
+    title: tr('MRT — Leader Điều Hành', 'MRT — Executive Leader'),
+    role: tr('CEO AI & Điều phối 6 phòng ban (18 AI Agents)', 'Executive AI Coordinator • 6 Depts (18 AI Agents)'),
+    desc: tr(
+      'Leader MRT trực tiếp đi tới từng phòng ban để giao việc, kiểm tra tiến độ, duyệt chuyển giai đoạn và đảm bảo chất lượng bàn giao.',
+      'Leader MRT walks directly across all 6 glass departments to assign tasks, audit milestones, approve handoffs, and guarantee release SLA.'
+    ),
     canvas: consoleCanvas,
     focusPos: liveFocusPos,
     focusTarget: liveFocusTarget,
     getMetrics: (alertMode, simState) => {
       const assign = getAgentAssignment(LEADER_STATION_IDX);
       return [
-        { label: 'Model AI', value: assign.model.name, tone: 'good' },
-        { label: 'Giọng CIT', value: `${assign.voiceId} (${assign.genderLabel})`, tone: 'good' },
-        { label: 'Di chuyển', value: isWalking ? 'Đang đi tới phòng ban' : currentDeptIdx === null ? 'Tại bục chỉ huy' : `Giao việc B${currentDeptIdx + 1}`, tone: 'warn' },
-        { label: 'Bộ phận phụ trách', value: simState?.currentDept?.shortName || '1. Yêu cầu', tone: alertMode ? 'crit' : 'good' },
+        { label: tr('Model AI', 'AI Model'), value: assign.model.name, tone: 'good' },
+        { label: tr('Giọng AI', 'Voice'), value: `${assign.voiceId} (${assign.genderLabel})`, tone: 'good' },
+        {
+          label: tr('Di chuyển', 'Location'),
+          value: isWalking
+            ? tr('Đang đi tới phòng ban', 'Walking to department')
+            : currentDeptIdx === null
+              ? tr('Tại bục chỉ huy', 'At Command Podium')
+              : tr(`Giao việc B${currentDeptIdx + 1}`, `Briefing Dept #${currentDeptIdx + 1}`),
+          tone: 'warn',
+        },
+        {
+          label: tr('Bộ phận phụ trách', 'Active Dept'),
+          value: simState?.currentDept?.shortName || tr('1. Yêu cầu', '1. Intake'),
+          tone: alertMode ? 'crit' : 'good',
+        },
       ];
     },
   };
@@ -566,6 +598,22 @@ export function createLeaderMrt(materials) {
     }
   }
 
+  function refreshLanguage() {
+    if (nameTex?.userData?.canvas) {
+      drawLeaderNameplate(nameTex.userData.canvas);
+      nameTex.needsUpdate = true;
+    }
+    hitMesh.userData.title = tr('MRT — Leader Điều Hành', 'MRT — Executive Leader');
+    hitMesh.userData.role = tr(
+      'CEO AI & Điều phối 6 phòng ban (18 AI Agents)',
+      'Executive AI Coordinator • 6 Depts (18 AI Agents)'
+    );
+    hitMesh.userData.desc = tr(
+      'Leader MRT trực tiếp đi tới từng phòng ban để giao việc, kiểm tra tiến độ, duyệt chuyển giai đoạn và đảm bảo chất lượng bàn giao.',
+      'Leader MRT walks directly across all 6 glass departments to assign tasks, audit milestones, approve handoffs, and guarantee release SLA.'
+    );
+  }
+
   return {
     group,
     interactables: [hitMesh],
@@ -577,6 +625,7 @@ export function createLeaderMrt(materials) {
     setWalkSpeed,
     getLiveCameraView,
     setOutfitStyle,
+    refreshLanguage,
     update,
   };
 }

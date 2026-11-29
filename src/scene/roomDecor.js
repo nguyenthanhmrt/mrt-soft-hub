@@ -96,6 +96,18 @@ export const WALL_PANEL_PRESETS = {
       'Thành công của đối tác chính là thành công của MRT.',
     ],
   },
+  global: {
+    id: 'global',
+    label: '🌐 AI Engineering',
+    category: 'MRT AI ENGINEERING & MISSION EXCELLENCE',
+    items: [
+      'Pioneering AI agents for real-world software delivery.',
+      'Resilient architecture, measurable performance.',
+      'Dedicated from the smallest commit to full release.',
+      'Transparent workflows, accountable engineering.',
+      'Your satisfaction defines our mission success.',
+    ],
+  },
   space: {
     id: 'space',
     label: '🚀 Sứ mệnh Vũ trụ',

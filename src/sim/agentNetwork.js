@@ -1,5 +1,6 @@
 import { DEPARTMENTS, EMPLOYEES_18 } from './softwareCompany.js';
 import { getAgentAssignment } from './agentModels.js';
+import { tr, isEnglish } from '../ui/i18n.js';
 
 const DEPT_BY_ID = Object.fromEntries(DEPARTMENTS.map((d) => [d.id, d]));
 
@@ -25,24 +26,24 @@ const CODE_PREFIXES = [
 ];
 
 const PEER_MAP = [
-  [1, 2, 3],       // 0 Trang Bùi (PO) -> BA, UX, Architect
-  [0, 2, 4],       // 1 Minh Thư (BA) -> PO, UX, Tech Lead
-  [0, 1, 9],       // 2 Quốc Anh (UX) -> PO, BA, Android
-  [4, 5, 9, 10],   // 3 Huy Hoàng (Architect) -> Tech Lead, Scrum, Android, Windows
-  [3, 5, 11],      // 4 Tuấn Kiệt (Tech Lead) -> Architect, Scrum, Backend
-  [3, 4, 12],      // 5 Hà My (Scrum) -> Architect, Tech Lead, QA
-  [7, 8, 12, 15],  // 6 Hải Yến (Release) -> DevOps, Sign, QA, SRE
-  [6, 8, 11],      // 7 Minh Nguyễn (DevOps) -> Release, Sign, Backend
-  [6, 7, 9, 10],   // 8 Đức Võ (Code Sign) -> Release, DevOps, Android, Windows
-  [10, 11, 12, 2], // 9 Phúc Thịnh (Android) -> Windows, Backend, QA, UX
-  [9, 11, 12, 3],  // 10 Bảo Long (Windows) -> Android, Backend, QA, Architect
-  [9, 10, 4, 14],  // 11 Linh Trần (Backend) -> Android, Windows, Tech Lead, Perf QA
-  [13, 14, 9, 10], // 12 Khang Đỗ (QA Auto) -> Sec, Perf, Android, Windows
-  [12, 14, 11, 6], // 13 Quỳnh Anh (Sec) -> QA, Perf, Backend, Release
-  [12, 13, 11],    // 14 Tài Ngô (Perf) -> QA, Sec, Backend
+  [1, 2, 3],       // 0 Trang Bui (PO) -> BA, UX, Architect
+  [0, 2, 4],       // 1 Minh Thu (BA) -> PO, UX, Tech Lead
+  [0, 1, 9],       // 2 Quoc Anh (UX) -> PO, BA, Android
+  [4, 5, 9, 10],   // 3 Huy Hoang (Architect) -> Tech Lead, Scrum, Android, Windows
+  [3, 5, 11],      // 4 Tuan Kiet (Tech Lead) -> Architect, Scrum, Backend
+  [3, 4, 12],      // 5 Ha My (Scrum) -> Architect, Tech Lead, QA
+  [7, 8, 12, 15],  // 6 Hai Yen (Release) -> DevOps, Sign, QA, SRE
+  [6, 8, 11],      // 7 Minh Nguyen (DevOps) -> Release, Sign, Backend
+  [6, 7, 9, 10],   // 8 Duc Vo (Code Sign) -> Release, DevOps, Android, Windows
+  [10, 11, 12, 2], // 9 Phuc Thinh (Android) -> Windows, Backend, QA, UX
+  [9, 11, 12, 3],  // 10 Bao Long (Windows) -> Android, Backend, QA, Architect
+  [9, 10, 4, 14],  // 11 Linh Tran (Backend) -> Android, Windows, Tech Lead, Perf QA
+  [13, 14, 9, 10], // 12 Khang Do (QA Auto) -> Sec, Perf, Android, Windows
+  [12, 14, 11, 6], // 13 Quynh Anh (Sec) -> QA, Perf, Backend, Release
+  [12, 13, 11],    // 14 Tai Ngo (Perf) -> QA, Sec, Backend
   [16, 17, 6, 7],  // 15 Nam Phan (SRE) -> Warranty, Hotfix, Release, DevOps
-  [15, 17, 12],    // 16 Vy Trương (Warranty) -> SRE, Hotfix, QA
-  [15, 16, 9, 10], // 17 An Phạm (Hotfix) -> SRE, Warranty, Android, Windows
+  [15, 17, 12],    // 16 Vy Truong (Warranty) -> SRE, Hotfix, QA
+  [15, 16, 9, 10], // 17 An Pham (Hotfix) -> SRE, Warranty, Android, Windows
 ];
 
 export const LEADER_STATION_IDX = 18;
@@ -58,13 +59,19 @@ export const LEADER_PROFILE = {
   stationIndex: LEADER_STATION_IDX,
   code: 'AGENT-CEO-MRT',
   name: 'MRT',
-  role: 'Leader Điều Hành',
+  get role() {
+    return tr('Leader Điều Hành', 'Executive AI Leader');
+  },
   deptId: 'executive',
   dept: {
     id: 'executive',
     index: -1,
-    shortName: 'Leader MRT',
-    name: 'Ban Điều Hành MRT',
+    get shortName() {
+      return tr('Leader MRT', 'Leader MRT');
+    },
+    get name() {
+      return tr('Ban Điều Hành MRT', 'MRT Executive Board');
+    },
     color: '#f59e0b',
     colorHex: 0xf59e0b,
   },
@@ -87,124 +94,205 @@ function pickPlatformsText(proj) {
 }
 
 function buildRoleTasks(idx, proj) {
-  const name = proj?.name || 'SmartPOS Bán Hàng';
+  const name = proj?.name || tr('SmartPOS Bán Hàng', 'SmartPOS Omnichannel Suite');
   const plats = pickPlatformsText(proj);
-  const feats = proj?.features || ['Nghiệp vụ lõi', 'Đồng bộ dữ liệu', 'Bảo mật'];
-  const f0 = feats[0] || 'Nghiệp vụ cốt lõi';
-  const f1 = feats[1] || 'Đồng bộ thời gian thực';
+  const feats = proj?.features || [
+    tr('Nghiệp vụ lõi', 'Core workflows'),
+    tr('Đồng bộ dữ liệu', 'Data sync'),
+    tr('Bảo mật', 'Security'),
+  ];
+  const f0 = feats[0] || tr('Nghiệp vụ cốt lõi', 'Core workflows');
+  const f1 = feats[1] || tr('Đồng bộ thời gian thực', 'Real-time sync');
   const months = proj?.warrantyMonths || 24;
 
-  switch (idx) {
-    case 0:
-      return {
-        assignedTask: `Chốt phạm vi sản phẩm "${name}" cho ${plats}`,
-        activeAction: `Đang phân rã User Story cho "${f0}"`,
-        standbyAction: `Đang rà soát tiêu chí nghiệm thu của "${name}"`,
-      };
-    case 1:
-      return {
-        assignedTask: `Viết tài liệu đặc tả SRS & luồng nghiệp vụ "${name}"`,
-        activeAction: `Đang chuẩn hóa đặc tả API & luồng "${f1}"`,
-        standbyAction: `Đang cập nhật ma trận yêu cầu cho đội Dev & QA`,
-      };
-    case 2:
-      return {
-        assignedTask: `Thiết kế Wireframe & UI/UX đa màn hình (${plats})`,
-        activeAction: `Đang vẽ prototype giao diện cảm ứng & desktop`,
-        standbyAction: `Đang bàn giao Design Tokens cho Android & Windows`,
-      };
-    case 3:
-      return {
-        assignedTask: `Thiết kế kiến trúc hệ thống & đồng bộ dữ liệu "${name}"`,
-        activeAction: `Đang dựng sơ đồ Event-Driven & Offline Sync DB`,
-        standbyAction: `Đang review chuẩn kết nối giữa client và server`,
-      };
-    case 4:
-      return {
-        assignedTask: `Phân chia module code & chuẩn kỹ thuật cho ${plats}`,
-        activeAction: `Đang chia backlog Sprint và giao task cho đội Xây dựng`,
-        standbyAction: `Đang hỗ trợ gỡ vướng kỹ thuật cho các AI Dev`,
-      };
-    case 5:
-      return {
-        assignedTask: `Điều phối tiến độ 4 Sprint & loại bỏ điểm nghẽn`,
-        activeAction: `Đang cân bằng tải công việc giữa 6 bộ phận AI`,
-        standbyAction: `Đang theo dõi tốc độ hoàn thành Sprint trên Kanban`,
-      };
-    case 6:
-      return {
-        assignedTask: `Quản lý phát hành & phê duyệt bản dựng "${name}"`,
-        activeAction: `Đang kiểm tra checklist phát hành lên Store/CDN`,
-        standbyAction: `Đang chuẩn bị ghi chú phát hành Release Notes`,
-      };
-    case 7:
-      return {
-        assignedTask: `Vận hành pipeline CI/CD đóng gói tự động (${plats})`,
-        activeAction: `Đang chạy build & xuất bản gói cài đặt tự động`,
-        standbyAction: `Đang tối ưu cache Docker & thời gian build CI`,
-      };
-    case 8:
-      return {
-        assignedTask: `Ký số chứng chỉ doanh nghiệp (.AAB, .MSIX, .EXE)`,
-        activeAction: `Đang ký số EV Code Signing & kiểm tra SHA-256`,
-        standbyAction: `Đang quản lý kho chứng chỉ Google Play & Windows`,
-      };
-    case 9:
-      return {
-        assignedTask: `Lập trình ứng dụng Android (Kotlin + Jetpack Compose)`,
-        activeAction: `Đang code màn hình Android & tích hợp "${f0}"`,
-        standbyAction: `Đang tối ưu Room DB và xử lý build .APK/.AAB`,
-      };
-    case 10:
-      return {
-        assignedTask: `Lập trình phần mềm Windows Desktop (.NET 8 WinUI 3)`,
-        activeAction: `Đang code giao diện Windows x64 & module "${f1}"`,
-        standbyAction: `Đang tối ưu bộ cài .MSIX/.EXE và in ấn ngoại vi`,
-      };
-    case 11:
-      return {
-        assignedTask: `Phát triển Backend API & đồng bộ dữ liệu thời gian thực`,
-        activeAction: `Đang viết endpoint đồng bộ & xác thực bảo mật JWT`,
-        standbyAction: `Đang tinh chỉnh kết nối PostgreSQL & Redis Cache`,
-      };
-    case 12:
-      return {
-        assignedTask: `Chạy kiểm thử tự động E2E cho ${plats}`,
-        activeAction: `Đang chạy bộ test giả lập Android 14 & Windows 11`,
-        standbyAction: `Đang kiểm tra hồi quy các ca kiểm thử chức năng`,
-      };
-    case 13:
-      return {
-        assignedTask: `Kiểm định bảo mật OWASP & phân quyền dữ liệu`,
-        activeAction: `Đang quét lỗ hổng API, mã hóa token & quyền truy cập`,
-        standbyAction: `Đang rà soát chứng chỉ bảo mật trước khi phát hành`,
-      };
-    case 14:
-      return {
-        assignedTask: `Đo kiểm hiệu năng chịu tải & độ trễ p95 hệ thống`,
-        activeAction: `Đang bắn tải 10.000 request/s kiểm tra độ ổn định`,
-        standbyAction: `Đang phân tích mức tiêu thụ RAM/CPU trên thiết bị`,
-      };
-    case 15:
-      return {
-        assignedTask: `Giám sát vận hành production SLA 99.98% 24/7`,
-        activeAction: `Đang theo dõi telemetry & log lỗi thời gian thực`,
-        standbyAction: `Đang giám sát độ sẵn sàng máy chủ & cảnh báo sớm`,
-      };
-    case 16:
-      return {
-        assignedTask: `Tiếp nhận phản hồi & hỗ trợ bảo hành ${months} tháng`,
-        activeAction: `Đang xử lý yêu cầu khách hàng & phân loại ticket`,
-        standbyAction: `Đang trực tổng đài chăm sóc khách hàng sau bàn giao`,
-      };
-    case 17:
-    default:
-      return {
-        assignedTask: `Phát triển bản vá Hotfix & cập nhật OTA / Auto-Updater`,
-        activeAction: `Đang đóng gói bản vá nóng & kiểm tra tương thích ngược`,
-        standbyAction: `Đang sẵn sàng vá lỗi khẩn cấp dưới 2 giờ theo SLA`,
-      };
-  }
+  const viTasks = [
+    {
+      assignedTask: `Chốt phạm vi sản phẩm "${name}" cho ${plats}`,
+      activeAction: `Đang phân rã User Story cho "${f0}"`,
+      standbyAction: `Đang rà soát tiêu chí nghiệm thu của "${name}"`,
+    },
+    {
+      assignedTask: `Viết tài liệu đặc tả SRS & luồng nghiệp vụ "${name}"`,
+      activeAction: `Đang chuẩn hóa đặc tả API & luồng "${f1}"`,
+      standbyAction: `Đang cập nhật ma trận yêu cầu cho đội Dev & QA`,
+    },
+    {
+      assignedTask: `Thiết kế Wireframe & UI/UX đa màn hình (${plats})`,
+      activeAction: `Đang vẽ prototype giao diện cảm ứng & desktop`,
+      standbyAction: `Đang bàn giao Design Tokens cho Android & Windows`,
+    },
+    {
+      assignedTask: `Thiết kế kiến trúc hệ thống & đồng bộ dữ liệu "${name}"`,
+      activeAction: `Đang dựng sơ đồ Event-Driven & Offline Sync DB`,
+      standbyAction: `Đang review chuẩn kết nối giữa client và server`,
+    },
+    {
+      assignedTask: `Phân chia module code & chuẩn kỹ thuật cho ${plats}`,
+      activeAction: `Đang chia backlog Sprint và giao task cho đội Xây dựng`,
+      standbyAction: `Đang hỗ trợ gỡ vướng kỹ thuật cho các AI Dev`,
+    },
+    {
+      assignedTask: `Điều phối tiến độ 4 Sprint & loại bỏ điểm nghẽn`,
+      activeAction: `Đang cân bằng tải công việc giữa 6 bộ phận AI`,
+      standbyAction: `Đang theo dõi tốc độ hoàn thành Sprint trên Kanban`,
+    },
+    {
+      assignedTask: `Quản lý phát hành & phê duyệt bản dựng "${name}"`,
+      activeAction: `Đang kiểm tra checklist phát hành lên Store/CDN`,
+      standbyAction: `Đang chuẩn bị ghi chú phát hành Release Notes`,
+    },
+    {
+      assignedTask: `Vận hành pipeline CI/CD đóng gói tự động (${plats})`,
+      activeAction: `Đang chạy build & xuất bản gói cài đặt tự động`,
+      standbyAction: `Đang tối ưu cache Docker & thời gian build CI`,
+    },
+    {
+      assignedTask: `Ký số chứng chỉ doanh nghiệp (.AAB, .MSIX, .EXE)`,
+      activeAction: `Đang ký số EV Code Signing & kiểm tra SHA-256`,
+      standbyAction: `Đang quản lý kho chứng chỉ Google Play & Windows`,
+    },
+    {
+      assignedTask: `Lập trình ứng dụng Android (Kotlin + Jetpack Compose)`,
+      activeAction: `Đang code màn hình Android & tích hợp "${f0}"`,
+      standbyAction: `Đang tối ưu Room DB và xử lý build .APK/.AAB`,
+    },
+    {
+      assignedTask: `Lập trình phần mềm Windows Desktop (.NET 8 WinUI 3)`,
+      activeAction: `Đang code giao diện Windows x64 & module "${f1}"`,
+      standbyAction: `Đang tối ưu bộ cài .MSIX/.EXE và in ấn ngoại vi`,
+    },
+    {
+      assignedTask: `Phát triển Backend API & đồng bộ dữ liệu thời gian thực`,
+      activeAction: `Đang viết endpoint đồng bộ & xác thực bảo mật JWT`,
+      standbyAction: `Đang tinh chỉnh kết nối PostgreSQL & Redis Cache`,
+    },
+    {
+      assignedTask: `Chạy kiểm thử tự động E2E cho ${plats}`,
+      activeAction: `Đang chạy bộ test giả lập Android 14 & Windows 11`,
+      standbyAction: `Đang kiểm tra hồi quy các ca kiểm thử chức năng`,
+    },
+    {
+      assignedTask: `Kiểm định bảo mật OWASP & phân quyền dữ liệu`,
+      activeAction: `Đang quét lỗ hổng API, mã hóa token & quyền truy cập`,
+      standbyAction: `Đang rà soát chứng chỉ bảo mật trước khi phát hành`,
+    },
+    {
+      assignedTask: `Đo kiểm hiệu năng chịu tải & độ trễ p95 hệ thống`,
+      activeAction: `Đang bắn tải 10.000 request/s kiểm tra độ ổn định`,
+      standbyAction: `Đang phân tích mức tiêu thụ RAM/CPU trên thiết bị`,
+    },
+    {
+      assignedTask: `Giám sát vận hành production SLA 99.98% 24/7`,
+      activeAction: `Đang theo dõi telemetry & log lỗi thời gian thực`,
+      standbyAction: `Đang giám sát độ sẵn sàng máy chủ & cảnh báo sớm`,
+    },
+    {
+      assignedTask: `Tiếp nhận phản hồi & hỗ trợ bảo hành ${months} tháng`,
+      activeAction: `Đang xử lý yêu cầu khách hàng & phân loại ticket`,
+      standbyAction: `Đang trực tổng đài chăm sóc khách hàng sau bàn giao`,
+    },
+    {
+      assignedTask: `Phát triển bản vá Hotfix & cập nhật OTA / Auto-Updater`,
+      activeAction: `Đang đóng gói bản vá nóng & kiểm tra tương thích ngược`,
+      standbyAction: `Đang sẵn sàng vá lỗi khẩn cấp dưới 2 giờ theo SLA`,
+    },
+  ];
+
+  const enTasks = [
+    {
+      assignedTask: `Lock product scope of "${name}" for ${plats}`,
+      activeAction: `Breaking down user stories for "${f0}"`,
+      standbyAction: `Reviewing acceptance criteria for "${name}"`,
+    },
+    {
+      assignedTask: `Author SRS specification & workflows for "${name}"`,
+      activeAction: `Standardizing API contracts & "${f1}" flows`,
+      standbyAction: `Syncing requirement matrix with Build & QA teams`,
+    },
+    {
+      assignedTask: `Design multi-screen UI/UX wireframes (${plats})`,
+      activeAction: `Prototyping responsive touch & desktop layouts`,
+      standbyAction: `Handing off Design Tokens to Android & Windows leads`,
+    },
+    {
+      assignedTask: `Architect distributed system & sync for "${name}"`,
+      activeAction: `Designing Event-Driven & Offline-First DB topology`,
+      standbyAction: `Reviewing client-to-backend synchronization contracts`,
+    },
+    {
+      assignedTask: `Assign code modules & standards for ${plats}`,
+      activeAction: `Splitting Sprint backlog and dispatching engineering tasks`,
+      standbyAction: `Unblocking technical dependencies for AI Engineers`,
+    },
+    {
+      assignedTask: `Coordinate 4-Sprint velocity & clear bottlenecks`,
+      activeAction: `Balancing workload across all 6 AI departments`,
+      standbyAction: `Monitoring Sprint burndown on executive Kanban`,
+    },
+    {
+      assignedTask: `Approve release readiness & Store/CDN rollout of "${name}"`,
+      activeAction: `Validating pre-launch checklist for Store/CDN`,
+      standbyAction: `Drafting versioned Release Notes & changelogs`,
+    },
+    {
+      assignedTask: `Operate automated CI/CD packaging pipelines (${plats})`,
+      activeAction: `Running parallel builds & publishing installers`,
+      standbyAction: `Tuning Docker build cache & CI throughput`,
+    },
+    {
+      assignedTask: `Manage EV Code Signing (.AAB, .MSIX, .EXE)`,
+      activeAction: `Signing artifacts & verifying SHA-256 checksums`,
+      standbyAction: `Securing Google Play & Windows signing keystores`,
+    },
+    {
+      assignedTask: `Build Android app (Kotlin + Jetpack Compose)`,
+      activeAction: `Coding Compose screens & integrating "${f0}"`,
+      standbyAction: `Optimizing Room DB & preparing signed .APK/.AAB`,
+    },
+    {
+      assignedTask: `Build Windows Desktop app (.NET 8 WinUI 3)`,
+      activeAction: `Coding WinUI x64 views & "${f1}" module`,
+      standbyAction: `Tuning .MSIX/.EXE installer & peripheral printing`,
+    },
+    {
+      assignedTask: `Develop Backend API & real-time sync engine`,
+      activeAction: `Writing sync endpoints & JWT auth middleware`,
+      standbyAction: `Profiling PostgreSQL queries & Redis caching`,
+    },
+    {
+      assignedTask: `Run automated E2E suites for ${plats}`,
+      activeAction: `Executing Android 14 & Windows 11 emulator tests`,
+      standbyAction: `Verifying full functional regression coverage`,
+    },
+    {
+      assignedTask: `Audit OWASP security & RBAC access policies`,
+      activeAction: `Scanning API endpoints, encryption & token scopes`,
+      standbyAction: `Reviewing compliance checklist prior to release`,
+    },
+    {
+      assignedTask: `Benchmark load tolerance & p95 system latency`,
+      activeAction: `Stress-testing 10,000 req/s stability gates`,
+      standbyAction: `Profiling client RAM/CPU memory footprints`,
+    },
+    {
+      assignedTask: `Monitor 24/7 production SLA (99.98% uptime)`,
+      activeAction: `Watching live telemetry streams & error logs`,
+      standbyAction: `Maintaining server availability & early anomaly alerts`,
+    },
+    {
+      assignedTask: `Handle customer support & ${months}-month warranty`,
+      activeAction: `Triaging incoming customer tickets & diagnostics`,
+      standbyAction: `Staffing 24/7 post-handoff SLA support desk`,
+    },
+    {
+      assignedTask: `Ship Hotfix patches & OTA / Auto-Updater builds`,
+      activeAction: `Packaging hotfix & validating backward compatibility`,
+      standbyAction: `Standing by for under-2-hour critical SLA patches`,
+    },
+  ];
+
+  const list = isEnglish() ? enTasks : viTasks;
+  return list[idx] || list[list.length - 1];
 }
 
 export function createAgentNetwork(initialSimState) {
@@ -286,7 +374,7 @@ export function createAgentNetwork(initialSimState) {
     const assign = getAgentAssignment(stationIndex);
     if (stationIndex === LEADER_STATION_IDX) {
       const proj = simState?.project;
-      const projName = proj?.name || 'SmartPOS Bán Hàng';
+      const projName = proj?.name || tr('SmartPOS Bán Hàng', 'SmartPOS Omnichannel Suite');
       const plats = pickPlatformsText(proj);
       const overallPct = Math.round((simState?.overallProgress ?? 0.1) * 100);
       const activeDept = simState?.currentDept || DEPARTMENTS[0];
@@ -314,9 +402,15 @@ export function createAgentNetwork(initialSimState) {
         stageIndex: simState?.stageIndex ?? 0,
         deptStatus: 'active',
         progressPct: overallPct,
-        stateLabel: `Đang điều hành tổng thể (${overallPct}%)`,
-        assignedTask: `Điều phối 6 phòng ban (18 AI Agent) hoàn thiện "${projName}" (${plats})`,
-        currentAction: `Đang chỉ đạo ${activeDept.name} triển khai "${projName}" (${overallPct}%)`,
+        stateLabel: tr(`Đang điều hành tổng thể (${overallPct}%)`, `Coordinating Hub (${overallPct}%)`),
+        assignedTask: tr(
+          `Điều phối 6 phòng ban (18 AI Agent) hoàn thiện "${projName}" (${plats})`,
+          `Direct 6 departments (18 AI Agents) shipping "${projName}" (${plats})`
+        ),
+        currentAction: tr(
+          `Đang chỉ đạo ${activeDept.name} triển khai "${projName}" (${overallPct}%)`,
+          `Directing ${activeDept.name} on "${projName}" (${overallPct}%)`
+        ),
         workingWith: leadNames.join(', '),
         peers: LEADER_PROFILE.peers,
       };
@@ -336,16 +430,19 @@ export function createAgentNetwork(initialSimState) {
     const tasks = buildRoleTasks(stationIndex, proj);
     const stateLabel =
       st === 'active'
-        ? `Đang thực thi (${pct}%)`
+        ? tr(`Đang thực thi (${pct}%)`, `In Progress (${pct}%)`)
         : st === 'done'
-          ? 'Đã hoàn tất bàn giao (100%)'
-          : 'Đang chuẩn bị tiếp nhận';
+          ? tr('Đã hoàn tất bàn giao (100%)', 'Completed Handoff (100%)')
+          : tr('Đang chuẩn bị tiếp nhận', 'Standing By');
 
     const currentAction =
       st === 'active'
         ? tasks.activeAction
         : st === 'done'
-          ? `Đã xong phần việc giai đoạn ${profile.dept.shortName}, sẵn sàng hỗ trợ chéo`
+          ? tr(
+              `Đã xong phần việc giai đoạn ${profile.dept.shortName}, sẵn sàng hỗ trợ chéo`,
+              `Completed ${profile.dept.shortName} deliverables, ready for cross-support`
+            )
           : tasks.standbyAction;
 
     const peerNames = profile.peers.map((pIdx) => {
@@ -388,6 +485,56 @@ export function createAgentNetwork(initialSimState) {
     const hasAndroid = proj?.platforms?.includes('android');
     const hasWin = proj?.platforms?.includes('windows');
     const stageIdx = simState?.stageIndex ?? 0;
+
+    if (isEnglish()) {
+      if (stageIdx === 0) {
+        return [
+          [0, 1, `Minh Thu, please lock the core feature list for "${projName}" (${plats}).`],
+          [1, 2, `Quoc Anh, check the main user flows — I split the SRS into 3 core modules.`],
+          [2, 3, `Huy Hoang, please review these wireframes tailored for both touch & desktop.`],
+        ];
+      }
+      if (stageIdx === 1) {
+        return [
+          [3, 4, `Tuan Kiet, Offline-First Sync architecture is ready for "${projName}" — please split Sprint tasks.`],
+          [4, 9, `Phuc Thinh, scaffold Kotlin Compose for Android and sync endpoints with Linh Tran.`],
+          [4, 10, `Bao Long, initialize the .NET 8 WinUI 3 shell for Windows x64.`],
+          [5, 12, `Khang Do, review the 4-Sprint plan so QA can prepare automated test cases early.`],
+        ];
+      }
+      if (stageIdx === 2) {
+        const list = [
+          [11, 9, `Phuc Thinh, order sync API is live — wire it into the Android client.`],
+          [11, 10, `Bao Long, pull the latest endpoint schemas for Windows Desktop too.`],
+          [9, 10, `Android QR flow is complete; cross-checking JSON payloads with Windows.`],
+        ];
+        if (!hasAndroid) list[0] = [4, 11, `Linh Tran, please profile database queries for "${projName}".`];
+        if (!hasWin) list[1] = [9, 11, `Android API roundtrip is steady at 18ms — pushing commit to main.`];
+        return list;
+      }
+      if (stageIdx === 3) {
+        return [
+          [12, 9, `Phuc Thinh, Android 14 E2E suite passed 100% with zero UI crashes.`],
+          [12, 10, `Bao Long, Windows 11 150% DPI scaling checks just passed QA.`],
+          [13, 11, `Linh Tran, OWASP API scan and JWT validation passed with 0 critical issues.`],
+          [14, 6, `Hai Yen, p95 latency holds at 18ms under 10k RPS — ready for release!`],
+        ];
+      }
+      if (stageIdx === 4) {
+        const pkgText = hasAndroid && hasWin ? '.AAB and .MSIX/.EXE' : hasAndroid ? '.AAB/.APK' : '.MSIX/.EXE';
+        return [
+          [6, 7, `Minh Nguyen, trigger CI packaging for ${pkgText} (${projName} ${simState.version}).`],
+          [7, 8, `All builds are green Duc Vo — moving to EV Code Signing.`],
+          [8, 6, `EV Code Signing and SHA-256 verification done; ready for Store/CDN.`],
+          [6, 15, `Nam Phan, prepare for production handoff and 24/7 SLA telemetry.`],
+        ];
+      }
+      return [
+        [15, 16, `"${projName}" ${simState.version} is holding 99.98% SLA uptime with zero P1 incidents.`],
+        [16, 17, `An Pham, keep the Hotfix branch warm — covering the ${proj?.warrantyMonths || 24}M warranty desk.`],
+        [17, 12, `Khang Do, ready to run fast regression whenever an OTA hotfix ships.`],
+      ];
+    }
 
     if (stageIdx === 0) {
       return [
@@ -440,6 +587,16 @@ export function createAgentNetwork(initialSimState) {
 
   function buildHandoffDialogue(prevIdx, nextIdx, simState) {
     const projName = simState?.project?.name || 'SmartPOS';
+    if (isEnglish()) {
+      const handoffsEn = {
+        1: [LEADER_STATION_IDX, 3, `Great work BA team! Leader MRT approved "${projName}" SRS — Huy Hoang, start Architecture & Sprints.`],
+        2: [LEADER_STATION_IDX, 9, `Architecture locked! Leader MRT instructs Engineering (Android, Windows, Backend) to start building.`],
+        3: [LEADER_STATION_IDX, 12, `Build green! Leader MRT hands off to Khang Do & QA team for automated & security checks.`],
+        4: [LEADER_STATION_IDX, 6, `QA 100% passed! Leader MRT approves Hai Yen to sign & release "${projName}".`],
+        5: [LEADER_STATION_IDX, 15, `"${projName}" ${simState.version} shipped! Nam Phan & Warranty team now monitoring 24/7 SLA.`],
+      };
+      return handoffsEn[nextIdx] || [LEADER_STATION_IDX, nextIdx * 3, `Leader MRT advanced "${projName}" stage.`];
+    }
     const handoffs = {
       1: [LEADER_STATION_IDX, 3, `Tốt lắm đội BA! Leader MRT duyệt SRS "${projName}" — Huy Hoàng bắt đầu Kiến trúc & Sprint nhé.`],
       2: [LEADER_STATION_IDX, 9, `Kiến trúc xong! Leader MRT lệnh đội Xây dựng (Android, Windows, Backend) tăng tốc code ngay.`],
@@ -462,14 +619,16 @@ export function createAgentNetwork(initialSimState) {
     pushExchange(
       LEADER_STATION_IDX,
       0,
-      `Leader MRT phát lệnh khởi động "${projName}" (${plats})! Trang Bùi và đội BA bắt đầu phân tích yêu cầu ngay.`,
+      tr(
+        `Leader MRT phát lệnh khởi động "${projName}" (${plats})! Trang Bùi và đội BA bắt đầu phân tích yêu cầu ngay.`,
+        `Leader MRT kicked off "${projName}" (${plats})! Trang Bui and Intake BA team are scoping requirements now.`
+      ),
       'handoff',
       5.2
     );
   }
 
   function update(delta, simState, stageChanged) {
-    // Tick bubble & beam lifetimes
     activeBubbles = activeBubbles
       .map((b) => ({ ...b, ttl: b.ttl - delta }))
       .filter((b) => b.ttl > 0);
@@ -513,50 +672,101 @@ export function createAgentNetwork(initialSimState) {
     let reply = '';
     let pingPeerIdx = stationIndex === LEADER_STATION_IDX ? activeDept.stations[0] : agent.peers[0];
 
+    const isTaskQ = /(nhiệm vụ|vai trò|phụ trách|task|role|mission)/i.test(q);
+    const isPeerQ = /(trao đổi|phối hợp|talking|who|team|peer|collaborat)/i.test(q);
+    const isQaQ = /(qa|kiểm thử|lỗi|bug|test)/i.test(q);
+    const isWarrantyQ = /(bảo hành|sla|hotfix|warranty|support)/i.test(q);
+    const isDoingQ = !q || /(làm gì|đang làm|việc|doing|working|status)/i.test(q);
+
     if (stationIndex === LEADER_STATION_IDX) {
       const overallPct = Math.round((simState?.overallProgress ?? 0) * 100);
-      if (q.includes('nhiệm vụ') || q.includes('vai trò') || q.includes('phụ trách')) {
-        reply = `Mình là Leader MRT (${agent.code}) — người điều hành chung toàn công ty MRT SOFT HUB: điều phối 6 phòng ban, duyệt từng giai đoạn từ Yêu cầu đến Bảo hành.`;
-      } else if (q.includes('trao đổi') || q.includes('phối hợp') || q.includes('ai')) {
+      if (isTaskQ) {
+        reply = tr(
+          `Mình là Leader MRT (${agent.code}) — người điều hành chung toàn công ty MRT SOFT HUB: điều phối 6 phòng ban, duyệt từng giai đoạn từ Yêu cầu đến Bảo hành.`,
+          `I'm Leader MRT (${agent.code}), Executive Coordinator overseeing all 6 departments from Intake through 24/7 Warranty.`
+        );
+      } else if (isPeerQ) {
         const lead = AGENT_PROFILES_18[activeDept.stations[0]];
-        reply = `Leader MRT đang trao đổi trực tiếp với ${lead.name} (${activeDept.name}) và giám sát đồng bộ cả 6 bộ phận cho "${projName}".`;
-      } else if (q.includes('qa') || q.includes('kiểm thử') || q.includes('lỗi')) {
+        reply = tr(
+          `Leader MRT đang trao đổi trực tiếp với ${lead.name} (${activeDept.name}) và giám sát đồng bộ cả 6 bộ phận cho "${projName}".`,
+          `Leader MRT is syncing directly with ${lead.name} (${activeDept.name}) across all 6 departments for "${projName}".`
+        );
+      } else if (isQaQ) {
         pingPeerIdx = 12;
-        reply = `Leader MRT đã yêu cầu Khang Đỗ (QA Lead) siết chặt test tự động & bảo mật OWASP cho "${projName}" trước khi phát hành.`;
+        reply = tr(
+          `Leader MRT đã yêu cầu Khang Đỗ (QA Lead) siết chặt test tự động & bảo mật OWASP cho "${projName}" trước khi phát hành.`,
+          `Leader MRT instructed Khang Do (QA Lead) to tighten automated E2E & OWASP checks on "${projName}" prior to release.`
+        );
       } else if (q.includes('android')) {
         pingPeerIdx = 9;
-        reply = `Leader MRT báo cáo mảng Android của "${projName}" do Phúc Thịnh dẫn dắt, build .AAB/.APK theo đúng chuẩn Google Play.`;
+        reply = tr(
+          `Leader MRT báo cáo mảng Android của "${projName}" do Phúc Thịnh dẫn dắt, build .AAB/.APK theo đúng chuẩn Google Play.`,
+          `Leader MRT confirms Phuc Thinh leads Android (.AAB/.APK) delivery for "${projName}" meeting Google Play standards.`
+        );
       } else if (q.includes('windows')) {
         pingPeerIdx = 10;
-        reply = `Leader MRT báo cáo mảng Windows Desktop (.MSIX/.EXE) của "${projName}" do Bảo Long phụ trách, tiến độ đang đồng bộ.`;
-      } else if (q.includes('bảo hành') || q.includes('sla')) {
+        reply = tr(
+          `Leader MRT báo cáo mảng Windows Desktop (.MSIX/.EXE) của "${projName}" do Bảo Long phụ trách, tiến độ đang đồng bộ.`,
+          `Leader MRT confirms Bao Long leads Windows Desktop (.MSIX/.EXE) delivery for "${projName}".`
+        );
+      } else if (isWarrantyQ) {
         pingPeerIdx = 16;
-        reply = `Leader MRT cam kết gói bảo hành ${simState?.project?.warrantyMonths || 24} tháng (SLA 99.98%) do Nam Phan & Vy Trương trực 24/7.`;
+        reply = tr(
+          `Leader MRT cam kết gói bảo hành ${simState?.project?.warrantyMonths || 24} tháng (SLA 99.98%) do Nam Phan & Vy Trương trực 24/7.`,
+          `Leader MRT backs a ${simState?.project?.warrantyMonths || 24}-month SLA (99.98% uptime) staffed 24/7 by Nam Phan & Vy Truong.`
+        );
       } else {
-        reply = `Leader MRT báo cáo tổng thể: Dự án "${projName}" (${plats}) đã đạt ${overallPct}%, đang ở bước ${activeDept.name} (${simState?.version || 'v1.0.0'}).`;
+        reply = tr(
+          `Leader MRT báo cáo tổng thể: Dự án "${projName}" (${plats}) đã đạt ${overallPct}%, đang ở bước ${activeDept.name} (${simState?.version || 'v1.0.0'}).`,
+          `Executive summary: "${projName}" (${plats}) is at ${overallPct}% overall progress in ${activeDept.name} (${simState?.version || 'v1.0.0'}).`
+        );
       }
-    } else if (!q || q.includes('làm gì') || q.includes('đang làm') || q.includes('việc')) {
-      reply = `Mình là ${agent.name} (${agent.role} • ${agent.code}). Hiện tại mình ${status.currentAction.toLowerCase()} cho dự án "${projName}" (${status.stateLabel}).`;
-    } else if (q.includes('nhiệm vụ') || q.includes('vai trò') || q.includes('phụ trách')) {
-      reply = `Nhiệm vụ chính của mình tại bộ phận ${status.deptName} là: ${status.assignedTask}. Đầu ra phối hợp với ${getProfile(pingPeerIdx).name}.`;
-    } else if (q.includes('qa') || q.includes('kiểm thử') || q.includes('lỗi') || q.includes('bug')) {
+    } else if (isDoingQ) {
+      reply = tr(
+        `Mình là ${agent.name} (${agent.role} • ${agent.code}). Hiện tại mình ${status.currentAction.toLowerCase()} cho dự án "${projName}" (${status.stateLabel}).`,
+        `I'm ${agent.name} (${agent.role} • ${agent.code}). Currently ${status.currentAction} for "${projName}" (${status.stateLabel}).`
+      );
+    } else if (isTaskQ) {
+      reply = tr(
+        `Nhiệm vụ chính của mình tại bộ phận ${status.deptName} là: ${status.assignedTask}. Đầu ra phối hợp với ${getProfile(pingPeerIdx).name}.`,
+        `My core responsibility in ${status.deptName} is: ${status.assignedTask}. Collaborating closely with ${getProfile(pingPeerIdx).name}.`
+      );
+    } else if (isQaQ) {
       pingPeerIdx = 12;
-      reply = `Mình vừa nhắn kiểm tra nhanh với Khang Đỗ (QA Automation Lead) về chất lượng "${projName}" — các ca test chính đều đang được theo dõi chặt chẽ.`;
+      reply = tr(
+        `Mình vừa nhắn kiểm tra nhanh với Khang Đỗ (QA Automation Lead) về chất lượng "${projName}" — các ca test chính đều đang được theo dõi chặt chẽ.`,
+        `I just synced with Khang Do (QA Automation Lead) on "${projName}" quality — all core suites are tracked cleanly.`
+      );
     } else if (q.includes('android')) {
       pingPeerIdx = 9;
-      reply = `Phần Android của "${projName}" do Phúc Thịnh phụ trách bằng Kotlin + Jetpack Compose, đang đồng bộ luồng dữ liệu với đội mình.`;
+      reply = tr(
+        `Phần Android của "${projName}" do Phúc Thịnh phụ trách bằng Kotlin + Jetpack Compose, đang đồng bộ luồng dữ liệu với đội mình.`,
+        `Android (Kotlin + Jetpack Compose) for "${projName}" is led by Phuc Thinh and synced with my pipeline.`
+      );
     } else if (q.includes('windows') || q.includes('desktop')) {
       pingPeerIdx = 10;
-      reply = `Phần Windows Desktop (.NET 8 WinUI 3 / .MSIX/.EXE) do Bảo Long phụ trách, mình đang phối hợp đồng bộ API & định dạng dữ liệu.`;
-    } else if (q.includes('bảo hành') || q.includes('sla') || q.includes('hotfix')) {
+      reply = tr(
+        `Phần Windows Desktop (.NET 8 WinUI 3 / .MSIX/.EXE) do Bảo Long phụ trách, mình đang phối hợp đồng bộ API & định dạng dữ liệu.`,
+        `Windows Desktop (.NET 8 WinUI 3 / .MSIX/.EXE) is led by Bao Long, aligned on shared API schemas.`
+      );
+    } else if (isWarrantyQ) {
       pingPeerIdx = 16;
-      reply = `Sau khi phát hành, Vy Trương và An Phạm ở bộ phận Bảo hành (${simState?.project?.warrantyMonths || 24} tháng) sẽ trực 24/7 và vá lỗi Hotfix dưới 2 giờ.`;
-    } else if (q.includes('trao đổi') || q.includes('phối hợp') || q.includes('ai') || q.includes('team')) {
+      reply = tr(
+        `Sau khi phát hành, Vy Trương và An Phạm ở bộ phận Bảo hành (${simState?.project?.warrantyMonths || 24} tháng) sẽ trực 24/7 và vá lỗi Hotfix dưới 2 giờ.`,
+        `Post-release, Vy Truong & An Pham run 24/7 Ops & Warranty (${simState?.project?.warrantyMonths || 24}M SLA) with <2h hotfix turnaround.`
+      );
+    } else if (isPeerQ) {
       const p1 = getProfile(agent.peers[0]);
       const p2 = getProfile(agent.peers[1] ?? agent.peers[0]);
-      reply = `Mình đang trao đổi trực tiếp với ${p1.name} (${p1.role}) và ${p2.name} (${p2.role}) để đồng bộ tiến độ "${projName}" trên ${plats}.`;
+      reply = tr(
+        `Mình đang trao đổi trực tiếp với ${p1.name} (${p1.role}) và ${p2.name} (${p2.role}) để đồng bộ tiến độ "${projName}" trên ${plats}.`,
+        `I'm collaborating directly with ${p1.name} (${p1.role}) and ${p2.name} (${p2.role}) on "${projName}" across ${plats}.`
+      );
     } else {
-      reply = `Đã rõ yêu cầu "${rawQuestion.trim()}"! Mình (${agent.name} — ${agent.role}) đang ${status.currentAction.toLowerCase()} và sẽ báo lại cho ${getProfile(pingPeerIdx).name}.`;
+      reply = tr(
+        `Đã rõ yêu cầu "${rawQuestion.trim()}"! Mình (${agent.name} — ${agent.role}) đang ${status.currentAction.toLowerCase()} và sẽ báo lại cho ${getProfile(pingPeerIdx).name}.`,
+        `Copy that ("${rawQuestion.trim()}")! I'm ${agent.name} (${agent.role}), currently ${status.currentAction} and updating ${getProfile(pingPeerIdx).name}.`
+      );
     }
 
     const userMsg = {
@@ -564,15 +774,15 @@ export function createAgentNetwork(initialSimState) {
       timeStr: formatTime(),
       fromStation: -1,
       fromCode: 'USER',
-      fromName: 'Bạn (Quản lý)',
-      fromRole: 'Chỉ đạo trực tiếp',
+      fromName: tr('Bạn (Quản lý)', 'You (Lead)'),
+      fromRole: tr('Chỉ đạo trực tiếp', 'Direct Instruction'),
       fromColor: '#f8fafc',
       toStation: stationIndex,
       toCode: agent.code,
       toName: agent.name,
       toRole: agent.role,
       toColor: agent.dept.color,
-      text: rawQuestion?.trim() || 'Hỏi trạng thái công việc',
+      text: rawQuestion?.trim() || tr('Hỏi trạng thái công việc', 'Check live task status'),
       kind: 'user',
     };
 
@@ -586,8 +796,8 @@ export function createAgentNetwork(initialSimState) {
       fromColor: agent.dept.color,
       toStation: -1,
       toCode: 'USER',
-      toName: 'Bạn',
-      toRole: 'Phản hồi tiếng Việt',
+      toName: tr('Bạn', 'You'),
+      toRole: tr('Phản hồi tiếng Việt', 'Live Reply'),
       toColor: '#f8fafc',
       text: reply,
       kind: 'reply',
@@ -602,8 +812,14 @@ export function createAgentNetwork(initialSimState) {
         stationIndex,
         pingPeerIdx,
         stationIndex === LEADER_STATION_IDX
-          ? `Leader MRT chỉ đạo @${peer.name}: kiểm tra & cập nhật tiến độ "${projName}" ngay nhé!`
-          : `@${peer.name}, vừa nhận câu hỏi từ quản lý về "${projName}" — xác nhận tiến độ giúp mình nhé!`,
+          ? tr(
+              `Leader MRT chỉ đạo @${peer.name}: kiểm tra & cập nhật tiến độ "${projName}" ngay nhé!`,
+              `Leader MRT directs @${peer.name}: review and report progress on "${projName}" now!`
+            )
+          : tr(
+              `@${peer.name}, vừa nhận câu hỏi từ quản lý về "${projName}" — xác nhận tiến độ giúp mình nhé!`,
+              `@${peer.name}, received an executive check-in on "${projName}" — please confirm status!`
+            ),
         'peer',
         4.5
       );
@@ -625,8 +841,8 @@ export function createAgentNetwork(initialSimState) {
       timeStr: formatTime(),
       fromStation: -1,
       fromCode: 'USER',
-      fromName: 'Bạn (Giám đốc)',
-      fromRole: 'Chỉ đạo qua Leader MRT',
+      fromName: tr('Bạn (Giám đốc)', 'You (Executive)'),
+      fromRole: tr('Chỉ đạo qua Leader MRT', 'Via Leader MRT'),
       fromColor: '#f8fafc',
       toStation: LEADER_STATION_IDX,
       toCode: LEADER_PROFILE.code,
@@ -641,29 +857,45 @@ export function createAgentNetwork(initialSimState) {
     const followUp = pushExchange(
       LEADER_STATION_IDX,
       leadIdx,
-      `Leader MRT tiếp nhận chỉ đạo "${text}"! ${lead.name} (${dept.shortName}) triển khai ngay cho "${simState?.project?.name || 'dự án'}" nhé.`,
+      tr(
+        `Leader MRT tiếp nhận chỉ đạo "${text}"! ${lead.name} (${dept.shortName}) triển khai ngay cho "${simState?.project?.name || 'dự án'}" nhé.`,
+        `Leader MRT received directive "${text}"! ${lead.name} (${dept.shortName}), execute immediately for "${simState?.project?.name || 'project'}".`
+      ),
       'directive',
       5.0
     );
     return { userMsg, followUp };
   }
 
-  function onWarrantyTicket(ticket, simState) {
+  function onWarrantyTicket(ticket) {
     const first = pushExchange(
       LEADER_STATION_IDX,
       16,
-      `Leader MRT kích hoạt ưu tiên SLA cho ${ticket.id} (${ticket.platform}): Vy Trương điều phối vá lỗi gấp!`,
+      tr(
+        `Leader MRT kích hoạt ưu tiên SLA cho ${ticket.id} (${ticket.platform}): Vy Trương điều phối vá lỗi gấp!`,
+        `Leader MRT prioritized SLA ${ticket.id} (${ticket.platform}): Vy Truong, triage urgent fix!`
+      ),
       'warranty',
       5.0
     );
     const second = pushExchange(
       17,
       12,
-      `An Phạm đã build xong Hotfix ${ticket.version} cho ${ticket.id}, Khang Đỗ verify trước khi đẩy OTA!`,
+      tr(
+        `An Phạm đã build xong Hotfix ${ticket.version} cho ${ticket.id}, Khang Đỗ verify trước khi đẩy OTA!`,
+        `An Pham built Hotfix ${ticket.version} for ${ticket.id}; Khang Do verifying before OTA rollout!`
+      ),
       'warranty',
       5.2
     );
-    addReplyBubble(LEADER_STATION_IDX, `Đang chỉ đạo xử lý khẩn ${ticket.id} (${ticket.version})`, 4.8);
+    addReplyBubble(
+      LEADER_STATION_IDX,
+      tr(
+        `Đang chỉ đạo xử lý khẩn ${ticket.id} (${ticket.version})`,
+        `Directing urgent hotfix ${ticket.id} (${ticket.version})`
+      ),
+      4.8
+    );
     return { first, second };
   }
 
@@ -671,16 +903,20 @@ export function createAgentNetwork(initialSimState) {
     const status = getAgentStatus(stationIndex, simState);
     const agent = getProfile(stationIndex);
     const proj = simState?.project;
-    const projName = proj?.name || 'SmartPOS Bán Hàng';
+    const projName = proj?.name || tr('SmartPOS Bán Hàng', 'SmartPOS Omnichannel Suite');
     const plats = pickPlatformsText(proj);
     const deliverable =
       proj?.stageDetails?.[status.dept?.index ?? simState?.stageIndex ?? 0]?.deliverables?.[0] ||
       status.assignedTask;
 
-    const report =
-      `[${status.modelName}] ${status.name} (${status.role}) đang thực thi nhiệm vụ "${status.concreteMission}" cho dự án ${projName} (${plats}). Đầu ra trọng tâm: ${deliverable}.`;
-    const speechText =
-      `Xin báo cáo, tôi là ${status.name}, dùng mô hình ${status.modelName}. Hiện tôi đang thực hiện nhiệm vụ ${status.concreteMission} cho dự án ${projName}.`;
+    const report = tr(
+      `[${status.modelName}] ${status.name} (${status.role}) đang thực thi nhiệm vụ "${status.concreteMission}" cho dự án ${projName} (${plats}). Đầu ra trọng tâm: ${deliverable}.`,
+      `[${status.modelName}] ${status.name} (${status.role}) executing "${status.concreteMission}" for ${projName} (${plats}). Key deliverable: ${deliverable}.`
+    );
+    const speechText = tr(
+      `Xin báo cáo, tôi là ${status.name}, dùng mô hình ${status.modelName}. Hiện tôi đang thực hiện nhiệm vụ ${status.concreteMission} cho dự án ${projName}.`,
+      `Reporting in: I am ${status.name}, powered by ${status.modelName}, currently executing ${status.concreteMission} for ${projName}.`
+    );
 
     const peerIdx =
       stationIndex === LEADER_STATION_IDX
@@ -701,7 +937,23 @@ export function createAgentNetwork(initialSimState) {
     };
   }
 
-  // Seed initial Vietnamese conversation on startup
+  function postExternalAgentUpdate(stationIndex, statusText, peerIdx = null) {
+    const idx =
+      stationIndex === LEADER_STATION_IDX
+        ? LEADER_STATION_IDX
+        : Math.max(0, Math.min(17, Number(stationIndex) || 0));
+    const agent = getProfile(idx);
+    const targetPeer =
+      peerIdx !== null && peerIdx !== undefined
+        ? Number(peerIdx)
+        : idx === LEADER_STATION_IDX
+          ? 0
+          : (agent?.peers?.[0] ?? LEADER_STATION_IDX);
+    const msg = String(statusText || 'Active task synchronized').trim().slice(0, 240);
+    pushExchange(idx, targetPeer, msg, 'task', 6.0);
+    addReplyBubble(idx, msg, 6.0);
+  }
+
   resetForProject(initialSimState);
 
   function getState() {
@@ -718,6 +970,7 @@ export function createAgentNetwork(initialSimState) {
     update,
     askAgent,
     runAgentTask,
+    postExternalAgentUpdate,
     broadcastDirective,
     onWarrantyTicket,
     resetForProject,

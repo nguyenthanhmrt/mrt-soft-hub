@@ -12,6 +12,7 @@ import {
   PROJECT_TEMPLATES,
   createSoftwareCompanySim,
   applyDepartmentLanguage,
+  applyProjectTemplatesLanguage,
 } from './sim/softwareCompany.js';
 import { createAgentNetwork, LEADER_STATION_IDX } from './sim/agentNetwork.js';
 import {
@@ -22,7 +23,8 @@ import {
   resolveVoiceForStation,
   onAgentAssignmentChange,
 } from './sim/agentModels.js';
-import { SUPREME_QUICK_PROMPTS, executeSupremePrompt } from './sim/supremeCommander.js';
+import { SUPREME_QUICK_PROMPTS, getSupremeQuickPrompts, executeSupremePrompt } from './sim/supremeCommander.js';
+import { WALL_PANEL_PRESETS } from './scene/roomDecor.js';
 import { initWindowControls } from './ui/windowManager.js';
 import { createYouTubeMiniPlayer } from './ui/youtubeMini.js';
 import { createSystemCustomizer } from './ui/customizer.js';
@@ -268,6 +270,7 @@ scene.add(ledGlowLeft, ledGlowCenter, ledGlowRight);
 
 // 4. Build Scene, SDLC Simulation & 18-Agent Network
 applyDepartmentLanguage(getWebLang());
+applyProjectTemplatesLanguage(getWebLang());
 const sim = createSoftwareCompanySim(PROJECT_TEMPLATES[0]);
 const agentNet = createAgentNetwork(sim.getState());
 const materials = createMaterials();
@@ -763,14 +766,19 @@ function runSupremeCommand(promptText) {
   }
 }
 
-SUPREME_QUICK_PROMPTS.forEach((txt) => {
-  const chip = document.createElement('button');
-  chip.type = 'button';
-  chip.className = 'supreme-chip';
-  chip.textContent = txt;
-  chip.addEventListener('click', () => runSupremeCommand(txt));
-  supremeChipsEl.appendChild(chip);
-});
+function renderSupremeQuickPrompts() {
+  if (!supremeChipsEl) return;
+  supremeChipsEl.innerHTML = '';
+  getSupremeQuickPrompts().forEach((txt) => {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'supreme-chip';
+    chip.textContent = txt;
+    chip.addEventListener('click', () => runSupremeCommand(txt));
+    supremeChipsEl.appendChild(chip);
+  });
+}
+renderSupremeQuickPrompts();
 renderSupremeHistory();
 
 supremeFormEl.addEventListener('submit', (e) => {
@@ -810,14 +818,19 @@ function populateTemplateForm(tpl) {
   }
 }
 
-PROJECT_TEMPLATES.forEach((tpl) => {
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'tpl-chip';
-  btn.textContent = tpl.label;
-  btn.addEventListener('click', () => populateTemplateForm(tpl));
-  templateChipsEl.appendChild(btn);
-});
+function renderTemplateChips() {
+  if (!templateChipsEl) return;
+  templateChipsEl.innerHTML = '';
+  PROJECT_TEMPLATES.forEach((tpl) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'tpl-chip';
+    btn.textContent = tpl.label;
+    btn.addEventListener('click', () => populateTemplateForm(tpl));
+    templateChipsEl.appendChild(btn);
+  });
+}
+renderTemplateChips();
 populateTemplateForm(PROJECT_TEMPLATES[0]);
 
 const pipeStepNodes = DEPARTMENTS.map((dept, idx) => {
@@ -2200,15 +2213,32 @@ const webI18n = initWebI18n({
   toggleBtnEl: btnLangToggle,
   onLangChange: (nextLang) => {
     applyDepartmentLanguage(nextLang);
+    applyProjectTemplatesLanguage(nextLang);
+    sim.refreshLanguage();
+    agentNet.resetForProject(sim.getState());
     workstations.refreshLanguage();
+    leaderMrt.refreshLanguage();
+    renderTemplateChips();
+    renderSupremeQuickPrompts();
+    aiModelAdvisor.refresh?.();
     if (selectedScreen) {
       inspectorBadgeEl.textContent = selectedScreen.userData.kind;
       inspectorRoleEl.textContent = selectedScreen.userData.role || '';
       inspectorDescEl.textContent = selectedScreen.userData.desc || '';
     }
+    const curCfg = customizer.getSettings();
+    if (nextLang === 'en' && curCfg.wallPanelPreset === 'service') {
+      room.applyDecorConfig({
+        ...curCfg,
+        wallPanelPreset: 'global',
+        wallPanelCategory: WALL_PANEL_PRESETS.global.category,
+        wallPanelTexts: [...WALL_PANEL_PRESETS.global.items],
+      });
+    } else if (nextLang === 'vi' && curCfg.wallPanelPreset === 'service') {
+      room.applyDecorConfig(curCfg);
+    }
     setNightMode(targetNightFactor > 0.5);
     setAlertModeState(alertMode);
-    const curCfg = customizer.getSettings();
     if (curCfg.hubMode === 'space') {
       headerProjectNameEl.textContent = tr(
         'Hệ thống Vận hành Vũ trụ • Quỹ đạo MRT-ORION VII',
@@ -2223,9 +2253,22 @@ const webI18n = initWebI18n({
       const isMeeting = Boolean(curCfg.roomLayout && curCfg.roomLayout !== 'work');
       meetingModeLabel.textContent = isMeeting ? tr('🏛 Phòng họp', '🏛 Boardroom') : tr('🪑 Bàn họp', '🪑 Meeting');
     }
+    syncAgentFeedDom(true);
     syncPipelineDom(true);
   },
 });
+
+if (getWebLang() === 'en') {
+  const initCfg = customizer.getSettings();
+  if (initCfg.wallPanelPreset === 'service') {
+    room.applyDecorConfig({
+      ...initCfg,
+      wallPanelPreset: 'global',
+      wallPanelCategory: WALL_PANEL_PRESETS.global.category,
+      wallPanelTexts: [...WALL_PANEL_PRESETS.global.items],
+    });
+  }
+}
 
 syncPipelineDom(true);
 updateLighting(0);

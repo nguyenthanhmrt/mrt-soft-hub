@@ -1,20 +1,22 @@
 import { DEPARTMENTS, EMPLOYEES_18 } from '../sim/softwareCompany.js';
 import { getAgentAssignment } from '../sim/agentModels.js';
 import { LEADER_STATION_IDX } from '../sim/agentNetwork.js';
+import { tr } from './i18n.js';
 
 const STORAGE_KEY = 'mrt_report_screen_cfg_v1';
 
 const THEMES = [
-  { id: 'dark-tech', label: 'Tối Công Nghệ' },
-  { id: 'exec-white', label: 'Nền Trắng Chữ Đỏ' },
-  { id: 'champagne-luxury', label: 'Kính Champagne' },
-  { id: 'emerald-ops', label: 'Xanh Vận Hành' },
+  { id: 'dark-tech', labelVi: 'Tối Công Nghệ', labelEn: 'Dark Tech' },
+  { id: 'exec-white', labelVi: 'Nền Trắng Chữ Đỏ', labelEn: 'White Exec' },
+  { id: 'champagne-luxury', labelVi: 'Kính Champagne', labelEn: 'Champagne Gold' },
+  { id: 'emerald-ops', labelVi: 'Xanh Vận Hành', labelEn: 'Emerald Ops' },
 ];
 
 const ACCENTS = ['#38bdf8', '#dc2626', '#f59e0b', '#10b981', '#818cf8'];
 
 const SIZE_ORDER = ['sm', 'md', 'lg'];
-const SIZE_LABELS = { sm: 'Nhỏ', md: 'Vừa', lg: 'Rộng' };
+const SIZE_LABELS_VI = { sm: 'Nhỏ', md: 'Vừa', lg: 'Rộng' };
+const SIZE_LABELS_EN = { sm: 'Small', md: 'Medium', lg: 'Large' };
 
 const DEFAULT_CFG = {
   title: 'BÁO CÁO TIẾN ĐỘ DỰ ÁN — MRT SOFT HUB',
@@ -127,8 +129,14 @@ export function createReportScreen({
     windowEl.style.setProperty('--rep-font-scale', String(cfg.fontScale));
     windowEl.style.setProperty('--rep-bg-alpha', String(cfg.opacity));
 
-    if (headerTitleEl) headerTitleEl.textContent = cfg.title || DEFAULT_CFG.title;
-    if (btnSize) btnSize.textContent = SIZE_LABELS[cfg.size] || 'Vừa';
+    if (headerTitleEl) {
+      const isDefaultTitle = !cfg.title || cfg.title === DEFAULT_CFG.title;
+      headerTitleEl.textContent = isDefaultTitle
+        ? tr(DEFAULT_CFG.title, 'PROJECT PROGRESS REPORT — MRT SOFT HUB')
+        : cfg.title;
+    }
+    const sizeDict = tr(SIZE_LABELS_VI, SIZE_LABELS_EN);
+    if (btnSize) btnSize.textContent = sizeDict[cfg.size] || tr('Vừa', 'Medium');
 
     secKpiEl?.classList.toggle('hidden', !cfg.showKpis);
     secStagesEl?.classList.toggle('hidden', !cfg.showStages);
@@ -178,7 +186,8 @@ export function createReportScreen({
     const realSig = matchedReal ? `${matchedReal.slug}:${(matchedReal.outputs || []).length}:${matchedReal.lastBuildAt || ''}` : 'none';
     const overallPct = Math.round((simState.overallProgress ?? 0) * 100);
     const stagePct = Math.round((simState.stageProgress ?? 0) * 100);
-    const sig = `${simState.project?.slug}:${simState.stageIndex}:${stagePct}:${overallPct}:${simState.version}:${simState.paused}:${alertMode}:${(simState.warrantyTickets || []).length}:${realSig}:${agentState?.latestMessage?.id || ''}`;
+    const langTag = tr('vi', 'en');
+    const sig = `${langTag}:${simState.project?.slug}:${simState.stageIndex}:${stagePct}:${overallPct}:${simState.version}:${simState.paused}:${alertMode}:${(simState.warrantyTickets || []).length}:${realSig}:${agentState?.latestMessage?.id || ''}`;
 
     if (!force && sig === lastRenderSig) return;
     lastRenderSig = sig;
@@ -189,16 +198,16 @@ export function createReportScreen({
 
     if (heroEl) {
       const statusBadge = alertMode
-        ? '<span class="rep-status-tag crit">CẢNH BÁO P1</span>'
+        ? `<span class="rep-status-tag crit">${tr('CẢNH BÁO P1', 'ALERT P1')}</span>`
         : simState.paused
-          ? '<span class="rep-status-tag warn">TẠM DỪNG</span>'
-          : `<span class="rep-status-tag good">ĐANG CHẠY • BƯỚC ${simState.stageIndex + 1}/6</span>`;
+          ? `<span class="rep-status-tag warn">${tr('TẠM DỪNG', 'PAUSED')}</span>`
+          : `<span class="rep-status-tag good">${tr('ĐANG CHẠY • BƯỚC', 'RUNNING • STAGE')} ${simState.stageIndex + 1}/6</span>`;
 
       heroEl.innerHTML = `
         <div class="rep-hero-top">
           <div>
-            <div class="rep-proj-title">${escapeHtml(proj.name || 'SmartPOS Bán Hàng')}</div>
-            <div class="rep-proj-meta">${escapeHtml((proj.platformLabels || ['Android', 'Windows']).join(' + '))} • ${escapeHtml(simState.version || 'v1.0.0')} • Bảo hành ${proj.warrantyMonths || 24} tháng</div>
+            <div class="rep-proj-title">${escapeHtml(proj.name || tr('SmartPOS Bán Hàng', 'SmartPOS Omnichannel Suite'))}</div>
+            <div class="rep-proj-meta">${escapeHtml((proj.platformLabels || ['Android', 'Windows']).join(' + '))} • ${escapeHtml(simState.version || 'v1.0.0')} • ${tr('Bảo hành', 'Warranty')} ${proj.warrantyMonths || 24} ${tr('tháng', 'months')}</div>
           </div>
           <div class="rep-hero-right">
             ${statusBadge}
@@ -213,24 +222,24 @@ export function createReportScreen({
       const ticketCount = (simState.warrantyTickets || []).length;
       kpiGridEl.innerHTML = `
         <div class="rep-kpi-card">
-          <div class="rep-kpi-label">Tiến độ tổng</div>
+          <div class="rep-kpi-label">${tr('Tiến độ tổng', 'Overall Progress')}</div>
           <div class="rep-kpi-val">${overallPct}%</div>
-          <div class="rep-kpi-sub">${doneCount}/6 phòng ban xong</div>
+          <div class="rep-kpi-sub">${doneCount}/6 ${tr('phòng ban xong', 'depts completed')}</div>
         </div>
         <div class="rep-kpi-card">
-          <div class="rep-kpi-label">Phòng ban hiện tại</div>
+          <div class="rep-kpi-label">${tr('Phòng ban hiện tại', 'Active Department')}</div>
           <div class="rep-kpi-val">${escapeHtml(dept.shortName)}</div>
-          <div class="rep-kpi-sub">Tiến độ bước: ${stagePct}%</div>
+          <div class="rep-kpi-sub">${tr('Tiến độ bước:', 'Stage progress:')} ${stagePct}%</div>
         </div>
         <div class="rep-kpi-card">
-          <div class="rep-kpi-label">Đội ngũ AI</div>
+          <div class="rep-kpi-label">${tr('Đội ngũ AI', 'AI Workforce')}</div>
           <div class="rep-kpi-val">19 AI</div>
-          <div class="rep-kpi-sub">Leader MRT + 18 Agent</div>
+          <div class="rep-kpi-sub">Leader MRT + 18 Agents</div>
         </div>
         <div class="rep-kpi-card">
-          <div class="rep-kpi-label">Xưởng Thật / SLA</div>
+          <div class="rep-kpi-label">${tr('Xưởng Thật / SLA', 'Real Factory / SLA')}</div>
           <div class="rep-kpi-val">${realProjects.length} app</div>
-          <div class="rep-kpi-sub">${ticketCount > 0 ? `${ticketCount} ticket bảo hành` : 'SLA 99.98% Ổn định'}</div>
+          <div class="rep-kpi-sub">${ticketCount > 0 ? `${ticketCount} ${tr('ticket bảo hành', 'warranty tickets')}` : tr('SLA 99.98% Ổn định', 'SLA 99.98% Healthy')}</div>
         </div>
       `;
     }
@@ -242,9 +251,9 @@ export function createReportScreen({
         const leadIdx = d.stations[0];
         const leadEmp = EMPLOYEES_18[leadIdx];
         const leadAssign = getAgentAssignment(leadIdx);
-        const stLabel = st === 'done' ? 'HOÀN TẤT' : st === 'active' ? `${pct}%` : 'CHỜ';
+        const stLabel = st === 'done' ? tr('HOÀN TẤT', 'DONE') : st === 'active' ? `${pct}%` : tr('CHỜ', 'WAIT');
         return `
-          <button type="button" class="rep-stage-row ${st}" data-rep-dept="${idx}" title="Bấm để xem phòng ban ${escapeHtml(d.name)}">
+          <button type="button" class="rep-stage-row ${st}" data-rep-dept="${idx}" title="${tr('Bấm để xem phòng ban', 'Focus department')} ${escapeHtml(d.name)}">
             <div class="rep-stage-head">
               <span class="rep-stage-name">${escapeHtml(d.name)}</span>
               <span class="rep-stage-pill ${st}">${stLabel}</span>
@@ -263,24 +272,23 @@ export function createReportScreen({
     }
 
     if (agentsListEl) {
-      const leaderAssign = getAgentAssignment(LEADER_STATION_IDX);
       const teamIdxList = [LEADER_STATION_IDX, ...(dept.stations || [0, 1, 2])];
       agentsListEl.innerHTML = teamIdxList
         .map((stIdx) => {
           const isLeader = stIdx === LEADER_STATION_IDX;
           const emp = isLeader
-            ? { name: 'Leader MRT', role: 'Điều hành tổng thể' }
+            ? { name: 'Leader MRT', role: tr('Điều hành tổng thể', 'Executive Coordinator') }
             : EMPLOYEES_18[stIdx];
           const assign = getAgentAssignment(stIdx);
-          const taskText = isLeader ? `Điều phối ${dept.name}` : assign.mission;
+          const taskText = isLeader ? `${tr('Điều phối', 'Directing')} ${dept.name}` : assign.mission;
           return `
             <div class="rep-agent-item">
               <div class="rep-agent-top">
                 <strong>${escapeHtml(emp?.name || '')}</strong>
-                <span class="gender-pill ${assign.gender}">${assign.gender === 'female' ? '♀ Nữ' : '♂ Nam'}</span>
+                <span class="gender-pill ${assign.gender}">${assign.gender === 'female' ? tr('♀ Nữ', '♀ Female') : tr('♂ Nam', '♂ Male')}</span>
                 <span class="rep-model-tag">${escapeHtml(assign.model.name)}</span>
               </div>
-              <div class="rep-agent-desc">${escapeHtml(taskText)} • Giọng: <em>${escapeHtml(assign.voiceId)}</em></div>
+              <div class="rep-agent-desc">${escapeHtml(taskText)} • ${tr('Giọng:', 'Voice:')} <em>${escapeHtml(assign.voiceId)}</em></div>
             </div>
           `;
         })
@@ -298,23 +306,26 @@ export function createReportScreen({
       outputsListEl.innerHTML =
         diskRows.length > 0 || simLogs.length > 0
           ? [...diskRows, ...simLogs].join('')
-          : '<div class="rep-out-item log">Đang thu thập dữ liệu sản phẩm & log...</div>';
+          : `<div class="rep-out-item log">${tr('Đang thu thập dữ liệu sản phẩm & log...', 'Collecting build artifacts & execution logs...')}</div>`;
     }
 
     if (updatedAtEl) {
-      updatedAtEl.textContent = `Cập nhật: ${new Date().toLocaleTimeString('vi-VN', { hour12: false })}`;
+      updatedAtEl.textContent = `${tr('Cập nhật:', 'Updated:')} ${new Date().toLocaleTimeString(tr('vi-VN', 'en-US'), { hour12: false })}`;
     }
   }
 
   function buildVoiceSummary() {
     const st = lastSimState;
-    if (!st) return 'Hệ thống MRT SOFT HUB đang sẵn sàng báo cáo.';
+    if (!st) return tr('Hệ thống MRT SOFT HUB đang sẵn sàng báo cáo.', 'MRT SOFT HUB is ready to report.');
     const overallPct = Math.round((st.overallProgress ?? 0) * 100);
     const stagePct = Math.round((st.stageProgress ?? 0) * 100);
     const doneCount = st.stageStatus.filter((s) => s === 'done').length;
     const dept = st.currentDept || DEPARTMENTS[0];
-    const memoBit = cfg.memo?.trim() ? ` Ghi chú quản lý: ${cfg.memo.trim()}.` : '';
-    return `Báo cáo tiến độ dự án ${st.project?.name || 'SmartPOS'}. Tiến độ tổng đạt ${overallPct} phần trăm, đã hoàn thành ${doneCount} trên 6 phòng ban. Hiện tại bộ phận ${dept.name} đang xử lý đạt ${stagePct} phần trăm.${memoBit}`;
+    const memoBit = cfg.memo?.trim() ? ` ${tr('Ghi chú quản lý:', 'Executive note:')} ${cfg.memo.trim()}.` : '';
+    return tr(
+      `Báo cáo tiến độ dự án ${st.project?.name || 'SmartPOS'}. Tiến độ tổng đạt ${overallPct} phần trăm, đã hoàn thành ${doneCount} trên 6 phòng ban. Hiện tại bộ phận ${dept.name} đang xử lý đạt ${stagePct} phần trăm.${memoBit}`,
+      `Progress report for ${st.project?.name || 'SmartPOS'}. Overall completion is ${overallPct} percent with ${doneCount} of 6 departments complete. Active department ${dept.name} is at ${stagePct} percent.${memoBit}`
+    );
   }
 
   function exportMarkdownReport() {
@@ -323,12 +334,12 @@ export function createReportScreen({
     const overallPct = Math.round((st?.overallProgress ?? 0) * 100);
     const lines = [
       `# ${cfg.title}`,
-      `- **Thời gian xuất**: ${new Date().toLocaleString('vi-VN')}`,
-      `- **Dự án**: ${projName} (${st?.version || 'v1.0.0'})`,
-      `- **Nền tảng**: ${(st?.project?.platformLabels || []).join(', ')}`,
-      `- **Tiến độ tổng**: ${overallPct}%`,
+      `- **${tr('Thời gian xuất', 'Exported')}**: ${new Date().toLocaleString(tr('vi-VN', 'en-US'))}`,
+      `- **${tr('Dự án', 'Project')}**: ${projName} (${st?.version || 'v1.0.0'})`,
+      `- **${tr('Nền tảng', 'Platforms')}**: ${(st?.project?.platformLabels || []).join(', ')}`,
+      `- **${tr('Tiến độ tổng', 'Overall Progress')}**: ${overallPct}%`,
       '',
-      '## Tiến độ 6 phòng ban',
+      `## ${tr('Tiến độ 6 phòng ban', '6-Department Progress')}`,
       ...DEPARTMENTS.map((d, i) => {
         const status = st?.stageStatus?.[i] || 'pending';
         const pct = status === 'done' ? 100 : status === 'active' ? Math.round((st?.stageProgress ?? 0) * 100) : 0;
@@ -336,7 +347,7 @@ export function createReportScreen({
       }),
     ];
     if (cfg.memo?.trim()) {
-      lines.push('', '## Ghi chú chỉ đạo', cfg.memo.trim());
+      lines.push('', `## ${tr('Ghi chú chỉ đạo', 'Executive Notes')}`, cfg.memo.trim());
     }
     const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -372,7 +383,7 @@ export function createReportScreen({
   function init() {
     if (cfgThemesEl) {
       cfgThemesEl.innerHTML = THEMES.map(
-        (t) => `<button type="button" class="mini-ctrl-btn" data-rep-theme="${t.id}">${t.label}</button>`
+        (t) => `<button type="button" class="mini-ctrl-btn" data-rep-theme="${t.id}">${tr(t.labelVi, t.labelEn)}</button>`
       ).join('');
       for (const btn of cfgThemesEl.querySelectorAll('[data-rep-theme]')) {
         btn.addEventListener('click', () => commitCfg({ theme: btn.dataset.repTheme }));

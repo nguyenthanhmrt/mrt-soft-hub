@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { DEPARTMENTS } from '../sim/softwareCompany.js';
 import { getAgentAssignment } from '../sim/agentModels.js';
+import { tr } from '../ui/i18n.js';
 
 export const OPS_BOARD_THEMES = {
   cyber: {
@@ -201,7 +202,7 @@ function renderLeftPanel(ctx, w, h, t, alertMode, simState, agentState, _supreme
   const sc = Number(boardCfg?.opsTextScale) || 1;
   const accent = alertMode ? '#f43f5e' : th.id === 'white-red' || th.id === 'custom' ? th.accent : simState?.currentDept?.color || th.accent;
   const proj = simState?.project;
-  const projName = proj?.name || 'SmartPOS Bán Hàng';
+  const projName = proj?.name || tr('SmartPOS Bán Hàng', 'SmartPOS Omnichannel');
   const platforms = proj?.platforms || ['android', 'windows'];
 
   ctx.fillStyle = th.sideBg;
@@ -257,18 +258,20 @@ function renderLeftPanel(ctx, w, h, t, alertMode, simState, agentState, _supreme
   ctx.fillStyle = accent;
   ctx.font = `bold ${Math.round(13 * sc)}px Segoe UI, sans-serif`;
   ctx.fillText(
-    isSpace ? 'LAUNCH & ORBITAL FLIGHT TIMELINE' : 'QUY TRÌNH 6 GIAI ĐOẠN (SDLC PIPELINE)',
+    isSpace
+      ? 'LAUNCH & ORBITAL FLIGHT TIMELINE'
+      : tr('QUY TRÌNH 6 GIAI ĐOẠN (SDLC PIPELINE)', '6-STAGE SDLC PIPELINE'),
     pad + 14,
     pipeY + 24
   );
 
   const spacePhases = [
-    '1. Kiểm tra Bệ phóng',
-    '2. Đánh lửa & Rời bệ',
-    '3. Max-Q & Tách tầng',
-    '4. Nhập Quỹ đạo LEO',
-    '5. Ghép nối Trạm Vũ trụ',
-    '6. Giám sát Sâu DSN',
+    '1. Launchpad Pre-Flight Check',
+    '2. Ignition & Liftoff',
+    '3. Max-Q & Stage Separation',
+    '4. LEO Orbit Insertion',
+    '5. Station Docking Sync',
+    '6. Deep Space DSN Telemetry',
   ];
 
   DEPARTMENTS.forEach((dept, idx) => {
@@ -338,7 +341,7 @@ function renderLeftPanel(ctx, w, h, t, alertMode, simState, agentState, _supreme
 
 function drawTopBanner(ctx, w, th, sc, primary, alertMode, simState, supremeOrder, boardCfg) {
   const proj = simState?.project;
-  const projName = proj?.name || 'SmartPOS Bán Hàng';
+  const projName = proj?.name || tr('SmartPOS Bán Hàng', 'SmartPOS Omnichannel');
   const activeIdx = simState?.stageIndex ?? 0;
 
   ctx.fillStyle = th.headerBg;
@@ -359,15 +362,15 @@ function drawTopBanner(ctx, w, th, sc, primary, alertMode, simState, supremeOrde
   const customTitle = (boardCfg?.opsTitle || '').trim();
   const modeDefaultTitle =
     boardCfg?.opsMode === 'space'
-      ? 'MRT SPACE COMMAND // CHIẾN DỊCH QUỸ ĐẠO MRT-ORION VII'
+      ? tr('MRT SPACE COMMAND // CHIẾN DỊCH QUỸ ĐẠO MRT-ORION VII', 'MRT SPACE COMMAND // ORBITAL MISSION MRT-ORION VII')
       : boardCfg?.opsMode === 'meeting'
-        ? `PHIÊN HỌP ĐIỀU HÀNH // ${projName.toUpperCase()}`
+        ? tr(`PHIÊN HỌP ĐIỀU HÀNH // ${projName.toUpperCase()}`, `EXECUTIVE BRIEFING // ${projName.toUpperCase()}`)
         : boardCfg?.opsMode === 'kpi'
-          ? `BẢNG KPI VẬN HÀNH // ${projName.toUpperCase()}`
+          ? tr(`BẢNG KPI VẬN HÀNH // ${projName.toUpperCase()}`, `LIVE OPERATIONS KPI // ${projName.toUpperCase()}`)
           : boardCfg?.opsMode === 'kanban'
-            ? `KANBAN TOÀN CÔNG TY // ${projName.toUpperCase()}`
+            ? tr(`KANBAN TOÀN CÔNG TY // ${projName.toUpperCase()}`, `COMPANY KANBAN BOARD // ${projName.toUpperCase()}`)
             : boardCfg?.opsMode === 'media'
-              ? `TRÌNH CHIẾU & SỰ KIỆN // ${projName.toUpperCase()}`
+              ? tr(`TRÌNH CHIẾU & SỰ KIỆN // ${projName.toUpperCase()}`, `MEDIA & SHOWCASE // ${projName.toUpperCase()}`)
               : `MRT SOFT HUB // ${projName.toUpperCase()}`;
   const headline = customTitle ? customTitle.toUpperCase() : modeDefaultTitle;
 
@@ -386,10 +389,10 @@ function drawTopBanner(ctx, w, th, sc, primary, alertMode, simState, supremeOrde
     boardCfg?.opsMode === 'space'
       ? '● FLIGHT STATUS: ALL SYSTEMS GO'
       : boardCfg?.opsMode === 'meeting'
-        ? '● CHẾ ĐỘ HỌP • LEADER MRT CHỦ TRÌ'
+        ? tr('● CHẾ ĐỘ HỌP • LEADER MRT CHỦ TRÌ', '● MEETING MODE • LEADER MRT CHAIRING')
         : boardCfg?.opsMode === 'media'
-          ? '● CHẾ ĐỘ TRÌNH CHIẾU HD'
-          : `● BƯỚC ${activeIdx + 1}/6: ${(simState?.currentDept?.shortName || '').toUpperCase()}`;
+          ? tr('● CHẾ ĐỘ TRÌNH CHIẾU HD', '● HD PRESENTATION MODE')
+          : `${tr('● BƯỚC', '● STAGE')} ${activeIdx + 1}/6: ${(simState?.currentDept?.shortName || '').toUpperCase()}`;
   ctx.fillText(alertMode ? '● ALERT P1 DETECTED' : pillLabel.slice(0, 31), pillX + 14, 58);
 
   const showClock = boardCfg?.opsShowClock !== false;
@@ -402,14 +405,14 @@ function drawTopBanner(ctx, w, th, sc, primary, alertMode, simState, supremeOrde
     ctx.strokeRect(1180, 34, subMaxX - 1180, 36);
     ctx.fillStyle = th.isLight ? '#92400e' : '#fde68a';
     ctx.font = 'bold 15px Segoe UI, sans-serif';
-    ctx.fillText(`★ LỆNH TỐI CAO: ${supremeOrder.prompt.slice(0, showClock ? 42 : 56)}`, 1194, 58);
+    ctx.fillText(`${tr('★ LỆNH TỐI CAO:', '★ EXECUTIVE ORDER:')} ${supremeOrder.prompt.slice(0, showClock ? 42 : 56)}`, 1194, 58);
   } else {
     ctx.fillStyle = th.textMuted;
     ctx.font = `${Math.round(14.5 * sc)}px Consolas, monospace`;
     ctx.fillText(
       customSub
         ? customSub.slice(0, showClock ? 46 : 62)
-        : `19 AI AGENTS | ${simState?.version || 'v1.0.0'} | BH ${proj?.warrantyMonths || 24}T`,
+        : `19 AI AGENTS | ${simState?.version || 'v1.0.0'} | ${tr('BH', 'SLA')} ${proj?.warrantyMonths || 24}${tr('T', 'M')}`,
       1182,
       58
     );
@@ -438,13 +441,26 @@ function renderMeetingCenterPanel(ctx, w, h, t, alertMode, simState, agentState,
   drawCardFrame(ctx, 30, 96, 810, 550, primary, th.cardBg, th.border);
   ctx.fillStyle = primary;
   ctx.font = `bold ${Math.round(18 * sc)}px Segoe UI, sans-serif`;
-  ctx.fillText('CHƯƠNG TRÌNH NGHỊ SỰ & NỘI DUNG CUỘC HỌP', 52, 134);
+  ctx.fillText(
+    tr('CHƯƠNG TRÌNH NGHỊ SỰ & NỘI DUNG CUỘC HỌP', 'MEETING AGENDA & EXECUTIVE BRIEFING'),
+    52,
+    134
+  );
 
   ctx.fillStyle = th.textMuted;
   ctx.font = `${Math.round(13 * sc)}px Consolas, monospace`;
-  ctx.fillText(`DỰ ÁN: ${(proj?.name || 'SmartPOS').toUpperCase()}  •  CHỦ TRÌ: LEADER MRT`, 52, 162);
+  ctx.fillText(
+    `${tr('DỰ ÁN:', 'PROJECT:')} ${(proj?.name || 'SmartPOS').toUpperCase()}  •  ${tr('CHỦ TRÌ:', 'CHAIR:')} LEADER MRT`,
+    52,
+    162
+  );
 
-  const rawLines = (boardCfg?.opsAgenda || DEFAULT_OPS_BOARD_CONFIG.opsAgenda)
+  const defaultAgenda = tr(
+    DEFAULT_OPS_BOARD_CONFIG.opsAgenda,
+    '1. Review 6-department milestones & handoff gates\n2. Verify Android / Windows / Web builds\n3. Finalize QA sign-off & release rollout plan'
+  );
+  const isDefaultAgenda = boardCfg?.opsAgenda === DEFAULT_OPS_BOARD_CONFIG.opsAgenda;
+  const rawLines = (boardCfg?.opsAgenda && !isDefaultAgenda ? boardCfg.opsAgenda : defaultAgenda)
     .split(/\r?\n/)
     .map((s) => s.trim())
     .filter(Boolean)
@@ -470,7 +486,7 @@ function renderMeetingCenterPanel(ctx, w, h, t, alertMode, simState, agentState,
   drawCardFrame(ctx, 856, 96, 500, 550, primary, th.cardBg, th.border);
   ctx.fillStyle = primary;
   ctx.font = `bold ${Math.round(16 * sc)}px Segoe UI, sans-serif`;
-  ctx.fillText('BÁO CÁO TIẾN ĐỘ 6 PHÒNG BAN', 878, 132);
+  ctx.fillText(tr('BÁO CÁO TIẾN ĐỘ 6 PHÒNG BAN', '6-DEPARTMENT PROGRESS TRACKER'), 878, 132);
 
   const cx = 1106;
   const cy = 228;
@@ -492,7 +508,7 @@ function renderMeetingCenterPanel(ctx, w, h, t, alertMode, simState, agentState,
   ctx.fillText(`${overallPct}%`, cx, cy + 8);
   ctx.fillStyle = th.textMuted;
   ctx.font = '12px Segoe UI, sans-serif';
-  ctx.fillText('TIẾN ĐỘ TỔNG', cx, cy + 28);
+  ctx.fillText(tr('TIẾN ĐỘ TỔNG', 'OVERALL'), cx, cy + 28);
   ctx.textAlign = 'left';
 
   DEPARTMENTS.forEach((dept, idx) => {
@@ -513,14 +529,22 @@ function renderMeetingCenterPanel(ctx, w, h, t, alertMode, simState, agentState,
 
     ctx.fillStyle = col;
     ctx.font = 'bold 13px Consolas, monospace';
-    ctx.fillText(st === 'done' ? 'HOÀN TẤT 100%' : st === 'active' ? `ĐANG CHẠY ${pct}%` : 'CHỜ', 1205, sy + 26);
+    ctx.fillText(
+      st === 'done'
+        ? tr('HOÀN TẤT 100%', 'COMPLETED 100%')
+        : st === 'active'
+          ? `${tr('ĐANG CHẠY', 'ACTIVE')} ${pct}%`
+          : tr('CHỜ', 'WAIT'),
+      1205,
+      sy + 26
+    );
   });
 
   // Right Card: Live Meeting Floor Speakers & Deliverables (516px)
   drawCardFrame(ctx, 1372, 96, 516, 550, primary, th.cardBg, th.border);
   ctx.fillStyle = primary;
   ctx.font = `bold ${Math.round(16 * sc)}px Segoe UI, sans-serif`;
-  ctx.fillText('Ý KIẾN THẢO LUẬN 19 AI AGENTS', 1394, 132);
+  ctx.fillText(tr('Ý KIẾN THẢO LUẬN 19 AI AGENTS', 'LIVE DISCUSSION • 19 AI AGENTS'), 1394, 132);
 
   const msgs = (agentState?.messages || []).slice(-5);
   if (msgs.length > 0) {
@@ -540,7 +564,7 @@ function renderMeetingCenterPanel(ctx, w, h, t, alertMode, simState, agentState,
   } else {
     ctx.fillStyle = th.textMuted;
     ctx.font = '14px Segoe UI, sans-serif';
-    ctx.fillText('Đang chờ phát biểu đầu tiên từ các trưởng nhóm...', 1394, 190);
+    ctx.fillText(tr('Đang chờ phát biểu đầu tiên từ các trưởng nhóm...', 'Awaiting opening updates from dept leads...'), 1394, 190);
   }
 
   const deliverables = simState?.currentStageDetail?.deliverables || [];
@@ -551,7 +575,11 @@ function renderMeetingCenterPanel(ctx, w, h, t, alertMode, simState, agentState,
   ctx.strokeRect(1394, 532, 472, 96);
   ctx.fillStyle = th.brightText;
   ctx.font = 'bold 13px Segoe UI, sans-serif';
-  ctx.fillText(`MỤC TIÊU BƯỚC ${activeIdx + 1}: ${(deliverables[0] || 'Hoàn thiện kiểm thử & phát hành').slice(0, 44)}`, 1410, 566);
+  ctx.fillText(
+    `${tr('MỤC TIÊU BƯỚC', 'STAGE TARGET')} ${activeIdx + 1}: ${(deliverables[0] || tr('Hoàn thiện kiểm thử & phát hành', 'Complete QA & Release')).slice(0, 44)}`,
+    1410,
+    566
+  );
   ctx.font = '12.5px Consolas, monospace';
   ctx.fillText(`Wave Sync • ${(proj?.platformLabels || ['Android', 'Windows']).join(' + ')}`, 1410, 600);
 }
@@ -563,10 +591,30 @@ function renderKpiCenterPanel(ctx, w, h, t, alertMode, simState, boardCfg, th, s
   const totalArt = (simState?.artifacts || []).length || 6;
 
   const kpis = [
-    ['TIẾN ĐỘ HOÀN THÀNH', `${overallPct}%`, `Bước ${(simState?.stageIndex ?? 0) + 1}/6 đang chạy`, primary],
-    ['TRẠNG THÁI SLA', alertMode ? '97.20%' : '99.98%', alertMode ? 'Đang xử lý cảnh báo P1' : 'Hệ thống ổn định', alertMode ? '#fb7185' : '#10b981'],
-    ['ĐỘI NGŨ AI AGENT', '19 / 19', 'Leader MRT + 18 Chuyên gia', '#38bdf8'],
-    ['GÓI SẢN PHẨM', `${readyCount} / ${totalArt}`, `Phiên bản ${simState?.version || 'v1.0.0'}`, '#f59e0b'],
+    [
+      tr('TIẾN ĐỘ HOÀN THÀNH', 'OVERALL COMPLETION'),
+      `${overallPct}%`,
+      tr(`Bước ${(simState?.stageIndex ?? 0) + 1}/6 đang chạy`, `Stage ${(simState?.stageIndex ?? 0) + 1}/6 active`),
+      primary,
+    ],
+    [
+      tr('TRẠNG THÁI SLA', 'SLA HEALTH'),
+      alertMode ? '97.20%' : '99.98%',
+      alertMode ? tr('Đang xử lý cảnh báo P1', 'Mitigating P1 Alert') : tr('Hệ thống ổn định', 'All Systems Healthy'),
+      alertMode ? '#fb7185' : '#10b981',
+    ],
+    [
+      tr('ĐỘI NGŨ AI AGENT', 'AI WORKFORCE'),
+      '19 / 19',
+      tr('Leader MRT + 18 Chuyên gia', 'Leader MRT + 18 Specialists'),
+      '#38bdf8',
+    ],
+    [
+      tr('GÓI SẢN PHẨM', 'DELIVERABLES'),
+      `${readyCount} / ${totalArt}`,
+      `${tr('Phiên bản', 'Version')} ${simState?.version || 'v1.0.0'}`,
+      '#f59e0b',
+    ],
   ];
 
   const kw = 445;
@@ -588,7 +636,7 @@ function renderKpiCenterPanel(ctx, w, h, t, alertMode, simState, boardCfg, th, s
   drawCardFrame(ctx, 30, 294, 1180, 352, primary, th.cardBg, th.border);
   ctx.fillStyle = primary;
   ctx.font = `bold ${Math.round(16 * sc)}px Segoe UI, sans-serif`;
-  ctx.fillText('HIỆU SUẤT & TIẾN ĐỘ TỪNG PHÒNG BAN', 52, 330);
+  ctx.fillText(tr('HIỆU SUẤT & TIẾN ĐỘ TỪNG PHÒNG BAN', 'DEPARTMENT THROUGHPUT & PROGRESS'), 52, 330);
 
   DEPARTMENTS.forEach((dept, idx) => {
     const by = 352 + idx * 46;
@@ -616,7 +664,7 @@ function renderKpiCenterPanel(ctx, w, h, t, alertMode, simState, boardCfg, th, s
   drawCardFrame(ctx, 1230, 294, 658, 352, primary, th.cardBg, th.border);
   ctx.fillStyle = primary;
   ctx.font = `bold ${Math.round(16 * sc)}px Segoe UI, sans-serif`;
-  ctx.fillText('THROUGHPUT CI/CD & NỀN TẢNG MỤC TIÊU', 1252, 330);
+  ctx.fillText(tr('THROUGHPUT CI/CD & NỀN TẢNG MỤC TIÊU', 'CI/CD THROUGHPUT & TARGET PLATFORMS'), 1252, 330);
 
   ctx.strokeStyle = primary;
   ctx.lineWidth = 3;
@@ -638,7 +686,7 @@ function renderKpiCenterPanel(ctx, w, h, t, alertMode, simState, boardCfg, th, s
     ctx.strokeRect(1252, py, 614, 34);
     ctx.fillStyle = th.brightText;
     ctx.font = 'bold 13.5px Segoe UI, sans-serif';
-    ctx.fillText(`• NỀN TẢNG MỤC TIÊU ${idx + 1}: ${pl.toUpperCase()} — READY FOR PIPELINE`, 1268, py + 22);
+    ctx.fillText(`• ${tr('NỀN TẢNG MỤC TIÊU', 'TARGET PLATFORM')} ${idx + 1}: ${pl.toUpperCase()} — READY FOR PIPELINE`, 1268, py + 22);
   });
 }
 
@@ -662,7 +710,15 @@ function renderKanbanCenterPanel(ctx, w, h, t, alertMode, simState, boardCfg, th
 
     ctx.fillStyle = st === 'done' ? '#10b981' : st === 'active' ? primary : th.textMuted;
     ctx.font = 'bold 14px Consolas, monospace';
-    ctx.fillText(st === 'done' ? 'HOÀN TẤT 100%' : st === 'active' ? `ĐANG XỬ LÝ ${pct}%` : 'CHỜ BÀN GIAO', kx + 14, ky + 76);
+    ctx.fillText(
+      st === 'done'
+        ? tr('HOÀN TẤT 100%', 'COMPLETED 100%')
+        : st === 'active'
+          ? `${tr('ĐANG XỬ LÝ', 'IN PROGRESS')} ${pct}%`
+          : tr('CHỜ BÀN GIAO', 'QUEUED'),
+      kx + 14,
+      ky + 76
+    );
 
     // 3 AI Agents assigned to this department column
     dept.stations.forEach((sIdx, rIdx) => {
@@ -690,7 +746,7 @@ function renderKanbanCenterPanel(ctx, w, h, t, alertMode, simState, boardCfg, th
     ctx.strokeRect(kx + 12, ky + 368, colW - 24, 166);
     ctx.fillStyle = th.brightText;
     ctx.font = 'bold 12px Consolas, monospace';
-    ctx.fillText('ĐẦU RA BƯỚC NÀY:', kx + 22, ky + 392);
+    ctx.fillText(tr('ĐẦU RA BƯỚC NÀY:', 'STAGE DELIVERABLES:'), kx + 22, ky + 392);
     deliv.slice(0, 3).forEach((d, dIdx) => {
       ctx.font = '12px Segoe UI, sans-serif';
       ctx.fillText(`• ${d.slice(0, 26)}`, kx + 22, ky + 422 + dIdx * 34);
@@ -733,7 +789,7 @@ function renderMediaCenterPanel(ctx, w, h, t, alertMode, simState, boardCfg, th,
   ctx.textAlign = 'center';
   ctx.fillStyle = primary;
   ctx.font = `bold ${Math.round(20 * sc)}px Consolas, monospace`;
-  ctx.fillText('MÀN HÌNH TRÌNH CHIẾU & THÔNG BÁO SỰ KIỆN', w / 2, 165);
+  ctx.fillText(tr('MÀN HÌNH TRÌNH CHIẾU & THÔNG BÁO SỰ KIỆN', 'PRESENTATION DISPLAY & EVENT BROADCAST'), w / 2, 165);
 
   ctx.fillStyle = th.text;
   ctx.font = `900 ${Math.round(48 * sc)}px Segoe UI, sans-serif`;
@@ -744,7 +800,10 @@ function renderMediaCenterPanel(ctx, w, h, t, alertMode, simState, boardCfg, th,
   ctx.font = `${Math.round(22 * sc)}px Segoe UI, sans-serif`;
   const subTxt =
     (boardCfg?.opsSubtitle || '').trim() ||
-    `Tiến độ hiện tại: ${overallPct}% • Đội ngũ 19 AI Agents • SLA 99.98%`;
+    tr(
+      `Tiến độ hiện tại: ${overallPct}% • Đội ngũ 19 AI Agents • SLA 99.98%`,
+      `Current Progress: ${overallPct}% • 19 AI Agents • 99.98% SLA`
+    );
   ctx.fillText(subTxt.slice(0, 74), w / 2, 286);
 
   const lines = (boardCfg?.opsAgenda || DEFAULT_OPS_BOARD_CONFIG.opsAgenda)
@@ -766,7 +825,14 @@ function renderMediaCenterPanel(ctx, w, h, t, alertMode, simState, boardCfg, th,
 
   ctx.fillStyle = primary;
   ctx.font = 'bold 14px Consolas, monospace';
-  ctx.fillText('Mở tab 📺 Bảng VH → bấm "📁 Tải ảnh lên LED" để trình chiếu ảnh / slide trực tiếp', w / 2, boxY + boxH - 22);
+  ctx.fillText(
+    tr(
+      'Mở tab 📺 Bảng VH → bấm "📁 Tải ảnh lên LED" để trình chiếu ảnh / slide trực tiếp',
+      'Open Ops Board tab → click Upload Image to display custom slides here'
+    ),
+    w / 2,
+    boxY + boxH - 22
+  );
   ctx.textAlign = 'left';
 }
 
@@ -948,10 +1014,10 @@ function renderSpaceCenterPanel(ctx, w, h, t, alertMode, simState, _agentState, 
   const velVal = Math.round(27580 + Math.cos(t * 0.8) * 14).toLocaleString('vi-VN');
   const fuelPct = Math.max(64, Math.round(92 - (simState?.overallProgress || 0.2) * 18));
   const stats = [
-    ['VẬN TỐC QUỸ ĐẠO', `${velVal} km/h`, '#22d3ee'],
-    ['ĐỘ CAO HIỆN TẠI', `${altVal} km`, '#38bdf8'],
-    ['NHIÊN LIỆU LOX/CH4', `${fuelPct}% NOMINAL`, '#10b981'],
-    ['GIA TỐC TRỌNG LỰC', `${(1.02 + Math.sin(t * 1.1) * 0.02).toFixed(2)} G`, '#a78bfa'],
+    [tr('VẬN TỐC QUỸ ĐẠO', 'ORBITAL VELOCITY'), `${velVal} km/h`, '#22d3ee'],
+    [tr('ĐỘ CAO HIỆN TẠI', 'ALTITUDE'), `${altVal} km`, '#38bdf8'],
+    [tr('NHIÊN LIỆU LOX/CH4', 'PROPELLANT LOX/CH4'), `${fuelPct}% NOMINAL`, '#10b981'],
+    [tr('GIA TỐC TRỌNG LỰC', 'G-LOAD'), `${(1.02 + Math.sin(t * 1.1) * 0.02).toFixed(2)} G`, '#a78bfa'],
   ];
   const cw = (rightW - 50) / 2;
   stats.forEach(([lbl, val, col], idx) => {
@@ -981,11 +1047,11 @@ function renderSpaceCenterPanel(ctx, w, h, t, alertMode, simState, _agentState, 
 
   const consoles = [
     ['FLIGHT', 'Flight Director (MRT)'],
-    ['FIDO', 'Quỹ đạo & Đánh lửa'],
-    ['GUIDO', 'Dẫn đường & Tách tầng'],
-    ['EECOM', 'Điện & Hệ thống Sống'],
-    ['CAPCOM', 'Liên lạc Phi hành đoàn'],
-    ['INCO', 'Telemetry & Mạng DSN'],
+    ['FIDO', tr('Quỹ đạo & Đánh lửa', 'Dynamics & Ignition')],
+    ['GUIDO', tr('Dẫn đường & Tách tầng', 'Guidance & Staging')],
+    ['EECOM', tr('Điện & Hệ thống Sống', 'Power & Life Support')],
+    ['CAPCOM', tr('Liên lạc Phi hành đoàn', 'Crew Communications')],
+    ['INCO', tr('Telemetry & Mạng DSN', 'Telemetry & DSN Link')],
   ];
   const fcW = (rightW - 50) / 2;
   consoles.forEach(([code, role], idx) => {
@@ -1188,7 +1254,7 @@ function renderCenterPanel(ctx, w, h, t, alertMode, simState, agentState, suprem
   } else {
     ctx.fillStyle = primary;
     ctx.font = `bold ${Math.round(18 * sc)}px Segoe UI, sans-serif`;
-    ctx.fillText('CHƯƠNG TRÌNH & GHI CHÚ VẬN HÀNH', mapX + 26, mapY + 42);
+    ctx.fillText(tr('CHƯƠNG TRÌNH & GHI CHÚ VẬN HÀNH', 'OPERATIONS BRIEF & NOTES'), mapX + 26, mapY + 42);
     const customLines = (boardCfg?.opsAgenda || DEFAULT_OPS_BOARD_CONFIG.opsAgenda).split(/\r?\n/).filter(Boolean).slice(0, 5);
     customLines.forEach((ln, idx) => {
       ctx.fillStyle = th.text;
@@ -1212,7 +1278,7 @@ function renderCenterPanel(ctx, w, h, t, alertMode, simState, agentState, suprem
   ctx.fillRect(insetX, insetY, insetW, 32);
   ctx.fillStyle = '#f8fafc';
   ctx.font = 'bold 13px Segoe UI, sans-serif';
-  ctx.fillText(`GIAI ĐOẠN ${activeIdx + 1}: ${(simState?.currentDept?.name || '').toUpperCase()}`, insetX + 12, insetY + 21);
+  ctx.fillText(`${tr('GIAI ĐOẠN', 'STAGE')} ${activeIdx + 1}: ${(simState?.currentDept?.name || '').toUpperCase()}`, insetX + 12, insetY + 21);
 
   const curDetail = simState?.currentStageDetail;
   ctx.fillStyle = th.brightText;
@@ -1278,13 +1344,13 @@ function renderCenterPanel(ctx, w, h, t, alertMode, simState, agentState, suprem
 
       ctx.fillStyle = th.brightText;
       ctx.font = '11px Segoe UI, sans-serif';
-      ctx.fillText('3 nhân sự đang phụ trách', tx + 12, ty + tileH - 10);
+      ctx.fillText(tr('3 nhân sự đang phụ trách', '3 AI specialists active'), tx + 12, ty + tileH - 10);
     });
   } else {
     drawCardFrame(ctx, gridX, gridY, gridW, gridH, primary, th.cardBg, th.border);
     ctx.fillStyle = primary;
     ctx.font = `bold ${Math.round(16 * sc)}px Segoe UI, sans-serif`;
-    ctx.fillText('GHI CHÚ & CHỈ ĐẠO ĐIỀU HÀNH', gridX + 20, gridY + 34);
+    ctx.fillText(tr('GHI CHÚ & CHỈ ĐẠO ĐIỀU HÀNH', 'EXECUTIVE NOTES & DIRECTIVES'), gridX + 20, gridY + 34);
     const notes = (boardCfg?.opsAgenda || DEFAULT_OPS_BOARD_CONFIG.opsAgenda).split(/\r?\n/).filter(Boolean).slice(0, 6);
     notes.forEach((n, idx) => {
       ctx.fillStyle = th.text;
@@ -1323,11 +1389,17 @@ function renderCenterPanel(ctx, w, h, t, alertMode, simState, agentState, suprem
   ctx.font = '13px Consolas, monospace';
   ctx.fillText(`Speed: ${simState?.speed || 1}x ${simState?.paused ? '(PAUSED)' : '(LIVE)'}`, 600, waveY + 114);
 
-  // Middle live Vietnamese AI Agent Exchange Feed
+  // Middle live AI Agent Exchange Feed
   drawCardFrame(ctx, 836, 371, 340, 277, primary, th.cardBg, th.border);
   ctx.fillStyle = primary;
   ctx.font = 'bold 13px Segoe UI, sans-serif';
-  ctx.fillText(boardCfg?.opsShowAiFeed !== false ? 'TRAO ĐỔI GIỮA CÁC AI AGENT (VI)' : 'NHẬT KÝ THỰC THI HỆ THỐNG', 852, 396);
+  ctx.fillText(
+    boardCfg?.opsShowAiFeed !== false
+      ? tr('TRAO ĐỔI GIỮA CÁC AI AGENT (VI)', 'LIVE AI AGENT COMMS FEED')
+      : tr('NHẬT KÝ THỰC THI HỆ THỐNG', 'LIVE EXECUTION LOG STREAM'),
+    852,
+    396
+  );
   const agentMsgs = boardCfg?.opsShowAiFeed !== false ? (agentState?.messages || []).slice(-4) : [];
   if (agentMsgs.length > 0) {
     agentMsgs.forEach((m, i) => {
@@ -1379,7 +1451,7 @@ function renderCenterPanel(ctx, w, h, t, alertMode, simState, agentState, suprem
   ctx.fillText(`${overallPct}%`, gx, gy + 6);
   ctx.font = '11px Segoe UI, sans-serif';
   ctx.fillStyle = th.textMuted;
-  ctx.fillText('TIẾN ĐỘ TỔNG', gx, gy + 26);
+  ctx.fillText(tr('TIẾN ĐỘ TỔNG', 'OVERALL'), gx, gy + 26);
   ctx.textAlign = 'left';
 
   // Bright Platform Build Targets Card
@@ -1397,7 +1469,7 @@ function renderCenterPanel(ctx, w, h, t, alertMode, simState, agentState, suprem
   ctx.fillRect(latX, latY, latW, 28);
   ctx.fillStyle = '#f8fafc';
   ctx.font = 'bold 12px Segoe UI, sans-serif';
-  ctx.fillText('ĐẦU RA NỀN TẢNG MỤC TIÊU', latX + 12, latY + 19);
+  ctx.fillText(tr('ĐẦU RA NỀN TẢNG MỤC TIÊU', 'TARGET BUILD OUTPUTS'), latX + 12, latY + 19);
 
   const platList = proj?.platforms || ['android', 'windows'];
   const platLabels = {
@@ -1450,13 +1522,13 @@ function renderRightPanel(ctx, w, h, t, alertMode, simState, _agentState, _supre
     drawCardFrame(ctx, pad, cy, innerW, cardH, accent, th.cardBg, th.border);
     ctx.fillStyle = accent;
     ctx.font = `bold ${Math.round(14 * sc)}px Segoe UI, sans-serif`;
-    ctx.fillText('PHÂN HỆ TÀU VŨ TRỤ & TRẠM QUỸ ĐẠO', pad + 14, cy + 24);
+    ctx.fillText(tr('PHÂN HỆ TÀU VŨ TRỤ & TRẠM QUỸ ĐẠO', 'SPACECRAFT SUBSYSTEMS & STATION HEALTH'), pad + 14, cy + 24);
 
     const subsystems = [
-      ['ĐẨY CHÍNH', 'RAPTOR-X • 100%'],
-      ['SỰ SỐNG ECLSS', 'O2 20.9% • 101 kPa'],
-      ['PIN MẶT TRỜI', '142.4 kW CHARGING'],
-      ['KHIÊN NHIỆT', 'PICA-X • READY'],
+      [tr('ĐẨY CHÍNH', 'PROPULSION'), 'RAPTOR-X • 100%'],
+      [tr('SỰ SỐNG ECLSS', 'ECLSS OXYGEN'), 'O2 20.9% • 101 kPa'],
+      [tr('PIN MẶT TRỜI', 'SOLAR ARRAYS'), '142.4 kW CHARGING'],
+      [tr('KHIÊN NHIỆT', 'THERMAL SHIELD'), 'PICA-X • READY'],
       ['KA-BAND LINK', '1.8 Gbps LOCK'],
     ];
     subsystems.forEach(([k, v], idx) => {
@@ -1478,7 +1550,7 @@ function renderRightPanel(ctx, w, h, t, alertMode, simState, _agentState, _supre
     drawCardFrame(ctx, pad, cy, innerW, cardH, accent, th.cardBg, th.border);
     ctx.fillStyle = accent;
     ctx.font = `bold ${Math.round(14 * sc)}px Segoe UI, sans-serif`;
-    ctx.fillText('BIỂU ĐỒ SÓNG TÍN HIỆU DEEP SPACE NETWORK', pad + 14, cy + 24);
+    ctx.fillText(tr('BIỂU ĐỒ SÓNG TÍN HIỆU DEEP SPACE NETWORK', 'DEEP SPACE NETWORK SIGNAL WAVEFORM'), pad + 14, cy + 24);
 
     const waveX = pad + 16;
     const waveW = innerW - 32;
@@ -1507,7 +1579,7 @@ function renderRightPanel(ctx, w, h, t, alertMode, simState, _agentState, _supre
     drawCardFrame(ctx, pad, cy, innerW, cardH, accent, th.cardBg, th.border);
     ctx.fillStyle = accent;
     ctx.font = `bold ${Math.round(14 * sc)}px Segoe UI, sans-serif`;
-    ctx.fillText('TRẠM ANTEN MẠNG KHÔNG GIAN SÂU (DSN)', pad + 14, cy + 24);
+    ctx.fillText(tr('TRẠM ANTEN MẠNG KHÔNG GIAN SÂU (DSN)', 'DEEP SPACE NETWORK (DSN) STATIONS'), pad + 14, cy + 24);
 
     const dsnCards = [
       ['HÀ NỘI DSN', 'SNR 42.8 dB', '#10b981'],
@@ -1543,7 +1615,7 @@ function renderRightPanel(ctx, w, h, t, alertMode, simState, _agentState, _supre
   ctx.fillRect(pad, cy, innerW, 30);
   ctx.fillStyle = '#f8fafc';
   ctx.font = `bold ${Math.round(14 * sc)}px Segoe UI, sans-serif`;
-  ctx.fillText('SẢN PHẨM ĐẦU RA & GÓI PHÂN PHỐI', pad + 14, cy + 20);
+  ctx.fillText(tr('SẢN PHẨM ĐẦU RA & GÓI PHÂN PHỐI', 'RELEASE ARTIFACTS & PACKAGES'), pad + 14, cy + 20);
 
   const artifacts = (simState?.artifacts || []).slice(0, 5);
   artifacts.forEach((art, idx) => {
@@ -1563,7 +1635,7 @@ function renderRightPanel(ctx, w, h, t, alertMode, simState, _agentState, _supre
   drawCardFrame(ctx, pad, cy, innerW, cardH, accent, th.cardBg, th.border);
   ctx.fillStyle = accent;
   ctx.font = `bold ${Math.round(14 * sc)}px Segoe UI, sans-serif`;
-  ctx.fillText('BẢNG KANBAN VẬN HÀNH CÔNG TY PHẦN MỀM', pad + 14, cy + 24);
+  ctx.fillText(tr('BẢNG KANBAN VẬN HÀNH CÔNG TY PHẦN MỀM', 'COMPANY KANBAN OPERATIONS'), pad + 14, cy + 24);
 
   const colW = (innerW - 28 - 5 * 6) / 6;
   DEPARTMENTS.forEach((dept, idx) => {
@@ -1591,13 +1663,13 @@ function renderRightPanel(ctx, w, h, t, alertMode, simState, _agentState, _supre
   drawCardFrame(ctx, pad, cy, innerW, cardH, accent, th.cardBg, th.border);
   ctx.fillStyle = accent;
   ctx.font = `bold ${Math.round(14 * sc)}px Segoe UI, sans-serif`;
-  ctx.fillText('TRUNG TÂM BẢO HÀNH & CHĂM SÓC KHÁCH HÀNG', pad + 14, cy + 24);
+  ctx.fillText(tr('TRUNG TÂM BẢO HÀNH & CHĂM SÓC KHÁCH HÀNG', '24/7 WARRANTY SLA & HOTFIX DESK'), pad + 14, cy + 24);
 
   const tickets = simState?.warrantyTickets || [];
   const metrics = [
-    ['THỜI HẠN BẢO HÀNH', `${simState?.project?.warrantyMonths || 24} THÁNG`, '#10b981'],
-    ['PHIÊN BẢN PATCH', simState?.version || 'v1.0.0', accent],
-    ['TICKET ĐÃ XỬ LÝ', `${tickets.length} HOTFIX`, tickets.length > 0 ? '#f59e0b' : '#10b981'],
+    [tr('THỜI HẠN BẢO HÀNH', 'WARRANTY SLA'), `${simState?.project?.warrantyMonths || 24} ${tr('THÁNG', 'MONTHS')}`, '#10b981'],
+    [tr('PHIÊN BẢN PATCH', 'PATCH VERSION'), simState?.version || 'v1.0.0', accent],
+    [tr('TICKET ĐÃ XỬ LÝ', 'HOTFIXES SHIPPED'), `${tickets.length} HOTFIX`, tickets.length > 0 ? '#f59e0b' : '#10b981'],
   ];
   const mW = (innerW - 28 - 16) / 3;
   metrics.forEach(([lbl, val, col], idx) => {
@@ -1620,8 +1692,11 @@ function renderRightPanel(ctx, w, h, t, alertMode, simState, _agentState, _supre
   ctx.font = '12px Consolas, monospace';
   ctx.fillText(
     latestTk
-      ? `Mới nhất: [${latestTk.id}] ${latestTk.title.slice(0, 52)}`
-      : 'SLA 99.98% • Sẵn sàng tiếp nhận yêu cầu bảo hành & vá lỗi nóng 24/7',
+      ? `${tr('Mới nhất:', 'Latest:')} [${latestTk.id}] ${latestTk.title.slice(0, 52)}`
+      : tr(
+          'SLA 99.98% • Sẵn sàng tiếp nhận yêu cầu bảo hành & vá lỗi nóng 24/7',
+          'SLA 99.98% • Ready for 24/7 customer warranty & hotfix dispatch'
+        ),
     pad + 14,
     cy + cardH - 18
   );
@@ -1637,7 +1712,9 @@ export function createLedWall(materials) {
   const panelConfigs = [
     {
       id: 'led-left',
-      title: 'Màn hình LED Trái — Quy trình 6 Giai đoạn',
+      get title() {
+        return tr('Màn hình LED Trái — Quy trình 6 Giai đoạn', 'Left LED Wall — 6-Stage SDLC Pipeline');
+      },
       role: 'SDLC Pipeline & Live Execution Console',
       x: -5.65,
       w: 2.15,
@@ -1646,18 +1723,27 @@ export function createLedWall(materials) {
       render: renderLeftPanel,
       focusPos: new THREE.Vector3(-5.65, 2.78, -3.55),
       focusTarget: new THREE.Vector3(-5.65, 2.8, wallZ),
-      desc: 'Theo dõi tên phần mềm, nền tảng mục tiêu (Android/Windows/Web/iOS), tiến độ 6 bước từ Yêu cầu đến Bảo hành và log thực thi trực tiếp.',
+      get desc() {
+        return tr(
+          'Theo dõi tên phần mềm, nền tảng mục tiêu (Android/Windows/Web/iOS), tiến độ 6 bước từ Yêu cầu đến Bảo hành và log thực thi trực tiếp.',
+          'Live tracking of project name, target platforms (Android/Windows/Web/iOS), 6-stage SDLC timeline, and execution logs.'
+        );
+      },
       getMetrics: (alertMode, simState) => [
-        { label: 'Dự án', value: simState?.project?.name?.slice(0, 20) || 'SmartPOS', tone: 'good' },
-        { label: 'Bước hiện tại', value: simState?.currentDept?.shortName || '1. Yêu cầu', tone: 'warn' },
-        { label: 'Nền tảng', value: simState?.project?.platformLabels?.join(', ') || 'Android, Win', tone: 'good' },
-        { label: 'Trạng thái', value: alertMode ? 'Cảnh báo P1' : 'Ổn định', tone: alertMode ? 'crit' : 'good' },
+        { label: tr('Dự án', 'Project'), value: simState?.project?.name?.slice(0, 20) || 'SmartPOS', tone: 'good' },
+        { label: tr('Bước hiện tại', 'Active Stage'), value: simState?.currentDept?.shortName || tr('1. Yêu cầu', '1. Intake'), tone: 'warn' },
+        { label: tr('Nền tảng', 'Platforms'), value: simState?.project?.platformLabels?.join(', ') || 'Android, Win', tone: 'good' },
+        { label: tr('Trạng thái', 'Health'), value: alertMode ? tr('Cảnh báo P1', 'P1 Alert') : tr('Ổn định', 'Healthy'), tone: alertMode ? 'crit' : 'good' },
       ],
     },
     {
       id: 'led-center',
-      title: 'Màn hình LED Trung Tâm — Software Factory Core',
-      role: 'Điều phối 6 bộ phận & Sản lượng phát triển',
+      get title() {
+        return tr('Màn hình LED Trung Tâm — Software Factory Core', 'Center LED Wall — Software Factory Core');
+      },
+      get role() {
+        return tr('Điều phối 6 bộ phận & Sản lượng phát triển', '6-Dept Radar & Engineering Telemetry');
+      },
       x: -0.38,
       w: 8.1,
       cw: 1920,
@@ -1665,17 +1751,24 @@ export function createLedWall(materials) {
       render: renderCenterPanel,
       focusPos: new THREE.Vector3(-0.38, 2.78, -1.85),
       focusTarget: new THREE.Vector3(-0.38, 2.8, wallZ),
-      desc: 'Radar điều phối 6 bộ phận (18 nhân sự), danh sách đầu ra của giai đoạn hiện tại, tiến độ tổng thể và mục tiêu build Android/Windows/Web.',
+      get desc() {
+        return tr(
+          'Radar điều phối 6 bộ phận (18 nhân sự), danh sách đầu ra của giai đoạn hiện tại, tiến độ tổng thể và mục tiêu build Android/Windows/Web.',
+          'Hexagonal 6-department coordination radar, stage deliverables, live agent comms stream, overall completion gauge, and target build outputs.'
+        );
+      },
       getMetrics: (alertMode, simState) => [
-        { label: 'Tiến độ tổng', value: `${Math.round((simState?.overallProgress || 0) * 100)}%`, tone: 'good' },
-        { label: 'Phiên bản', value: simState?.version || 'v1.0.0', tone: 'good' },
-        { label: 'Bộ phận xử lý', value: simState?.currentDept?.name || '1. Yêu cầu & BA', tone: 'warn' },
-        { label: 'Bảo hành SLA', value: `${simState?.project?.warrantyMonths || 24} tháng`, tone: 'good' },
+        { label: tr('Tiến độ tổng', 'Overall'), value: `${Math.round((simState?.overallProgress || 0) * 100)}%`, tone: 'good' },
+        { label: tr('Phiên bản', 'Version'), value: simState?.version || 'v1.0.0', tone: 'good' },
+        { label: tr('Bộ phận xử lý', 'Department'), value: simState?.currentDept?.name || tr('1. Yêu cầu & BA', '1. Intake & BA'), tone: 'warn' },
+        { label: tr('Bảo hành SLA', 'SLA'), value: `${simState?.project?.warrantyMonths || 24} ${tr('tháng', 'months')}`, tone: 'good' },
       ],
     },
     {
       id: 'led-right',
-      title: 'Màn hình LED Phải — Đóng gói, Kanban & Bảo hành',
+      get title() {
+        return tr('Màn hình LED Phải — Đóng gói, Kanban & Bảo hành', 'Right LED Wall — Packaging, Kanban & Warranty');
+      },
       role: 'Release Artifacts & Customer Warranty Desk',
       x: 5.3,
       w: 2.95,
@@ -1684,10 +1777,15 @@ export function createLedWall(materials) {
       render: renderRightPanel,
       focusPos: new THREE.Vector3(5.3, 2.78, -3.35),
       focusTarget: new THREE.Vector3(5.3, 2.8, wallZ),
-      desc: 'Danh sách các gói sản phẩm được tạo ra (.AAB, .MSIX, .EXE, SRS, QA Report), bảng Kanban 6 bước và trung tâm bảo hành 24/7.',
+      get desc() {
+        return tr(
+          'Danh sách các gói sản phẩm được tạo ra (.AAB, .MSIX, .EXE, SRS, QA Report), bảng Kanban 6 bước và trung tâm bảo hành 24/7.',
+          'Generated installers & artifacts (.AAB, .MSIX, .EXE, SRS, QA Report), live 6-column Kanban flow, and 24/7 Warranty SLA desk.'
+        );
+      },
       getMetrics: (alertMode, simState) => [
-        { label: 'Gói sẵn sàng', value: `${(simState?.artifacts || []).filter((a) => a.ready).length}/${(simState?.artifacts || []).length}`, tone: 'good' },
-        { label: 'Ticket bảo hành', value: `${(simState?.warrantyTickets || []).length} đã vá`, tone: 'good' },
+        { label: tr('Gói sẵn sàng', 'Artifacts'), value: `${(simState?.artifacts || []).filter((a) => a.ready).length}/${(simState?.artifacts || []).length}`, tone: 'good' },
+        { label: tr('Ticket bảo hành', 'Hotfixes'), value: `${(simState?.warrantyTickets || []).length} ${tr('đã vá', 'shipped')}`, tone: 'good' },
         { label: 'Hotfix version', value: simState?.version || 'v1.0.0', tone: 'good' },
         { label: 'SLA Uptime', value: alertMode ? '97.20%' : '99.98%', tone: alertMode ? 'crit' : 'good' },
       ],

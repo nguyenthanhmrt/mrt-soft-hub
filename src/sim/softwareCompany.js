@@ -1,3 +1,5 @@
+import { tr } from '../ui/i18n.js';
+
 export const DEPARTMENTS = [
   {
     id: 'intake',
@@ -233,6 +235,73 @@ export const PROJECT_TEMPLATES = [
   },
 ];
 
+const PROJECT_TEMPLATE_I18N = {
+  vi: {
+    smartpos: {
+      label: 'SmartPOS Bán Hàng',
+      name: 'SmartPOS Bán Hàng Đa Chi Nhánh',
+      description:
+        'Quản lý bán hàng tại quầy trên máy Windows (.EXE) và máy POS cầm tay Android (.APK); đồng bộ tồn kho thời gian thực, in hóa đơn nhiệt ESC/POS và quét mã QR thanh toán offline-first.',
+    },
+    delivery: {
+      label: 'App Android Giao Hàng',
+      name: 'ExpressShip Giao Hàng Tức Thời',
+      description:
+        'Ứng dụng tài xế Android theo dõi GPS nền, chụp ảnh POD giao hàng, tối ưu lộ trình và trang quản trị điều phối Web Dashboard thời gian thực.',
+    },
+    'win-erp': {
+      label: 'Windows Kế Toán ERP',
+      name: 'VietLedger ERP Desktop',
+      description:
+        'Phần mềm kế toán nội bộ trên Windows 11 (.NET 8 WinUI 3), xuất hóa đơn điện tử, ký số USB Token, phân quyền chi tiết và sao lưu SQLite/PostgreSQL tự động.',
+    },
+    'ai-cskh': {
+      label: 'AI CSKH Đa Nền Tảng',
+      name: 'OmniCare AI Assistant Suite',
+      description:
+        'Trợ lý CSKH AI đa kênh đồng bộ trên Android, Windows Desktop, iOS và Web; định tuyến ticket tự động, gợi ý câu trả lời RAG và báo cáo SLA theo thời gian thực.',
+    },
+  },
+  en: {
+    smartpos: {
+      label: 'SmartPOS Omnichannel',
+      name: 'SmartPOS Omnichannel Suite',
+      description:
+        'Multi-branch point-of-sale across Windows (.EXE) and Android POS handhelds (.APK) with real-time inventory sync, thermal ESC/POS receipts, and offline-first QR payments.',
+    },
+    delivery: {
+      label: 'ExpressShip Delivery',
+      name: 'ExpressShip Live Logistics',
+      description:
+        'Android courier app featuring background GPS routing, photo POD capture, route optimization, and a real-time Web Operations dispatch dashboard.',
+    },
+    'win-erp': {
+      label: 'Windows ERP Desktop',
+      name: 'NexusLedger ERP Desktop',
+      description:
+        'Enterprise desktop accounting on Windows 11 (.NET 8 WinUI 3) with e-invoicing, hardware token signing, RBAC permissions, and automated SQLite/PostgreSQL backups.',
+    },
+    'ai-cskh': {
+      label: 'AI Support Suite',
+      name: 'OmniCare AI Assistant Suite',
+      description:
+        'Omnichannel AI customer care across Android, Windows Desktop, iOS, and Web featuring automated ticket routing, RAG reply drafting, and live SLA telemetry.',
+    },
+  },
+};
+
+export function applyProjectTemplatesLanguage(lang = 'vi') {
+  const dict = PROJECT_TEMPLATE_I18N[lang === 'en' ? 'en' : 'vi'];
+  PROJECT_TEMPLATES.forEach((tpl) => {
+    const item = dict[tpl.id];
+    if (item) {
+      tpl.label = item.label;
+      tpl.name = item.name;
+      tpl.description = item.description;
+    }
+  });
+}
+
 const PLATFORM_META = {
   android: {
     label: 'Android',
@@ -245,6 +314,11 @@ const PLATFORM_META = {
       'Sửa lỗi crash CameraX trên Android 14 Samsung OneUI',
       'Tối ưu thời lượng pin dịch vụ đồng bộ nền WorkManager',
       'Cập nhật SDK thanh toán QR ngân hàng v2.4',
+    ],
+    ticketSamplesEn: [
+      'Fix CameraX crash on Android 14 Samsung OneUI',
+      'Optimize WorkManager background sync battery usage',
+      'Upgrade bank QR payment SDK to v2.4',
     ],
   },
   windows: {
@@ -259,6 +333,11 @@ const PLATFORM_META = {
       'Khắc phục rò rỉ bộ nhớ khi mở nhiều tab báo cáo WinUI',
       'Cập nhật chứng chỉ ký số EV Code Signing',
     ],
+    ticketSamplesEn: [
+      'Patch 80mm thermal receipt printing on Windows 11 24H2',
+      'Fix memory leak when switching multiple WinUI report tabs',
+      'Renew EV Code Signing publisher certificate',
+    ],
   },
   web: {
     label: 'Web / Cloud',
@@ -271,6 +350,10 @@ const PLATFORM_META = {
       'Tối ưu truy vấn báo cáo tồn kho giảm p95 từ 220ms xuống 34ms',
       'Bổ sung giới hạn tốc độ WAF chống spam webhook',
     ],
+    ticketSamplesEn: [
+      'Optimize inventory query reducing p95 latency from 220ms to 34ms',
+      'Add WAF rate limiting to protect webhook ingestion endpoints',
+    ],
   },
   ios: {
     label: 'iOS',
@@ -282,6 +365,10 @@ const PLATFORM_META = {
     ticketSamples: [
       'Sửa lỗi bố cục Dynamic Island trên iPhone 16 Pro',
       'Cập nhật quyền thông báo đẩy APNs silent push',
+    ],
+    ticketSamplesEn: [
+      'Fix Dynamic Island safe-area layout on iPhone 16 Pro',
+      'Update APNs silent push background entitlement',
     ],
   },
 };
@@ -307,9 +394,9 @@ function parseFeatureBullets(description, platforms) {
   }
   const pNames = platforms.map((p) => PLATFORM_META[p]?.label || p).join(' + ');
   return [
-    `Nghiệp vụ cốt lõi đa nền tảng (${pNames})`,
-    'Đồng bộ dữ liệu thời gian thực & cơ chế offline-first',
-    'Phân quyền bảo mật, nhật ký kiểm toán & báo cáo SLA',
+    tr(`Nghiệp vụ cốt lõi đa nền tảng (${pNames})`, `Core cross-platform workflows (${pNames})`),
+    tr('Đồng bộ dữ liệu thời gian thực & cơ chế offline-first', 'Real-time data sync & offline-first engine'),
+    tr('Phân quyền bảo mật, nhật ký kiểm toán & báo cáo SLA', 'Role-based security, audit logs & SLA reports'),
   ];
 }
 
@@ -317,7 +404,8 @@ function buildProjectPlan(input) {
   const platforms = Array.isArray(input.platforms) && input.platforms.length > 0
     ? input.platforms.filter((p) => PLATFORM_META[p])
     : ['android', 'windows'];
-  const name = (input.name || 'SmartPOS Bán Hàng').trim();
+  const templateId = input.id || null;
+  const name = (input.name || tr('SmartPOS Bán Hàng', 'SmartPOS Omnichannel Suite')).trim();
   const slug = slugify(name);
   const warrantyMonths = Number(input.warrantyMonths) || 24;
   const description = (input.description || PROJECT_TEMPLATES[0].description).trim();
@@ -353,90 +441,109 @@ function buildProjectPlan(input) {
   const stageDetails = [
     {
       index: 0,
-      title: 'Tiếp nhận Yêu cầu & Phân tích BA',
-      summary: `Thu thập mô tả cho "${name}" trên ${platformLabels.join(' + ')}, tách ${features.length} module nghiệp vụ chính.`,
+      title: tr('Tiếp nhận Yêu cầu & Phân tích BA', 'Intake & Business Analysis'),
+      summary: tr(
+        `Thu thập mô tả cho "${name}" trên ${platformLabels.join(' + ')}, tách ${features.length} module nghiệp vụ chính.`,
+        `Scoped "${name}" across ${platformLabels.join(' + ')}, split into ${features.length} core modules.`
+      ),
       deliverables: [
-        `Tài liệu đặc tả ${slug}-SRS-v1.pdf`,
+        tr(`Tài liệu đặc tả ${slug}-SRS-v1.pdf`, `SRS specification ${slug}-SRS-v1.pdf`),
         ...features.map((f) => `User Story: ${f}`),
       ],
       logs: [
-        `[BA] Khởi tạo hồ sơ dự án: "${name}"`,
-        `[PO] Xác định nền tảng mục tiêu: ${platformLabels.join(', ')}`,
-        `[UX] Hoàn thiện wireframe luồng màn hình chính & bảng màu hệ thống`,
+        tr(`[BA] Khởi tạo hồ sơ dự án: "${name}"`, `[BA] Initialized project brief: "${name}"`),
+        tr(`[PO] Xác định nền tảng mục tiêu: ${platformLabels.join(', ')}`, `[PO] Target platforms: ${platformLabels.join(', ')}`),
+        tr('[UX] Hoàn thiện wireframe luồng màn hình chính & bảng màu hệ thống', '[UX] Completed core screen flows & design tokens'),
       ],
     },
     {
       index: 1,
-      title: 'Lên Kế hoạch & Kiến trúc Hệ thống',
-      summary: `Chọn tech stack (${platformLabels.join(' / ')}), lập lịch Sprint & thiết kế DB/API Sync.`,
+      title: tr('Lên Kế hoạch & Kiến trúc Hệ thống', 'Planning & System Architecture'),
+      summary: tr(
+        `Chọn tech stack (${platformLabels.join(' / ')}), lập lịch Sprint & thiết kế DB/API Sync.`,
+        `Selected tech stack (${platformLabels.join(' / ')}), sprint roadmap & Offline-Sync DB schema.`
+      ),
       deliverables: [
         ...stacks,
-        'Biểu đồ kiến trúc Event-Driven & Offline Sync',
-        'Kế hoạch 4 Sprint + Ma trận rủi ro kỹ thuật',
+        tr('Biểu đồ kiến trúc Event-Driven & Offline Sync', 'Event-Driven & Offline-First Sync Blueprint'),
+        tr('Kế hoạch 4 Sprint + Ma trận rủi ro kỹ thuật', '4-Sprint Roadmap + Risk Matrix'),
       ],
       logs: [
-        `[ARCH] Chốt kiến trúc: ${stacks[0]}`,
-        ...(stacks[1] ? [`[ARCH] Chốt client thứ 2: ${stacks[1]}`] : []),
-        `[SCRUM] Phân rã backlog 48 story points cho đội Xây dựng & QA`,
+        tr(`[ARCH] Chốt kiến trúc: ${stacks[0]}`, `[ARCH] Architecture locked: ${stacks[0]}`),
+        ...(stacks[1] ? [tr(`[ARCH] Chốt client thứ 2: ${stacks[1]}`, `[ARCH] Secondary client: ${stacks[1]}`)] : []),
+        tr('[SCRUM] Phân rã backlog 48 story points cho đội Xây dựng & QA', '[SCRUM] Broke down 48 story points for Build & QA'),
       ],
     },
     {
       index: 2,
-      title: 'Xây dựng & Lập trình Đa Nền Tảng',
-      summary: `Biên dịch đồng thời mã nguồn ${platformLabels.join(' & ')} với pipeline CI tích hợp liên tục.`,
+      title: tr('Xây dựng & Lập trình Đa Nền Tảng', 'Multi-Platform Engineering & Build'),
+      summary: tr(
+        `Biên dịch đồng thời mã nguồn ${platformLabels.join(' & ')} với pipeline CI tích hợp liên tục.`,
+        `Parallel compilation for ${platformLabels.join(' & ')} wired with continuous CI pipelines.`
+      ),
       deliverables: [
         ...buildCmds.map((c) => `Build Pipeline: ${c}`),
-        'Module đồng bộ API Real-time & mã hóa lưu trữ cục bộ',
+        tr('Module đồng bộ API Real-time & mã hóa lưu trữ cục bộ', 'Real-time API sync & encrypted local storage'),
       ],
       logs: [
-        ...buildCmds.map((c) => `[DEV] Đang chạy: ${c} -> SUCCESS`),
-        `[CORE] Tích hợp Auth SSO & Telemetry Agent hoàn tất`,
+        ...buildCmds.map((c) => tr(`[DEV] Đang chạy: ${c} -> SUCCESS`, `[DEV] Running: ${c} -> SUCCESS`)),
+        tr('[CORE] Tích hợp Auth SSO & Telemetry Agent hoàn tất', '[CORE] Integrated SSO Auth & Telemetry Agent'),
       ],
     },
     {
       index: 3,
-      title: 'Kiểm thử Tự động, Bảo mật & Hiệu năng',
-      summary: `Chạy toàn bộ test suite trên giả lập Android/Windows/Web, kiểm tra bảo mật & tải cao.`,
+      title: tr('Kiểm thử Tự động, Bảo mật & Hiệu năng', 'Automated QA, Security & Load Testing'),
+      summary: tr(
+        'Chạy toàn bộ test suite trên giả lập Android/Windows/Web, kiểm tra bảo mật & tải cao.',
+        'Executing full E2E matrix on Android/Windows/Web plus OWASP security & load checks.'
+      ),
       deliverables: [
         ...qaSuites,
-        `Báo cáo chất lượng ${slug}-QA-Report.html (Coverage 94.6%)`,
-        'Kiểm định lỗ hổng OWASP Top 10: 0 Critical',
+        tr(`Báo cáo chất lượng ${slug}-QA-Report.html (Coverage 94.6%)`, `Quality report ${slug}-QA-Report.html (94.6% coverage)`),
+        tr('Kiểm định lỗ hổng OWASP Top 10: 0 Critical', 'OWASP Top 10 scan: 0 Critical findings'),
       ],
       logs: [
         ...qaSuites.map((q) => `[QA] ${q} -> 148/148 PASSED`),
-        `[SEC] Quét bảo mật & hiệu năng p95 đạt ngưỡng phát hành`,
+        tr('[SEC] Quét bảo mật & hiệu năng p95 đạt ngưỡng phát hành', '[SEC] Security & p95 latency gates passed'),
       ],
     },
     {
       index: 4,
-      title: 'Đóng gói, Ký số & Phân phối Sản phẩm',
-      summary: `Ký số chứng chỉ phát hành và đẩy gói cài đặt lên ${channels.join(' + ')}.`,
+      title: tr('Đóng gói, Ký số & Phân phối Sản phẩm', 'Packaging, Code-Signing & Release'),
+      summary: tr(
+        `Ký số chứng chỉ phát hành và đẩy gói cài đặt lên ${channels.join(' + ')}.`,
+        `Signed production installers and published artifacts to ${channels.join(' + ')}.`
+      ),
       deliverables: [
-        ...artifacts.filter((a) => a.stage === 4).map((a) => `Gói phát hành: ${a.name}`),
-        ...channels.map((ch) => `Kênh phân phối: ${ch}`),
+        ...artifacts.filter((a) => a.stage === 4).map((a) => tr(`Gói phát hành: ${a.name}`, `Release artifact: ${a.name}`)),
+        ...channels.map((ch) => tr(`Kênh phân phối: ${ch}`, `Channel: ${ch}`)),
       ],
       logs: [
-        `[REL] Ký số chứng chỉ doanh nghiệp & kiểm tra checksum SHA-256`,
-        ...channels.map((ch) => `[DIST] Xuất bản thành công tới ${ch}`),
+        tr('[REL] Ký số chứng chỉ doanh nghiệp & kiểm tra checksum SHA-256', '[REL] EV code-signed & SHA-256 verified'),
+        ...channels.map((ch) => tr(`[DIST] Xuất bản thành công tới ${ch}`, `[DIST] Published successfully to ${ch}`)),
       ],
     },
     {
       index: 5,
-      title: `Vận hành 24/7 & Bảo hành (${warrantyMonths} tháng)`,
-      summary: `Theo dõi sức khỏe production theo SLA 99.98%, tiếp nhận ticket khách hàng và phát hành Hotfix tự động.`,
+      title: tr(`Vận hành 24/7 & Bảo hành (${warrantyMonths} tháng)`, `24/7 Operations & Warranty (${warrantyMonths}M SLA)`),
+      summary: tr(
+        'Theo dõi sức khỏe production theo SLA 99.98%, tiếp nhận ticket khách hàng và phát hành Hotfix tự động.',
+        'Monitoring 99.98% SLA production telemetry, customer support tickets & automated OTA hotfixes.'
+      ),
       deliverables: [
-        `Hợp đồng bảo hành ${warrantyMonths} tháng (SLA 99.98%)`,
-        'Kênh tiếp nhận lỗi 24/7 & cảnh báo Crashlytics/Sentry',
-        'Quy trình vá lỗi nóng Hotfix OTA / Auto-Updater < 2 giờ',
+        tr(`Hợp đồng bảo hành ${warrantyMonths} tháng (SLA 99.98%)`, `${warrantyMonths}-month Enterprise SLA (99.98% uptime)`),
+        tr('Kênh tiếp nhận lỗi 24/7 & cảnh báo Crashlytics/Sentry', '24/7 incident intake & Crashlytics/Sentry alerts'),
+        tr('Quy trình vá lỗi nóng Hotfix OTA / Auto-Updater < 2 giờ', 'OTA / Auto-Updater hotfix SLA under 2 hours'),
       ],
       logs: [
-        `[SRE] Kích hoạt giám sát Production & bảo hành ${warrantyMonths} tháng`,
-        `[SLA] Uptime 99.98% • Chế độ hỗ trợ khách hàng đang hoạt động`,
+        tr(`[SRE] Kích hoạt giám sát Production & bảo hành ${warrantyMonths} tháng`, `[SRE] Activated Production & ${warrantyMonths}M warranty SLA`),
+        tr('[SLA] Uptime 99.98% • Chế độ hỗ trợ khách hàng đang hoạt động', '[SLA] Uptime 99.98% • Customer support online'),
       ],
     },
   ];
 
   return {
+    templateId,
     name,
     slug,
     platforms,
@@ -498,7 +605,8 @@ export function createSoftwareCompanySim(initialTemplate = PROJECT_TEMPLATES[0])
     patchNumber += 1;
     const platKey = project.platforms[(patchNumber - 1) % project.platforms.length];
     const platMeta = PLATFORM_META[platKey] || PLATFORM_META.android;
-    const title = platMeta.ticketSamples[(patchNumber - 1) % platMeta.ticketSamples.length];
+    const samples = tr(platMeta.ticketSamples, platMeta.ticketSamplesEn || platMeta.ticketSamples);
+    const title = samples[(patchNumber - 1) % samples.length];
     const ticketId = `WAR-${String(100 + patchNumber)}`;
     const version = `v1.0.${patchNumber}`;
 
@@ -507,13 +615,41 @@ export function createSoftwareCompanySim(initialTemplate = PROJECT_TEMPLATES[0])
       platform: platMeta.label,
       title,
       version,
-      status: 'ĐÃ VÁ HOTFIX',
-      eta: '28 phút',
+      status: tr('ĐÃ VÁ HOTFIX', 'HOTFIX PATCHED'),
+      eta: tr('28 phút', '28 mins'),
     };
     warrantyTickets = [ticket, ...warrantyTickets].slice(0, 5);
     pushLog(`[TICKET ${ticketId}] ${platMeta.label}: ${title}`);
-    pushLog(`[HOTFIX ${version}] Đã kiểm thử & đẩy bản vá OTA/Updater thành công`);
+    pushLog(
+      tr(
+        `[HOTFIX ${version}] Đã kiểm thử & đẩy bản vá OTA/Updater thành công`,
+        `[HOTFIX ${version}] Verified & rolled out OTA/Updater patch`
+      )
+    );
     return ticket;
+  }
+
+  function refreshLanguage() {
+    const matchedTpl = project.templateId
+      ? PROJECT_TEMPLATES.find((t) => t.id === project.templateId)
+      : null;
+    project = buildProjectPlan(
+      matchedTpl
+        ? matchedTpl
+        : {
+            name: project.name,
+            platforms: project.platforms,
+            description: project.description,
+            warrantyMonths: project.warrantyMonths,
+          }
+    );
+    activeLogs = [];
+    for (let i = 0; i <= stageIndex; i++) {
+      for (const line of project.stageDetails[i].logs) {
+        pushLog(line);
+      }
+    }
+    return getState();
   }
 
   function setPaused(val) {
@@ -581,6 +717,7 @@ export function createSoftwareCompanySim(initialTemplate = PROJECT_TEMPLATES[0])
     startProject,
     jumpToStage,
     triggerWarrantyTicket,
+    refreshLanguage,
     setPaused,
     setSpeed,
     update,

@@ -20,6 +20,7 @@ import {
   LEADER_PROFILE,
   LEADER_STATION_IDX,
 } from '../sim/agentNetwork.js';
+import { tr } from './i18n.js';
 
 const ALL_PROFILES = [LEADER_PROFILE, ...AGENT_PROFILES_18];
 
@@ -77,28 +78,28 @@ export function createAiModelAdvisor({ windowEl, onStateChange }) {
 
     if (fleetScoreEl) {
       const badgeText = fleet.matchedProfile
-        ? `★ Đang khớp: ${fleet.matchedProfile.label}`
-        : `Tùy chỉnh • ${fleet.uniqueModelsCount} Model đang chạy`;
+        ? `★ ${tr('Đang khớp:', 'Matched:')} ${fleet.matchedProfile.label}`
+        : tr(`Tùy chỉnh • ${fleet.uniqueModelsCount} Model đang chạy`, `Custom • ${fleet.uniqueModelsCount} active models`);
 
       fleetScoreEl.innerHTML = `
         <div class="aim-score-top">
           <div>
             <div class="aim-score-kicker">${badgeText}</div>
-            <div class="aim-score-big">${fleet.overallScore}<span>/100 điểm tối ưu</span></div>
+            <div class="aim-score-big">${fleet.overallScore}<span>/100 ${tr('điểm tối ưu', 'optimal score')}</span></div>
           </div>
-          <button type="button" data-apply-recommended="1" class="mini-ctrl-btn send-btn">🏆 Bật Tối ưu Cân bằng</button>
+          <button type="button" data-apply-recommended="1" class="mini-ctrl-btn send-btn">${tr('🏆 Bật Tối ưu Cân bằng', '🏆 Enable Balanced Optimal')}</button>
         </div>
         <div class="aim-bars-grid">
           <div class="aim-bar-item">
-            <span>Chất lượng: <strong>${fleet.avgQuality}</strong></span>
+            <span>${tr('Chất lượng:', 'Quality:')} <strong>${fleet.avgQuality}</strong></span>
             <div class="aim-bar-track"><div class="aim-bar-fill q" style="width:${fleet.avgQuality}%"></div></div>
           </div>
           <div class="aim-bar-item">
-            <span>Tốc độ: <strong>${fleet.avgSpeed}</strong></span>
+            <span>${tr('Tốc độ:', 'Speed:')} <strong>${fleet.avgSpeed}</strong></span>
             <div class="aim-bar-track"><div class="aim-bar-fill s" style="width:${fleet.avgSpeed}%"></div></div>
           </div>
           <div class="aim-bar-item">
-            <span>Tiết kiệm: <strong>${fleet.avgCostEff}</strong></span>
+            <span>${tr('Tiết kiệm:', 'Cost Eff.:')} <strong>${fleet.avgCostEff}</strong></span>
             <div class="aim-bar-track"><div class="aim-bar-fill c" style="width:${fleet.avgCostEff}%"></div></div>
           </div>
         </div>
@@ -120,10 +121,10 @@ export function createAiModelAdvisor({ windowEl, onStateChange }) {
       goalAdviceEl.innerHTML = `
         <div class="aim-goal-head">
           <strong>${rec.headline}</strong>
-          <button type="button" class="mini-ctrl-btn send-btn" data-apply-rec-profile="${rec.profileId}">✨ Áp dụng đề xuất</button>
+          <button type="button" class="mini-ctrl-btn send-btn" data-apply-rec-profile="${rec.profileId}">${tr('✨ Áp dụng đề xuất', '✨ Apply Pick')}</button>
         </div>
         <p>${rec.explanation}</p>
-        ${recProf ? `<div class="aim-goal-sub">Gói đề xuất: <strong>${recProf.label}</strong></div>` : ''}
+        ${recProf ? `<div class="aim-goal-sub">${tr('Gói đề xuất:', 'Recommended Preset:')} <strong>${recProf.label}</strong></div>` : ''}
       `;
       goalAdviceEl.querySelector('[data-apply-rec-profile]')?.addEventListener('click', (e) => {
         applyOptimalProfile(e.currentTarget.dataset.applyRecProfile);
@@ -151,7 +152,7 @@ export function createAiModelAdvisor({ windowEl, onStateChange }) {
                 <div class="aim-profile-desc">${prof.desc}</div>
               </div>
               <button type="button" class="mini-ctrl-btn ${isCurrent ? '' : 'send-btn'}" data-apply-profile="${prof.id}" ${isCurrent ? 'disabled' : ''}>
-                ${isCurrent ? '✓ Đang dùng' : 'Áp dụng'}
+                ${isCurrent ? tr('✓ Đang dùng', '✓ Active') : tr('Áp dụng', 'Apply')}
               </button>
             </div>
             <div class="aim-mini-chips">${tagsHtml}</div>
@@ -201,11 +202,11 @@ export function createAiModelAdvisor({ windowEl, onStateChange }) {
         <div class="aim-dept-row">
           <div class="aim-dept-info">
             <div class="aim-dept-name">${grp.label} <span class="aim-dept-count">(${grp.stations.length} Agent)</span></div>
-            <div class="aim-dept-rec">★ Tối ưu đề xuất: <strong>${recModel.name}</strong> — ${grp.optimalReason}</div>
+            <div class="aim-dept-rec">★ ${tr('Tối ưu đề xuất:', 'Recommended:')} <strong>${recModel.name}</strong> — ${grp.optimalReason}</div>
           </div>
           <div class="aim-dept-ctrl">
-            <select data-dept-model-sel="${grp.id}">${allSame ? '' : '<option value="" selected disabled>-- Đang phối nhiều model --</option>'}${opts}</select>
-            <button type="button" class="mini-ctrl-btn" data-dept-opt="${grp.id}" title="Đặt về ${recModel.name}">★ Tối ưu</button>
+            <select data-dept-model-sel="${grp.id}">${allSame ? '' : `<option value="" selected disabled>${tr('-- Đang phối nhiều model --', '-- Mixed Models --')}</option>`}${opts}</select>
+            <button type="button" class="mini-ctrl-btn" data-dept-opt="${grp.id}" title="${recModel.name}">★ ${tr('Tối ưu', 'Optimize')}</button>
           </div>
         </div>
       `;
@@ -253,17 +254,17 @@ export function createAiModelAdvisor({ windowEl, onStateChange }) {
           (m) => `
           <div class="aim-model-card">
             <div class="aim-model-head">
-              <span class="aim-model-name" style="color:${m.color}">${m.name}${m.isNew ? '<span class="aim-new-tag">MỚI</span>' : ''}</span>
+              <span class="aim-model-name" style="color:${m.color}">${m.name}${m.isNew ? `<span class="aim-new-tag">${tr('MỚI', 'NEW')}</span>` : ''}</span>
               <span class="aim-model-prov">
-                ${m.provider} • Chi phí: ${m.costLabel}
-                ${m.isCustom ? `<button type="button" class="aim-del-custom" data-del-custom-model="${m.id}" title="Xóa model tùy chỉnh">✕</button>` : ''}
+                ${m.provider} • ${tr('Chi phí:', 'Cost:')} ${m.costLabel}
+                ${m.isCustom ? `<button type="button" class="aim-del-custom" data-del-custom-model="${m.id}" title="${tr('Xóa model tùy chỉnh', 'Remove custom model')}">✕</button>` : ''}
               </span>
             </div>
             <div class="aim-model-best">${m.bestFor}</div>
             <div class="aim-model-stats">
-              <span>Chất lượng <b>${m.quality}</b></span>
-              <span>Tốc độ <b>${m.speed}</b></span>
-              <span>Tiết kiệm <b>${m.costEff}</b></span>
+              <span>${tr('Chất lượng', 'Quality')} <b>${m.quality}</b></span>
+              <span>${tr('Tốc độ', 'Speed')} <b>${m.speed}</b></span>
+              <span>${tr('Tiết kiệm', 'Cost Eff.')} <b>${m.costEff}</b></span>
             </div>
           </div>
         `
@@ -282,7 +283,7 @@ export function createAiModelAdvisor({ windowEl, onStateChange }) {
         const assign = getAgentAssignment(p.stationIndex);
         const rec = getRecommendedModelForStation(p.stationIndex);
         const isOpt = assign.modelId === rec.modelId;
-        const deptName = p.stationIndex === LEADER_STATION_IDX ? 'Điều hành' : p.dept.shortName;
+        const deptName = p.stationIndex === LEADER_STATION_IDX ? tr('Điều hành', 'Executive') : p.dept.shortName;
 
         const opts = allModels
           .map((m) => `<option value="${m.id}" ${m.id === assign.modelId ? 'selected' : ''}>${m.name}</option>`)
@@ -296,8 +297,8 @@ export function createAiModelAdvisor({ windowEl, onStateChange }) {
             </div>
             <div class="aim-agent-sel-wrap">
               <select data-aim-agent="${p.stationIndex}">${opts}</select>
-              <button type="button" class="mini-ctrl-btn ${isOpt ? 'active' : ''}" data-aim-opt-agent="${p.stationIndex}" title="Đề xuất tối ưu: ${rec.model.name}">
-                ${isOpt ? '★' : 'Tối ưu'}
+              <button type="button" class="mini-ctrl-btn ${isOpt ? 'active' : ''}" data-aim-opt-agent="${p.stationIndex}" title="${rec.model.name}">
+                ${isOpt ? '★' : tr('Tối ưu', 'Optimize')}
               </button>
             </div>
           </div>
@@ -327,7 +328,7 @@ export function createAiModelAdvisor({ windowEl, onStateChange }) {
 
     if (summaryEl) {
       const fleet = evaluateCurrentFleet();
-      summaryEl.textContent = `Điểm tối ưu: ${fleet.overallScore}/100 • ${fleet.uniqueModelsCount} Model`;
+      summaryEl.textContent = `${tr('Điểm tối ưu:', 'Optimal Score:')} ${fleet.overallScore}/100 • ${fleet.uniqueModelsCount} ${tr('Model', 'Models')}`;
     }
   }
 
@@ -390,5 +391,5 @@ export function createAiModelAdvisor({ windowEl, onStateChange }) {
     renderAll();
   }
 
-  return { init, toggle, isOpen };
+  return { init, toggle, isOpen, refresh: renderAll };
 }
