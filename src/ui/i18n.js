@@ -13,6 +13,7 @@ const TEXT_MAP = {
   // Topbar & Pipeline
   '#btn-header-supreme': { vi: '★ Chỉ đạo', en: '★ Command' },
   '#btn-open-studio': { vi: '+ Nhập Yêu Cầu', en: '+ Project Studio' },
+  '#link-agensi-skill': { vi: '⚡ Cài trên Agensi', en: '⚡ Agensi Skill' },
   '.pipe-min-label': { vi: 'Quy trình 6 bước', en: '6-Stage Pipeline' },
 
   // Studio Drawer Tabs & Create Tab
