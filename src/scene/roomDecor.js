@@ -51,7 +51,9 @@ export const WALL_PANEL_PRESETS = {
   service: {
     id: 'service',
     label: '🤝 Dịch vụ & CSKH',
+    labelEn: '🤝 Customer Service',
     category: '2. DỊCH VỤ, TƯ VẤN & CHĂM SÓC KHÁCH HÀNG',
+    categoryEn: '2. CUSTOMER SERVICE, ADVISORY & CARE',
     items: [
       'Tận tâm từ những điều nhỏ nhất.',
       'Đồng hành cùng sự thịnh vượng của bạn.',
@@ -59,11 +61,20 @@ export const WALL_PANEL_PRESETS = {
       'Luôn lắng nghe, luôn thấu hiểu, luôn đồng hành.',
       'Sự hài lòng của bạn là thước đo thành công của chúng tôi.',
     ],
+    itemsEn: [
+      'Dedicated care in every detail.',
+      'Partnering in your lasting prosperity.',
+      'Build trust, deliver real value.',
+      'Always listening, understanding, and supporting.',
+      'Your satisfaction is our measure of success.',
+    ],
   },
   tech: {
     id: 'tech',
     label: '💻 Công nghệ & AI',
+    labelEn: '💻 Tech & AI',
     category: '1. CÔNG NGHỆ LÕI & ĐỔI MỚI SÁNG TẠO',
+    categoryEn: '1. CORE TECHNOLOGY & AI INNOVATION',
     items: [
       'Tiên phong ứng dụng AI vào vận hành thực tế.',
       'Kiến trúc bền vững — Hiệu năng vượt trội.',
@@ -71,11 +82,20 @@ export const WALL_PANEL_PRESETS = {
       'Bảo mật đa tầng, an toàn dữ liệu tuyệt đối.',
       'Chất lượng chuẩn mực trong từng dòng code.',
     ],
+    itemsEn: [
+      'Pioneering practical AI in live operations.',
+      'Resilient architecture — peak performance.',
+      'Minimal friction, maximum utility.',
+      'Multi-layered security for total data protection.',
+      'Engineering excellence in every line of code.',
+    ],
   },
   culture: {
     id: 'culture',
     label: '🏆 Văn hóa Đội ngũ',
+    labelEn: '🏆 Team Culture',
     category: '3. VĂN HÓA DOANH NGHIỆP & CON NGƯỜI',
+    categoryEn: '3. TEAM CULTURE & ENGINEERING PRIDE',
     items: [
       'Kỷ luật tạo nên sức mạnh đột phá.',
       'Chủ động trách nhiệm, không ngừng học hỏi.',
@@ -83,11 +103,20 @@ export const WALL_PANEL_PRESETS = {
       'Minh bạch trong công việc, tôn trọng cá nhân.',
       'Cùng nhau kiến tạo những sản phẩm tự hào.',
     ],
+    itemsEn: [
+      'Discipline fuels breakthrough performance.',
+      'Own outcomes, never stop learning.',
+      'Seamless collaboration — on-time delivery.',
+      'Radical transparency, mutual respect.',
+      'Building software products we are proud of.',
+    ],
   },
   sales: {
     id: 'sales',
     label: '🚀 Tăng trưởng & Đối tác',
+    labelEn: '🚀 Growth & Partners',
     category: '4. CHIẾN LƯỢC TĂNG TRƯỞNG & HỢP TÁC',
+    categoryEn: '4. GROWTH STRATEGY & PARTNERSHIPS',
     items: [
       'Giải pháp đúng nhu cầu, hiệu quả đo lường rõ.',
       'Cam kết tiến độ, bảo hành dài hạn 24/7.',
@@ -95,12 +124,28 @@ export const WALL_PANEL_PRESETS = {
       'Tốc độ triển khai nhanh, chi phí tối ưu nhất.',
       'Thành công của đối tác chính là thành công của MRT.',
     ],
+    itemsEn: [
+      'Right-fit solutions with measurable ROI.',
+      'Committed timelines backed by 24/7 SLA.',
+      'End-to-end digital transformation partner.',
+      'Rapid deployment at optimal total cost.',
+      'Our partners’ success is MRT’s success.',
+    ],
   },
   global: {
     id: 'global',
     label: '🌐 AI Engineering',
+    labelEn: '🌐 AI Engineering',
     category: 'MRT AI ENGINEERING & MISSION EXCELLENCE',
+    categoryEn: 'MRT AI ENGINEERING & MISSION EXCELLENCE',
     items: [
+      'Pioneering AI agents for real-world software delivery.',
+      'Resilient architecture, measurable performance.',
+      'Dedicated from the smallest commit to full release.',
+      'Transparent workflows, accountable engineering.',
+      'Your satisfaction defines our mission success.',
+    ],
+    itemsEn: [
       'Pioneering AI agents for real-world software delivery.',
       'Resilient architecture, measurable performance.',
       'Dedicated from the smallest commit to full release.',
@@ -111,13 +156,22 @@ export const WALL_PANEL_PRESETS = {
   space: {
     id: 'space',
     label: '🚀 Sứ mệnh Vũ trụ',
+    labelEn: '🚀 Space Mission',
     category: 'TRUNG TÂM ĐIỀU HÀNH KHÔNG GIAN — MRT SPACE COMMAND',
+    categoryEn: 'SPACE MISSION CONTROL — MRT SPACE COMMAND',
     items: [
       'Chinh phục quỹ đạo bằng trí tuệ AI.',
       'An toàn tuyệt đối trong từng giây đếm ngược.',
       'Kết nối Trái Đất và không gian sâu 24/7.',
       'Chính xác đến từng mili-giây quỹ đạo.',
       'Vươn tới những chân trời mới của nhân loại.',
+    ],
+    itemsEn: [
+      'Conquering orbit with autonomous AI.',
+      'Uncompromising safety across every countdown.',
+      'Connecting Earth and deep space 24/7.',
+      'Millisecond precision across orbital telemetry.',
+      'Reaching humanity’s next frontier.',
     ],
   },
 };

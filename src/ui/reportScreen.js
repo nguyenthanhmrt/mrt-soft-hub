@@ -1,7 +1,7 @@
 import { DEPARTMENTS, EMPLOYEES_18 } from '../sim/softwareCompany.js';
 import { getAgentAssignment } from '../sim/agentModels.js';
 import { LEADER_STATION_IDX } from '../sim/agentNetwork.js';
-import { tr } from './i18n.js';
+import { tr, isEnglish } from './i18n.js';
 
 const STORAGE_KEY = 'mrt_report_screen_cfg_v1';
 
@@ -17,6 +17,8 @@ const ACCENTS = ['#38bdf8', '#dc2626', '#f59e0b', '#10b981', '#818cf8'];
 const SIZE_ORDER = ['sm', 'md', 'lg'];
 const SIZE_LABELS_VI = { sm: 'Nhỏ', md: 'Vừa', lg: 'Rộng' };
 const SIZE_LABELS_EN = { sm: 'Small', md: 'Medium', lg: 'Large' };
+
+const DEFAULT_TITLE_EN = 'PROJECT PROGRESS REPORT — MRT SOFT HUB';
 
 const DEFAULT_CFG = {
   title: 'BÁO CÁO TIẾN ĐỘ DỰ ÁN — MRT SOFT HUB',
@@ -130,10 +132,9 @@ export function createReportScreen({
     windowEl.style.setProperty('--rep-bg-alpha', String(cfg.opacity));
 
     if (headerTitleEl) {
-      const isDefaultTitle = !cfg.title || cfg.title === DEFAULT_CFG.title;
-      headerTitleEl.textContent = isDefaultTitle
-        ? tr(DEFAULT_CFG.title, 'PROJECT PROGRESS REPORT — MRT SOFT HUB')
-        : cfg.title;
+      const isDefaultTitle =
+        !cfg.title || cfg.title === DEFAULT_CFG.title || cfg.title === DEFAULT_TITLE_EN;
+      headerTitleEl.textContent = isDefaultTitle ? tr(DEFAULT_CFG.title, DEFAULT_TITLE_EN) : cfg.title;
     }
     const sizeDict = tr(SIZE_LABELS_VI, SIZE_LABELS_EN);
     if (btnSize) btnSize.textContent = sizeDict[cfg.size] || tr('Vừa', 'Medium');
@@ -427,7 +428,10 @@ export function createReportScreen({
     });
 
     btnResetCfg?.addEventListener('click', () => {
-      cfg = { ...DEFAULT_CFG };
+      cfg = {
+        ...DEFAULT_CFG,
+        title: isEnglish() ? DEFAULT_TITLE_EN : DEFAULT_CFG.title,
+      };
       saveConfig(cfg);
       applyConfigStyles();
       syncControlInputs();
@@ -453,6 +457,19 @@ export function createReportScreen({
     syncControlInputs();
   }
 
+  function refreshLanguage() {
+    for (const btn of cfgThemesEl?.querySelectorAll('[data-rep-theme]') || []) {
+      const t = THEMES.find((x) => x.id === btn.dataset.repTheme);
+      if (t) btn.textContent = tr(t.labelVi, t.labelEn);
+    }
+    if (!cfg.title || cfg.title === DEFAULT_CFG.title || cfg.title === DEFAULT_TITLE_EN) {
+      cfg.title = isEnglish() ? DEFAULT_TITLE_EN : DEFAULT_CFG.title;
+    }
+    applyConfigStyles();
+    syncControlInputs();
+    if (lastSimState) renderReportData(lastSimState, lastAgentState, lastAlertMode, true);
+  }
+
   return {
     init,
     toggle,
@@ -461,5 +478,6 @@ export function createReportScreen({
     update,
     isOpen,
     buildVoiceSummary,
+    refreshLanguage,
   };
 }

@@ -7,6 +7,7 @@ export const OPS_BOARD_THEMES = {
   cyber: {
     id: 'cyber',
     label: 'Cyber Đêm',
+    labelEn: 'Cyber Dark',
     bg: '#030812',
     sideBg: '#040914',
     cardBg: 'rgba(8, 17, 31, 0.92)',
@@ -24,6 +25,7 @@ export const OPS_BOARD_THEMES = {
   'white-red': {
     id: 'white-red',
     label: 'Trắng Đỏ',
+    labelEn: 'White & Red',
     bg: '#f8fafc',
     sideBg: '#ffffff',
     cardBg: 'rgba(255, 255, 255, 0.96)',
@@ -41,6 +43,7 @@ export const OPS_BOARD_THEMES = {
   emerald: {
     id: 'emerald',
     label: 'Xanh Ngọc',
+    labelEn: 'Emerald',
     bg: '#02120e',
     sideBg: '#041712',
     cardBg: 'rgba(6, 28, 22, 0.92)',
@@ -58,6 +61,7 @@ export const OPS_BOARD_THEMES = {
   executive: {
     id: 'executive',
     label: 'Hoàng Kim',
+    labelEn: 'Executive Gold',
     bg: '#120d08',
     sideBg: '#171009',
     cardBg: 'rgba(30, 22, 13, 0.92)',
@@ -75,6 +79,7 @@ export const OPS_BOARD_THEMES = {
   space: {
     id: 'space',
     label: '🚀 Không gian',
+    labelEn: '🚀 Space',
     bg: '#020614',
     sideBg: '#03081a',
     cardBg: 'rgba(6, 15, 36, 0.92)',
@@ -92,13 +97,18 @@ export const OPS_BOARD_THEMES = {
 };
 
 export const OPS_BOARD_MODES = [
-  { id: 'sdlc', label: 'SDLC 6 Bước' },
-  { id: 'space', label: '🚀 Vũ trụ & Quỹ đạo' },
-  { id: 'meeting', label: 'Họp & Nghị sự' },
-  { id: 'kpi', label: 'KPI Tổng quan' },
-  { id: 'kanban', label: 'Kanban Lớn' },
-  { id: 'media', label: 'Trình Chiếu Ảnh' },
+  { id: 'sdlc', label: 'SDLC 6 Bước', labelEn: '6-Stage SDLC' },
+  { id: 'space', label: '🚀 Vũ trụ & Quỹ đạo', labelEn: '🚀 Space & Orbit' },
+  { id: 'meeting', label: 'Họp & Nghị sự', labelEn: 'Meeting & Agenda' },
+  { id: 'kpi', label: 'KPI Tổng quan', labelEn: 'Executive KPIs' },
+  { id: 'kanban', label: 'Kanban Lớn', labelEn: 'Full Kanban' },
+  { id: 'media', label: 'Trình Chiếu Ảnh', labelEn: 'Media Slide' },
 ];
+
+export const DEFAULT_OPS_AGENDA_EN =
+  '1. Review progress across all 6 departments & delivery milestones\n2. Verify Android / Windows / Web build artifacts\n3. Finalize QA checklist & release sign-off';
+export const DEFAULT_OPS_MARQUEE_EN =
+  'WELCOME TO MRT SOFT HUB • 19 AI AGENTS OPERATING 24/7 • ENTERPRISE SLA 99.98%';
 
 export const DEFAULT_OPS_BOARD_CONFIG = {
   opsTheme: 'cyber',

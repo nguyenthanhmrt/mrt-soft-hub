@@ -2221,22 +2221,14 @@ const webI18n = initWebI18n({
     renderTemplateChips();
     renderSupremeQuickPrompts();
     aiModelAdvisor.refresh?.();
+    customizer.refreshLanguage?.();
+    reportScreen.refreshLanguage?.();
     if (selectedScreen) {
       inspectorBadgeEl.textContent = selectedScreen.userData.kind;
       inspectorRoleEl.textContent = selectedScreen.userData.role || '';
       inspectorDescEl.textContent = selectedScreen.userData.desc || '';
     }
     const curCfg = customizer.getSettings();
-    if (nextLang === 'en' && curCfg.wallPanelPreset === 'service') {
-      room.applyDecorConfig({
-        ...curCfg,
-        wallPanelPreset: 'global',
-        wallPanelCategory: WALL_PANEL_PRESETS.global.category,
-        wallPanelTexts: [...WALL_PANEL_PRESETS.global.items],
-      });
-    } else if (nextLang === 'vi' && curCfg.wallPanelPreset === 'service') {
-      room.applyDecorConfig(curCfg);
-    }
     setNightMode(targetNightFactor > 0.5);
     setAlertModeState(alertMode);
     if (curCfg.hubMode === 'space') {
@@ -2259,15 +2251,8 @@ const webI18n = initWebI18n({
 });
 
 if (getWebLang() === 'en') {
-  const initCfg = customizer.getSettings();
-  if (initCfg.wallPanelPreset === 'service') {
-    room.applyDecorConfig({
-      ...initCfg,
-      wallPanelPreset: 'global',
-      wallPanelCategory: WALL_PANEL_PRESETS.global.category,
-      wallPanelTexts: [...WALL_PANEL_PRESETS.global.items],
-    });
-  }
+  customizer.refreshLanguage?.();
+  reportScreen.refreshLanguage?.();
 }
 
 syncPipelineDom(true);

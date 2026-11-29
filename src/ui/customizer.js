@@ -1,10 +1,18 @@
-import { OPS_BOARD_THEMES, OPS_BOARD_MODES, DEFAULT_OPS_BOARD_CONFIG } from '../scene/ledWall.js';
+import {
+  OPS_BOARD_THEMES,
+  OPS_BOARD_MODES,
+  DEFAULT_OPS_BOARD_CONFIG,
+  DEFAULT_OPS_AGENDA_EN,
+  DEFAULT_OPS_MARQUEE_EN,
+} from '../scene/ledWall.js';
 import { WALL_PANEL_PRESETS, DEFAULT_WALL_PANEL_CONFIG } from '../scene/roomDecor.js';
+import { tr, isEnglish } from './i18n.js';
 
 export const UI_THEMES = {
   fresh: {
     id: 'fresh',
     label: 'Tươi mới',
+    labelEn: 'Fresh',
     isLightHud: false,
     wallTint: 0xffffff,
     floorTint: 0xffffff,
@@ -14,6 +22,7 @@ export const UI_THEMES = {
   cyber: {
     id: 'cyber',
     label: 'Cyber Tech',
+    labelEn: 'Cyber Tech',
     isLightHud: false,
     wallTint: 0x62748e,
     floorTint: 0x8594a8,
@@ -23,6 +32,7 @@ export const UI_THEMES = {
   light: {
     id: 'light',
     label: 'Sáng tối giản',
+    labelEn: 'Minimal Light',
     isLightHud: true,
     wallTint: 0xfefefe,
     floorTint: 0xf8fafc,
@@ -32,6 +42,7 @@ export const UI_THEMES = {
   gold: {
     id: 'gold',
     label: 'Hoàng kim',
+    labelEn: 'Executive Gold',
     isLightHud: false,
     wallTint: 0x7c746b,
     floorTint: 0x9e9589,
@@ -41,11 +52,11 @@ export const UI_THEMES = {
 };
 
 export const ACCENT_PRESETS = [
-  { color: '#38bdf8', label: 'Xanh Cyan' },
-  { color: '#10b981', label: 'Xanh Ngọc' },
-  { color: '#f59e0b', label: 'Vàng Gold' },
-  { color: '#818cf8', label: 'Tím Indigo' },
-  { color: '#f43f5e', label: 'Đỏ Rose' },
+  { color: '#38bdf8', label: 'Xanh Cyan', labelEn: 'Cyan' },
+  { color: '#10b981', label: 'Xanh Ngọc', labelEn: 'Emerald' },
+  { color: '#f59e0b', label: 'Vàng Gold', labelEn: 'Gold' },
+  { color: '#818cf8', label: 'Tím Indigo', labelEn: 'Indigo' },
+  { color: '#f43f5e', label: 'Đỏ Rose', labelEn: 'Rose' },
 ];
 
 export const DEFAULT_SETTINGS = {
@@ -236,7 +247,7 @@ export function createSystemCustomizer({
     btn.type = 'button';
     btn.className = 'set-theme-btn';
     btn.dataset.themeId = t.id;
-    btn.textContent = t.label;
+    btn.textContent = tr(t.label, t.labelEn || t.label);
     btn.addEventListener('click', () => {
       settings.theme = t.id;
       settings.wallColor = toHexCss(t.wallTint);
@@ -252,7 +263,7 @@ export function createSystemCustomizer({
     btn.type = 'button';
     btn.className = 'accent-dot-btn';
     btn.dataset.accentColor = a.color;
-    btn.title = a.label;
+    btn.title = tr(a.label, a.labelEn || a.label);
     btn.style.background = a.color;
     btn.addEventListener('click', () => {
       settings.accent = a.color;
@@ -268,7 +279,7 @@ export function createSystemCustomizer({
       btn.type = 'button';
       btn.className = 'set-theme-btn';
       btn.dataset.opsTheme = ot.id;
-      btn.textContent = ot.label;
+      btn.textContent = tr(ot.label, ot.labelEn || ot.label);
       btn.addEventListener('click', () => {
         settings.opsTheme = ot.id;
         applyAndPersist();
@@ -283,13 +294,24 @@ export function createSystemCustomizer({
       btn.type = 'button';
       btn.className = 'set-theme-btn';
       btn.dataset.opsMode = om.id;
-      btn.textContent = om.label;
+      btn.textContent = tr(om.label, om.labelEn || om.label);
       btn.addEventListener('click', () => {
         settings.opsMode = om.id;
         applyAndPersist();
       });
       opsModesEl.appendChild(btn);
     });
+  }
+
+  function resolveWallPreset(presetId) {
+    const preset = WALL_PANEL_PRESETS[presetId];
+    if (!preset) return null;
+    const en = isEnglish();
+    return {
+      id: preset.id,
+      category: en && preset.categoryEn ? preset.categoryEn : preset.category,
+      items: en && Array.isArray(preset.itemsEn) ? [...preset.itemsEn] : [...preset.items],
+    };
   }
 
   function applyLayoutChange(nextLayout) {
@@ -327,7 +349,7 @@ export function createSystemCustomizer({
         wallPanelCategory: settings.wallPanelCategory,
         wallPanelTexts: Array.isArray(settings.wallPanelTexts) ? [...settings.wallPanelTexts] : [...DEFAULT_WALL_PANEL_CONFIG.wallPanelTexts],
       };
-      const spPreset = WALL_PANEL_PRESETS.space;
+      const spPreset = resolveWallPreset('space');
       Object.assign(settings, {
         hubMode: 'space',
         theme: 'cyber',
@@ -345,6 +367,7 @@ export function createSystemCustomizer({
         wallPanelTexts: [...spPreset.items],
       });
     } else {
+      const svcPreset = resolveWallPreset('service');
       const snap = prevSoftwareSnapshot || {
         theme: 'fresh',
         accent: '#38bdf8',
@@ -357,8 +380,8 @@ export function createSystemCustomizer({
         opsScreenStyle: 'flat',
         opsBrandStyle: 'neon',
         wallPanelPreset: 'service',
-        wallPanelCategory: WALL_PANEL_PRESETS.service.category,
-        wallPanelTexts: [...WALL_PANEL_PRESETS.service.items],
+        wallPanelCategory: svcPreset.category,
+        wallPanelTexts: [...svcPreset.items],
       };
       Object.assign(settings, {
         hubMode: 'software',
@@ -793,7 +816,7 @@ export function createSystemCustomizer({
   // Wall Panel Listeners
   for (const pb of wpPresetButtons) {
     pb.addEventListener('click', () => {
-      const preset = WALL_PANEL_PRESETS[pb.dataset.wpPreset];
+      const preset = resolveWallPreset(pb.dataset.wpPreset);
       if (!preset) return;
       settings.wallPanelPreset = preset.id;
       settings.wallPanelCategory = preset.category;
@@ -827,9 +850,10 @@ export function createSystemCustomizer({
     onFocusWallPanels?.();
   });
   btnWpResetService?.addEventListener('click', () => {
+    const svcPreset = resolveWallPreset('service');
     settings.wallPanelPreset = 'service';
-    settings.wallPanelCategory = WALL_PANEL_PRESETS.service.category;
-    settings.wallPanelTexts = [...WALL_PANEL_PRESETS.service.items];
+    settings.wallPanelCategory = svcPreset.category;
+    settings.wallPanelTexts = [...svcPreset.items];
     applyAndPersist();
   });
 
@@ -838,12 +862,63 @@ export function createSystemCustomizer({
   });
 
   btnResetDefaults.addEventListener('click', () => {
+    const svcPreset = resolveWallPreset('service');
     settings = {
       ...DEFAULT_SETTINGS,
-      wallPanelTexts: [...DEFAULT_WALL_PANEL_CONFIG.wallPanelTexts],
+      wallPanelCategory: svcPreset.category,
+      wallPanelTexts: [...svcPreset.items],
+      opsAgenda: isEnglish() ? DEFAULT_OPS_AGENDA_EN : DEFAULT_OPS_BOARD_CONFIG.opsAgenda,
+      opsMarqueeText: isEnglish() ? DEFAULT_OPS_MARQUEE_EN : DEFAULT_OPS_BOARD_CONFIG.opsMarqueeText,
     };
     applyAndPersist();
   });
+
+  function refreshLanguage() {
+    for (const btn of themeGridEl.querySelectorAll('[data-theme-id]')) {
+      const t = UI_THEMES[btn.dataset.themeId];
+      if (t) btn.textContent = tr(t.label, t.labelEn || t.label);
+    }
+    for (const btn of accentRowEl.querySelectorAll('[data-accent-color]')) {
+      const a = ACCENT_PRESETS.find((x) => x.color === btn.dataset.accentColor);
+      if (a) btn.title = tr(a.label, a.labelEn || a.label);
+    }
+    if (opsThemesEl) {
+      for (const btn of opsThemesEl.querySelectorAll('[data-ops-theme]')) {
+        const ot = OPS_BOARD_THEMES[btn.dataset.opsTheme];
+        if (ot) btn.textContent = tr(ot.label, ot.labelEn || ot.label);
+      }
+    }
+    if (opsModesEl) {
+      for (const btn of opsModesEl.querySelectorAll('[data-ops-mode]')) {
+        const om = OPS_BOARD_MODES.find((x) => x.id === btn.dataset.opsMode);
+        if (om) btn.textContent = tr(om.label, om.labelEn || om.label);
+      }
+    }
+
+    const preset = settings.wallPanelPreset && settings.wallPanelPreset !== 'custom'
+      ? resolveWallPreset(settings.wallPanelPreset)
+      : null;
+    if (preset) {
+      settings.wallPanelCategory = preset.category;
+      settings.wallPanelTexts = [...preset.items];
+    }
+
+    if (
+      settings.opsAgenda === DEFAULT_OPS_BOARD_CONFIG.opsAgenda ||
+      settings.opsAgenda === DEFAULT_OPS_AGENDA_EN
+    ) {
+      settings.opsAgenda = isEnglish() ? DEFAULT_OPS_AGENDA_EN : DEFAULT_OPS_BOARD_CONFIG.opsAgenda;
+    }
+    if (
+      settings.opsMarqueeText === DEFAULT_OPS_BOARD_CONFIG.opsMarqueeText ||
+      settings.opsMarqueeText === DEFAULT_OPS_MARQUEE_EN
+    ) {
+      settings.opsMarqueeText = isEnglish() ? DEFAULT_OPS_MARQUEE_EN : DEFAULT_OPS_BOARD_CONFIG.opsMarqueeText;
+    }
+
+    syncDom();
+    onApply?.({ ...settings, themeCfg: UI_THEMES[settings.theme] });
+  }
 
   return {
     init: () => applyAndPersist(),
@@ -853,5 +928,6 @@ export function createSystemCustomizer({
     toggleMeetingQuick: () => applyLayoutChange(settings.roomLayout === 'work' ? 'boardroom' : 'work'),
     setHubMode: (mode) => applyHubMode(mode),
     toggleSpaceMode: () => applyHubMode(settings.hubMode === 'space' ? 'software' : 'space'),
+    refreshLanguage,
   };
 }
