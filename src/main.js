@@ -32,6 +32,7 @@ import { createYouTubeMiniPlayer } from './ui/youtubeMini.js';
 import { createSystemCustomizer } from './ui/customizer.js';
 import { createCitVoiceController } from './ui/citVoiceClient.js';
 import { initAiProCard } from './ui/aiProCard.js';
+import { initVoiceCommand } from './ui/voiceCommand.js';
 import { createReportScreen } from './ui/reportScreen.js';
 import { createScreenZoomViewer } from './ui/screenZoom.js';
 import { createAiModelAdvisor } from './ui/modelAdvisor.js';
@@ -654,6 +655,7 @@ const citVoice = createCitVoiceController({
 });
 citVoice.init();
 initAiProCard();
+initVoiceCommand();
 
 const aiModelAdvisor = createAiModelAdvisor({
   windowEl: aiModelsWindowEl,
