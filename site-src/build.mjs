@@ -5,6 +5,21 @@ import path from 'node:path';
 const OUT = path.resolve(process.cwd(), 'site-mrt');
 const ORIGIN = 'https://nguyenthanhazt.tech';
 const A = 'assets/site/';
+const P = {
+  chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+  gh: '<path d="M9 19c-4 1.2-4-2-6-2m12 4v-3.5a3 3 0 0 0-.8-2.3c2.7-.3 5.5-1.3 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.3 4.3 0 0 0-.1-3.2s-1-.3-3.4 1.3a11.7 11.7 0 0 0-6 0C6.5 2.8 5.5 3.1 5.5 3.1a4.3 4.3 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.8 5.7 5.5 6a3 3 0 0 0-.8 2.3V21"/>',
+  in: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 11v5M8 8v.01M12 16v-5m0 2.5a2.5 2.5 0 0 1 5 0V16"/>',
+  desktop: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+  agents: '<circle cx="12" cy="12" r="3"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 7l3 3M17 7l-3 3M7 17l3-3M17 17l-3-3"/>',
+  phone: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
+  trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
+  rss: '<path d="M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/>',
+  bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/>',
+  wrench: '<path d="M14.7 6.3a4 4 0 0 0-5 5L3 18l3 3 6.7-6.7a4 4 0 0 0 5-5l-2.4 2.4-2.6-.6-.6-2.6z"/>',
+};
+const ico = (n) => '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + P[n] + '</svg>';
 
 /* ---------- minh họa động bằng SVG (nhẹ, không video) ---------- */
 const svgAgents = `<svg viewBox="0 0 320 200" role="img" aria-label="Mạng đa tác tử">
@@ -34,9 +49,9 @@ const NAV = [
 ];
 const header = (active) => `<header class="hdr"><div class="wrap"><div class="bar glass">
 <a class="brand" href="index.html" aria-label="Nguyễn Thanh — trang chủ"><i>NT</i><span>Nguyễn Thanh<small>Giải pháp IT &amp; AI · MRT SYSTEM</small></span></a>
-<button class="burger" aria-label="Mở menu" aria-expanded="false">☰</button>
-<nav class="nav" aria-label="Điều hướng chính">${NAV.map(([h, t, k]) => `<a href="${h}"${k === active ? ' aria-current="page"' : ''}>${t}</a>`).join('')}<button class="cta cta-m" data-open-chat type="button">💬 Chat với Trợ lý AI</button></nav>
-<button class="cta" data-open-chat type="button">💬 Chat với Trợ lý AI</button></div></div></header>`;
+<button class="burger" aria-label="Mở menu" aria-expanded="false">${ico('menu')}</button>
+<nav class="nav" aria-label="Điều hướng chính">${NAV.map(([h, t, k]) => `<a href="${h}"${k === active ? ' aria-current="page"' : ''}>${t}</a>`).join('')}<button class="cta cta-m" data-open-chat type="button">${ico('chat')} Chat với Trợ lý AI</button></nav>
+<button class="cta" data-open-chat type="button">${ico('chat')} Chat với Trợ lý AI</button></div></div></header>`;
 
 const chatBody = (id, extra = '') => `<div class="msgs" aria-live="polite"></div>
 <form class="ask" autocomplete="off"><input type="text" placeholder="Hỏi về dự án, công cụ AI, hợp tác…" aria-label="Câu hỏi của bạn" maxlength="500"><button class="btn primary sm" type="submit">Gửi</button></form>
@@ -44,13 +59,13 @@ const chatBody = (id, extra = '') => `<div class="msgs" aria-live="polite"></div
 <p style="margin:8px 0 0">Dán API key Gemini của <b>bạn</b> để hỏi tự do. Key chỉ lưu trong trình duyệt này và gửi thẳng tới Google. Lấy key miễn phí tại <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">Google AI Studio</a>.</p>
 <input type="password" data-key placeholder="AIza…" autocomplete="off"><button class="btn sm" type="button" data-keysave>Lưu key</button> <button class="btn sm" type="button" data-keyclear>Xóa key</button></details>${extra}`;
 
-const drawer = `<aside id="chat-drawer" class="drawer glass" aria-label="Trợ lý AI"><div class="dh"><b>💬 Trợ lý AI của Nguyễn Thanh</b><span class="badge" data-mode>Trả lời có sẵn</span><button class="x" aria-label="Đóng">✕</button></div>
+const drawer = `<aside id="chat-drawer" class="drawer glass" aria-label="Trợ lý AI"><div class="dh"><b>${ico('chat')} Trợ lý AI của Nguyễn Thanh</b><span class="badge" data-mode>Trả lời có sẵn</span><button class="x" aria-label="Đóng">${ico('close')}</button></div>
 <div class="suggest" style="margin:6px 0 10px"><button class="sg" type="button" data-q="Gợi ý công cụ AI tối ưu quy trình làm việc">Công cụ AI cho quy trình</button><button class="sg" type="button" data-q="Kiến trúc Multi-Agent hoạt động ra sao?">Multi-Agent hoạt động ra sao?</button></div>
 ${chatBody('d')}<p class="keybox" style="margin-top:8px">Muốn trao đổi trực tiếp? <a href="https://zalo.me/0918499779" data-contact="zalo" target="_blank" rel="noopener" style="color:var(--a);text-decoration:underline">Nhắn Zalo ngay</a></p></aside>`;
 
 const ctaCard = `<section class="rv"><div class="wrap"><div class="cta-card glass"><h2>Cần phần mềm hoặc trợ lý AI làm theo yêu cầu?</h2>
 <p>Mình nhận phát triển phần mềm Windows/Android/Web, trợ lý AI và tự động hóa may đo — từ ý tưởng, bản xem trước giao diện đến bàn giao &amp; bảo hành.</p>
-<div class="links-row"><a class="btn primary" data-contact="zalo">💬 Nhắn Zalo ngay</a><a class="btn" data-contact="linkedin">in LinkedIn Nguyễn Thanh</a><a class="btn" data-contact="github">⌥ GitHub</a><a class="btn" data-contact="email">✉ Email</a></div></div></div></section>`;
+<div class="links-row"><a class="btn primary" data-contact="zalo">${ico('chat')} Nhắn Zalo ngay</a><a class="btn" data-contact="linkedin">${ico('in')} LinkedIn Nguyễn Thanh</a><a class="btn" data-contact="github">${ico('gh')} GitHub</a><a class="btn" data-contact="email">${ico('mail')} Email</a></div></div></div></section>`;
 
 const footer = `<footer class="ftr"><div class="wrap"><div class="row"><span>© <span id="yr">2026</span> Nguyễn Thanh · MRT SYSTEM · TP. Hồ Chí Minh</span><span><a href="projects.html">Dự án</a> · <a href="ai-hub.html">AI Tech Hub</a> · <a href="about.html">Hợp tác</a> · <a data-contact="zalo">Zalo <span data-phone></span></a></span></div></div></footer>`;
 
@@ -60,7 +75,7 @@ function page({ file, title, desc, active, body, scripts = ['hologram'], jsonld 
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${title}</title><meta name="description" content="${desc}"><meta name="theme-color" content="#060a14"><link rel="canonical" href="${url}">
 <meta property="og:type" content="website"><meta property="og:locale" content="vi_VN"><meta property="og:site_name" content="Nguyễn Thanh · MRT SYSTEM"><meta property="og:title" content="${title}"><meta property="og:description" content="${desc}"><meta property="og:url" content="${url}"><meta property="og:image" content="${ORIGIN}/${A}img/avatar.jpg">
-<meta name="twitter:card" content="summary"><link rel="stylesheet" href="${A}css/site.css">${jsonld}</head>
+<meta name="twitter:card" content="summary"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"><link rel="stylesheet" href="${A}css/site.css">${jsonld}</head>
 <body>${header(active)}<main id="main">${body}</main>${footer}${drawer}<noscript><p class="noscript-note">Trang hoạt động đầy đủ khi bật JavaScript.</p></noscript>
 <script src="${A}js/config.js"></script><script src="${A}js/site.js" defer></script><script src="${A}js/assistant.js" defer></script>${scripts.map((s) => `<script src="${A}js/${s}.js" defer></script>`).join('')}
 </body></html>`;
@@ -74,15 +89,15 @@ page({
   file: 'index.html', active: 'home',
   title: 'Nguyễn Thanh — Trợ lý AI, hệ thống Multi-Agent & phần mềm may đo',
   desc: 'Nguyễn Thanh (MRT SYSTEM): xây trợ lý AI Desktop, hệ thống đa tác tử biên dịch ứng dụng đa nền tảng và tiện ích mobile. Xem dự án, thử trợ lý AI và AI Tech Hub.',
-  jsonld: `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'Person', name: 'Nguyễn Thanh', url: ORIGIN, jobTitle: 'Chuyên gia CNTT & Trí tuệ nhân tạo', telephone: '+84918499779', address: { '@type': 'PostalAddress', addressLocality: 'TP. Hồ Chí Minh', addressCountry: 'VN' }, sameAs: ['https://github.com/nguyenthanhmrt'] })}</script>`,
+  jsonld: `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'Person', name: 'Nguyễn Thanh', url: ORIGIN, jobTitle: 'Cung cấp giải pháp CNTT & Trí tuệ nhân tạo', telephone: '+84918499779', address: { '@type': 'PostalAddress', addressLocality: 'TP. Hồ Chí Minh', addressCountry: 'VN' }, sameAs: ['https://github.com/nguyenthanhmrt'] })}</script>`,
   body: `
 <section class="hero"><div class="wrap hero-grid">
 <div><span class="eyebrow">Nguyễn Thanh · MRT SYSTEM</span>
 <h1>Mình xây <span class="grad">trợ lý AI</span> và hệ thống đa tác tử biến ý tưởng thành phần mềm chạy được.</h1>
-<p class="lead">Từ trợ lý giọng nói điều khiển Windows, văn phòng AI 3D tự viết code đến tiện ích Android ↔ PC — các sản phẩm đã vận hành thực tế, sẵn sàng làm may đo cho bạn.</p>
+<p class="lead">Từ trợ lý giọng nói điều khiển Windows, văn phòng AI 3D tự viết code đến tiện ích Android và PC — các sản phẩm đã vận hành thực tế, sẵn sàng làm may đo cho bạn.</p>
 <div class="actions"><a class="btn primary" href="projects.html">Khám phá Dự án AI →</a><a class="btn" href="ai-hub.html#ranking">Bảng xếp hạng AI</a></div>
 <div class="trust"><span><b>10+</b>năm CNTT &amp; hệ thống</span><span><b>35+</b>dự án AI &amp; số hóa</span><span><b>3</b>sản phẩm mũi nhọn</span></div></div>
-<div class="holo glass"><div class="screen"><canvas id="holo" aria-label="Mô hình hologram 3D xoay"></canvas><span class="tag">● J.A.R.V.I.S. · hologram preview</span></div>
+<div class="holo glass"><div class="screen"><canvas id="holo" aria-label="Mô hình hologram 3D xoay"></canvas><span class="tag">J.A.R.V.I.S. · hologram preview</span></div>
 <div class="chips"><span class="chip on">Hologram 3D</span><span class="chip">Giọng nói tiếng Việt</span><span class="chip">Screen-Vision</span><span class="chip">Multi-Agent</span></div></div>
 </div></section>
 
@@ -95,7 +110,7 @@ ${flagship('b3', 'originos', 'OriginOS &amp; Pin Android–PC', 'Cầu nối Đ�
 
 <section id="ask"><div class="wrap rv"><div class="ai-bar glass" id="ai-bar">
 <div class="ai-top"><div><span class="eyebrow">Trải nghiệm AI trực tiếp</span><h2 class="h2" style="margin-top:8px">Hỏi thẳng Trợ lý AI của Nguyễn Thanh</h2><p class="lead" style="font-size:15px">Bấm một gợi ý bên dưới hoặc tự đặt câu hỏi. Dán key Gemini của bạn để trò chuyện tự do.</p></div><span class="badge" data-mode>Trả lời có sẵn</span></div>
-<div class="suggest"><button class="sg" type="button" data-q="Gợi ý công cụ AI tối ưu quy trình làm việc">💡 Gợi ý công cụ AI tối ưu quy trình</button><button class="sg" type="button" data-q="Kiến trúc Multi-Agent hoạt động ra sao?">🧩 Kiến trúc Multi-Agent hoạt động ra sao?</button><button class="sg" type="button" data-q="Nguyễn Thanh nhận làm phần mềm may đo như thế nào?">🛠 Nhận làm phần mềm may đo thế nào?</button></div>
+<div class="suggest"><button class="sg" type="button" data-q="Gợi ý công cụ AI tối ưu quy trình làm việc">${ico('bulb')} Gợi ý công cụ AI tối ưu quy trình</button><button class="sg" type="button" data-q="Kiến trúc Multi-Agent hoạt động ra sao?">${ico('agents')} Kiến trúc Multi-Agent hoạt động ra sao?</button><button class="sg" type="button" data-q="Nguyễn Thanh nhận làm phần mềm may đo như thế nào?">${ico('wrench')} Nhận làm phần mềm may đo thế nào?</button></div>
 ${chatBody('b')}</div></div></section>
 
 <section id="hub" data-lazy-script="${A}js/hub.js"><div class="wrap"><div class="sec-head rv"><div><span class="eyebrow">AI Tech Hub</span><h2 class="h2">Cập nhật mỗi ngày</h2><p class="lead">Công cụ AI đáng thử và những gì đang nổi trên GitHub &amp; tin AI.</p></div><span data-feed-stamp class="stamp"></span></div>
@@ -116,7 +131,7 @@ page({
   desc: 'Các sản phẩm của Nguyễn Thanh theo nền tảng: tự động hóa Desktop & AI, kiến trúc đa tác tử Multi-Agent, tiện ích mobile và hệ sinh thái.',
   body: `<section><div class="wrap"><div class="rv"><span class="eyebrow">Sản phẩm &amp; Dự án</span><h1 class="h2" style="font-size:clamp(30px,4.4vw,48px)">Giải pháp theo từng nền tảng</h1><p class="lead">Dự án được nhóm theo nơi chúng chạy. Mỗi mục có liên kết neo riêng để chia sẻ.</p></div>
 
-<div class="group" id="desktop-group"><h2 class="rv" style="margin-top:34px">🖥 Tự động hóa Desktop &amp; AI</h2><div class="proj-list">
+<div class="group" id="desktop-group"><h2 class="rv" style="margin-top:34px">${ico('desktop')} Tự động hóa Desktop &amp; AI</h2><div class="proj-list">
 ${proj({ id: 'desktop-ai', title: 'Trợ lý AI Desktop — Screen-Vision &amp; Giọng nói', viz: svgVoice, status: 'Đang dùng · GitHub công khai', tags: ['Tauri v2', 'React', 'Gemini', 'Windows'], lead: 'Điều khiển và tự động hóa Windows bằng giọng nói tiếng Việt; AI nhìn màn hình để tự thao tác.',
   points: ['<b>Screen-Vision:</b> chụp màn hình, di chuột/gõ phím theo tọa độ qua function calling.', '<b>An toàn:</b> xác nhận trước lệnh nguy hiểm, xóa file vào Thùng rác, mật khẩu lưu dạng băm.', '<b>Giọng đọc offline</b> bằng CIT Voice Studio; tự chọn mô hình Gemini mới nhất và chuyển khi hết hạn mức.'],
   links: `<a class="btn primary sm" href="https://github.com/nguyenthanhmrt/voiceai-assistant-ultra" target="_blank" rel="noopener">GitHub</a><a class="btn sm" href="https://nguyenthanhmrt.github.io/voiceai-assistant-ultra/" target="_blank" rel="noopener">Trang giới thiệu &amp; tải về</a>` })}
@@ -126,13 +141,13 @@ ${proj({ id: 'creative-tools', title: 'Tự động hóa sáng tạo nội dung 
   points: ['Rút ngắn các thao tác lặp lại khi làm nội dung.', 'Liên hệ để biết tiến độ hoặc đặt quy trình may đo.'], links: ask('công cụ sáng tạo nội dung') })}
 </div></div>
 
-<div class="group" id="agents-group"><h2 class="rv">🧩 Kiến trúc Đa tác tử (Multi-Agent)</h2><div class="proj-list">
+<div class="group" id="agents-group"><h2 class="rv">${ico('agents')} Kiến trúc Đa tác tử (Multi-Agent)</h2><div class="proj-list">
 ${proj({ id: 'multi-agent', title: 'Multi-Agent AI Pipeline — MRT SOFT HUB', viz: svgAgents, status: 'Có demo trực tuyến', tags: ['19 AI Agent', 'Three.js', 'Gemini', 'CIT Voice'], lead: 'Văn phòng ảo 3D, nơi các AI Agent phối hợp biên dịch ứng dụng đa nền tảng từ một yêu cầu.',
   points: ['<b>Quy trình có cổng nghiệm thu:</b> phân tích → dựng giao diện → build → bạn duyệt hoặc góp ý để agent sửa lại.', '<b>Xưởng Thật</b> sinh mã nguồn thật cho Windows, Android, Web và giao diện xem trước tương tác.', '<b>Studio thiết kế</b> có prompt chỉnh sửa theo thời gian thực; mỗi agent có prompt và giọng báo cáo riêng.', 'Ra lệnh bằng giọng nói, tích hợp Gemini. Bản web chạy phần phân tích/giao diện/mã nguồn; build .EXE/.APK cần chạy trên máy.'],
   links: `<a class="btn primary sm" href="mrt-soft-hub/">Dùng thử demo</a><a class="btn sm" href="https://github.com/nguyenthanhmrt/mrt-soft-hub" target="_blank" rel="noopener">GitHub</a><a class="btn sm" href="agent-office/">Phiên bản Agent Office</a><a class="btn sm" href="pb3dauto/">Phòng Kỹ thuật 3D</a>` })}
 </div></div>
 
-<div class="group" id="mobile-group"><h2 class="rv">📱 Tiện ích Mobile &amp; Hệ sinh thái</h2><div class="proj-list">
+<div class="group" id="mobile-group"><h2 class="rv">${ico('phone')} Tiện ích Mobile &amp; Hệ sinh thái</h2><div class="proj-list">
 ${proj({ id: 'originos', title: 'Cầu nối OriginOS — Đảo nguyên tử', viz: svgBridge, status: 'Tiện ích Android', tags: ['OriginOS', 'Android', 'Kết nối'], lead: 'Cầu nối giữa điện thoại chạy OriginOS (Đảo nguyên tử) và máy tính của bạn.',
   points: ['Liên hệ để xem demo và nhận bản dùng thử.'], links: ask('cầu nối OriginOS') })}
 ${proj({ id: 'battery-bridge', title: 'Công cụ quản lý pin Android–PC', viz: svgBridge, status: 'Tiện ích Android', tags: ['Android', 'Pin', 'PC'], lead: 'Theo dõi và quản lý pin điện thoại Android ngay từ máy tính.',
@@ -154,8 +169,8 @@ page({
   title: 'AI Tech Hub — Bảng xếp hạng công cụ AI, GitHub Trending & tin AI hằng ngày',
   desc: 'Bảng xếp hạng công cụ AI lọc theo nhu cầu công việc, cùng luồng GitHub Trending và tin tức AI cập nhật tự động mỗi ngày.',
   body: `<section><div class="wrap"><div class="rv"><span class="eyebrow">AI Tech Hub</span><h1 class="h2" style="font-size:clamp(30px,4.4vw,48px)">Tài nguyên AI cập nhật mỗi ngày</h1><p class="lead">Bảng xếp hạng công cụ lọc theo nhu cầu và luồng tin tự cập nhật — lưu trang để quay lại tra cứu.</p></div></div></section>
-<section id="ranking" style="padding-top:10px"><div class="wrap"><div class="sec-head rv"><div><h2 class="h2">🏆 Bảng xếp hạng công cụ AI</h2><p class="lead" style="font-size:15px">Chọn nhu cầu để lọc. <span id="tools-note" class="stamp"></span></p></div></div><div class="filters" id="tool-filters"></div><div class="tools" id="tools-full"><div class="skel"></div></div></div></section>
-<section id="feed"><div class="wrap"><div class="sec-head rv"><div><h2 class="h2">📡 GitHub Trending &amp; Tin AI</h2><p class="lead" style="font-size:15px">Dữ liệu lấy trực tiếp từ GitHub và Hacker News, làm mới theo ngày.</p></div><span data-feed-stamp class="stamp"></span></div>
+<section id="ranking" style="padding-top:10px"><div class="wrap"><div class="sec-head rv"><div><h2 class="h2">${ico('trophy')} Bảng xếp hạng công cụ AI</h2><p class="lead" style="font-size:15px">Chọn nhu cầu để lọc. <span id="tools-note" class="stamp"></span></p></div></div><div class="filters" id="tool-filters"></div><div class="tools" id="tools-full"><div class="skel"></div></div></div></section>
+<section id="feed"><div class="wrap"><div class="sec-head rv"><div><h2 class="h2">${ico('rss')} GitHub Trending &amp; Tin AI</h2><p class="lead" style="font-size:15px">Dữ liệu lấy trực tiếp từ GitHub và Hacker News, làm mới theo ngày.</p></div><span data-feed-stamp class="stamp"></span></div>
 <div class="two"><div class="panel glass rv"><h3>GitHub Trending (LLM, 7 ngày)</h3><ul class="feed" id="gh-feed" data-max="8"></ul></div><div class="panel glass rv"><h3>Tin AI nổi bật</h3><ul class="feed" id="news-feed" data-max="8"></ul></div></div></div></section>${ctaCard}`,
 });
 
@@ -167,7 +182,7 @@ page({
   body: `<section><div class="wrap"><div class="about-grid">
 <aside class="portrait glass rv"><img src="${A}img/avatar.jpg" alt="Nguyễn Thanh" width="480" height="643" loading="lazy"><div class="facts"><div><span>Chức danh</span><b>Giải pháp IT &amp; AI</b></div><div><span>Hệ sinh thái</span><b>MRT SYSTEM</b></div><div><span>Khu vực</span><b>TP. Hồ Chí Minh</b></div><div><span>Zalo</span><b data-phone></b></div></div></aside>
 <div><div class="rv"><span class="eyebrow">Về Nguyễn Thanh</span><h1 class="h2" style="font-size:clamp(30px,4.4vw,46px)">Kỹ thuật vững, ứng dụng AI thực tế</h1>
-<p class="lead">Chuyên gia Công nghệ thông tin &amp; Trí tuệ nhân tạo, người sáng lập hệ sinh thái phần mềm MRT SYSTEM. Hơn một thập kỷ làm hạ tầng, phần mềm Windows &amp; Android và AI ứng dụng — mục tiêu là đưa mô hình phức tạp thành sản phẩm dùng được ngay.</p></div>
+<p class="lead">Cung cấp giải pháp Công nghệ thông tin &amp; Trí tuệ nhân tạo; người sáng lập hệ sinh thái phần mềm MRT SYSTEM. Hơn một thập kỷ làm hạ tầng, phần mềm Windows &amp; Android và AI ứng dụng — mục tiêu là đưa mô hình phức tạp thành sản phẩm dùng được ngay.</p></div>
 <div class="trust rv" style="margin:22px 0"><span><b>10+</b>năm kinh nghiệm IT</span><span><b>35+</b>dự án AI &amp; số hóa</span><span><b>2.000+</b>người dùng &amp; đối tác</span></div>
 <h2 class="rv" style="font-size:22px;margin:26px 0 12px">Chuyên môn</h2><div class="skills rv"><span class="chip on">LLM &amp; Agentic AI</span><span class="chip on">Computer Vision</span><span class="chip">RAG</span><span class="chip">PyTorch / TensorFlow</span><span class="chip">Python · FastAPI</span><span class="chip">TypeScript · React</span><span class="chip">Kotlin · Android</span><span class="chip">Docker · Kubernetes</span><span class="chip">Linux · CI/CD</span><span class="chip">Bảo mật &amp; hạ tầng</span></div>
 <h2 class="rv" style="font-size:22px;margin:30px 0 8px">Tư duy thiết kế: Liquid Glass</h2>
