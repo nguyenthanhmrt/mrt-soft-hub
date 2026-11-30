@@ -152,7 +152,7 @@ const DEPARTMENT_I18N = {
  * Mutate DEPARTMENTS in-place so 3D glass signs, LED wall, monitors, and UI stay in sync.
  */
 export function applyDepartmentLanguage(lang = 'vi') {
-  const dict = DEPARTMENT_I18N[lang === 'en' ? 'en' : 'vi'];
+  const dict = DEPARTMENT_I18N[lang === 'vi' ? 'vi' : 'en'];
   DEPARTMENTS.forEach((dept, idx) => {
     const trDept = dict[idx];
     if (trDept) {
@@ -291,7 +291,7 @@ const PROJECT_TEMPLATE_I18N = {
 };
 
 export function applyProjectTemplatesLanguage(lang = 'vi') {
-  const dict = PROJECT_TEMPLATE_I18N[lang === 'en' ? 'en' : 'vi'];
+  const dict = PROJECT_TEMPLATE_I18N[lang === 'vi' ? 'vi' : 'en'];
   PROJECT_TEMPLATES.forEach((tpl) => {
     const item = dict[tpl.id];
     if (item) {

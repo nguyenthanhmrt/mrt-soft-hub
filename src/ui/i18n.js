@@ -1,4 +1,20 @@
 const LANG_STORAGE_KEY = 'mrt_web_lang_v1';
+export const SUPPORTED_LANGS = ['vi', 'en', 'zh', 'ja', 'ko', 'th', 'id', 'fr', 'de', 'es'];
+export const LANG_NAMES = { vi: 'Tiếng Việt', en: 'English', zh: '中文', ja: '日本語', ko: '한국어', th: 'ไทย', id: 'Bahasa Indonesia', fr: 'Français', de: 'Deutsch', es: 'Español' };
+const LANG_SHORT = { vi: 'VI', en: 'EN', zh: '中文', ja: '日本語', ko: '한국어', th: 'ไทย', id: 'ID', fr: 'FR', de: 'DE', es: 'ES' };
+// Gói giao diện cho các ngôn ngữ ngoài vi/en (chỉ nạp khi dùng). Văn bản động trong mô phỏng (hội thoại agent…) dùng bản English.
+const PACK_LOADERS = import.meta.glob('./i18n-packs/*.json');
+const packCache = {};
+async function loadPack(lang) {
+  if (lang === 'vi' || lang === 'en') return null;
+  if (packCache[lang]) return packCache[lang];
+  const loader = PACK_LOADERS['./i18n-packs/' + lang + '.json'];
+  if (!loader) return null;
+  const mod = await loader();
+  packCache[lang] = mod.default || mod;
+  return packCache[lang];
+}
+let activePack = null;
 
 const DEPT_LABELS = [
   { shortVi: '1. Yêu cầu', shortEn: '1. Intake', fullVi: '1. Yêu cầu & BA', fullEn: '1. Intake & BA' },
@@ -652,7 +668,7 @@ function detectInitialLang() {
   if (typeof window !== 'undefined') {
     try {
       const param = new URLSearchParams(window.location.search).get('lang');
-      if (param === 'en' || param === 'vi') {
+      if (SUPPORTED_LANGS.includes(param)) {
         localStorage.setItem(LANG_STORAGE_KEY, param);
         return param;
       }
@@ -663,13 +679,14 @@ function detectInitialLang() {
   if (typeof localStorage !== 'undefined') {
     try {
       const saved = localStorage.getItem(LANG_STORAGE_KEY);
-      if (saved === 'en' || saved === 'vi') return saved;
+      if (SUPPORTED_LANGS.includes(saved)) return saved;
     } catch {
       // Ignore storage error
     }
   }
   if (typeof navigator !== 'undefined' && navigator.language) {
-    return navigator.language.toLowerCase().startsWith('vi') ? 'vi' : 'en';
+    const nav = navigator.language.toLowerCase().slice(0, 2);
+    return SUPPORTED_LANGS.includes(nav) ? nav : 'en';
   }
   return 'vi';
 }
@@ -680,94 +697,94 @@ export function getWebLang() {
   return activeLang;
 }
 
+// "isEnglish" = đang không dùng tiếng Việt: các ngôn ngữ khác tạm dùng văn bản động bằng English.
 export function isEnglish() {
-  return activeLang === 'en';
+  return activeLang !== 'vi';
 }
 
 export function tr(viText, enText) {
-  return activeLang === 'en' ? enText : viText;
+  return activeLang === 'vi' ? viText : enText;
 }
 
 export function getDeptShortLabel(idx) {
   const item = DEPT_LABELS[idx];
   if (!item) return `Dept ${idx + 1}`;
-  return activeLang === 'en' ? item.shortEn : item.shortVi;
+  if (activeLang === 'vi') return item.shortVi;
+  return activePack?.dept?.[idx]?.short || item.shortEn;
 }
 
 export function getDeptFullLabel(idx) {
   const item = DEPT_LABELS[idx];
   if (!item) return `Department ${idx + 1}`;
-  return activeLang === 'en' ? item.fullEn : item.fullVi;
+  if (activeLang === 'vi') return item.fullVi;
+  return activePack?.dept?.[idx]?.full || item.fullEn;
 }
 
 export function initWebI18n({ toggleBtnEl, onLangChange } = {}) {
+  const builtin = (l) => l === 'vi' || l === 'en';
+  const pick = (dict, section, selector) => (builtin(activeLang) ? dict?.[activeLang] : (activePack?.[section]?.[selector] ?? dict?.en));
+
   function applyDomTranslations() {
     if (typeof document === 'undefined') return;
     document.documentElement.lang = activeLang;
-    document.title =
-      activeLang === 'en'
-        ? 'MRT SOFT HUB — Interactive 3D AI Software Command Center'
-        : 'MRT SOFT HUB — Phòng Điều Hành Công Ty Phần Mềm 3D';
+    document.title = activeLang === 'vi'
+      ? 'MRT SOFT HUB — Phòng Điều Hành Công Ty Phần Mềm 3D'
+      : (builtin(activeLang) ? 'MRT SOFT HUB — Interactive 3D AI Software Command Center' : (activePack?.title || 'MRT SOFT HUB — Interactive 3D AI Software Command Center'));
 
     for (const [selector, dict] of Object.entries(TEXT_MAP)) {
       const el = document.querySelector(selector);
-      if (el && dict[activeLang]) {
-        el.textContent = dict[activeLang];
-      }
+      const v = pick(dict, 'text', selector);
+      if (el && v) el.textContent = v;
     }
 
     for (const [selector, dict] of Object.entries(PLACEHOLDER_MAP)) {
       const el = document.querySelector(selector);
-      if (el && dict[activeLang]) {
-        el.placeholder = dict[activeLang];
-      }
+      const v = pick(dict, 'placeholder', selector);
+      if (el && v) el.placeholder = v;
     }
 
     for (const [selector, dict] of Object.entries(INPUT_LABEL_SPAN_MAP)) {
       const span = document.querySelector(selector)?.closest('label')?.querySelector('span');
-      if (span && dict[activeLang]) {
-        span.textContent = dict[activeLang];
-      }
+      const v = pick(dict, 'label', selector);
+      if (span && v) span.textContent = v;
     }
 
-    for (const spec of PREFIX_TEXT_MAP) {
+    PREFIX_TEXT_MAP.forEach((spec, i) => {
       const baseEl = document.querySelector(spec.selector)?.closest(spec.closest);
       const labelEl = spec.target ? baseEl?.querySelector(spec.target) : baseEl;
-      if (!labelEl) continue;
-      if (spec.prefix?.[activeLang] && labelEl.firstChild && labelEl.firstChild.nodeType === 3) {
-        labelEl.firstChild.nodeValue = spec.prefix[activeLang];
-      }
-      if (spec.suffix?.[activeLang] && labelEl.lastChild && labelEl.lastChild.nodeType === 3) {
-        labelEl.lastChild.nodeValue = spec.suffix[activeLang];
-      }
-    }
+      if (!labelEl) return;
+      const pre = builtin(activeLang) ? spec.prefix?.[activeLang] : (activePack?.prefix?.[i]?.prefix ?? spec.prefix?.en);
+      const suf = builtin(activeLang) ? spec.suffix?.[activeLang] : (activePack?.prefix?.[i]?.suffix ?? spec.suffix?.en);
+      if (pre && labelEl.firstChild && labelEl.firstChild.nodeType === 3) labelEl.firstChild.nodeValue = pre;
+      if (suf && labelEl.lastChild && labelEl.lastChild.nodeType === 3) labelEl.lastChild.nodeValue = suf;
+    });
 
     const qButtons = Array.from(document.querySelectorAll('.quick-q-btn[data-q]'));
     qButtons.forEach((btn, idx) => {
       const row = QUICK_Q_I18N[idx];
       if (!row) return;
-      btn.textContent = activeLang === 'en' ? row.enLabel : row.viLabel;
-      btn.dataset.q = activeLang === 'en' ? row.enQ : row.viQ;
+      btn.textContent = activeLang === 'vi' ? row.viLabel : (builtin(activeLang) ? row.enLabel : (activePack?.quick?.[idx]?.label || row.enLabel));
+      btn.dataset.q = activeLang === 'vi' ? row.viQ : row.enQ; // câu hỏi gửi cho agent giữ vi/en để bộ trả lời hiểu
     });
 
     const voiceTestEl = document.querySelector('#voice-test-input');
     const VOICE_SAMPLE_VI = 'Xin chào sếp! Phòng điều hành MRT SOFT HUB đã kết nối thành công với CIT Voice Studio.';
     const VOICE_SAMPLE_EN = 'Hello Boss! MRT SOFT HUB Command Center is connected and ready to speak.';
-    if (voiceTestEl && (voiceTestEl.value === VOICE_SAMPLE_VI || voiceTestEl.value === VOICE_SAMPLE_EN)) {
-      voiceTestEl.value = activeLang === 'en' ? VOICE_SAMPLE_EN : VOICE_SAMPLE_VI;
+    const knownSamples = new Set([VOICE_SAMPLE_VI, VOICE_SAMPLE_EN, ...Object.values(packCache).map((p) => p.voiceSample)]);
+    if (voiceTestEl && knownSamples.has(voiceTestEl.value)) {
+      voiceTestEl.value = activeLang === 'vi' ? VOICE_SAMPLE_VI : (builtin(activeLang) ? VOICE_SAMPLE_EN : (activePack?.voiceSample || VOICE_SAMPLE_EN));
     }
 
     if (toggleBtnEl) {
-      toggleBtnEl.textContent = activeLang.toUpperCase();
-      toggleBtnEl.title =
-        activeLang === 'en'
-          ? 'Language: English (click to switch to Tiếng Việt)'
-          : 'Ngôn ngữ: Tiếng Việt (bấm để chuyển sang English)';
+      toggleBtnEl.textContent = LANG_SHORT[activeLang] || activeLang.toUpperCase();
+      toggleBtnEl.title = (LANG_NAMES[activeLang] || activeLang) + ' ▾';
     }
   }
 
-  function setLang(nextLang) {
-    activeLang = nextLang === 'en' ? 'en' : 'vi';
+  async function setLang(nextLang) {
+    const next = SUPPORTED_LANGS.includes(nextLang) ? nextLang : 'vi';
+    activePack = await loadPack(next).catch(() => null);
+    activeLang = next;
     if (typeof localStorage !== 'undefined') {
       try {
         localStorage.setItem(LANG_STORAGE_KEY, activeLang);
@@ -779,10 +796,51 @@ export function initWebI18n({ toggleBtnEl, onLangChange } = {}) {
     onLangChange?.(activeLang);
   }
 
-  toggleBtnEl?.addEventListener('click', () => {
-    setLang(activeLang === 'en' ? 'vi' : 'en');
+  // Menu chọn ngôn ngữ (10 ngôn ngữ)
+  let menuEl = null;
+  function closeMenu() {
+    menuEl?.remove();
+    menuEl = null;
+  }
+  function openMenu() {
+    closeMenu();
+    if (!toggleBtnEl) return;
+    menuEl = document.createElement('div');
+    menuEl.className = 'lang-menu';
+    menuEl.setAttribute('role', 'menu');
+    menuEl.innerHTML = SUPPORTED_LANGS.map((l) => `<button type="button" role="menuitem" data-lang="${l}"${l === activeLang ? ' class="on"' : ''}>${LANG_NAMES[l]}</button>`).join('');
+    const r = toggleBtnEl.getBoundingClientRect();
+    menuEl.style.top = r.bottom + 6 + 'px';
+    menuEl.style.right = Math.max(8, window.innerWidth - r.right) + 'px';
+    menuEl.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-lang]');
+      if (b) {
+        closeMenu();
+        setLang(b.dataset.lang);
+      }
+    });
+    document.body.appendChild(menuEl);
+  }
+  toggleBtnEl?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (menuEl) closeMenu();
+    else openMenu();
+  });
+  document.addEventListener('click', (e) => {
+    if (menuEl && !menuEl.contains(e.target)) closeMenu();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && menuEl) closeMenu();
   });
 
+  // Ngôn ngữ đã lưu thuộc nhóm "gói" → nạp gói rồi áp dụng
+  if (!builtin(activeLang)) {
+    loadPack(activeLang).then((p) => {
+      activePack = p;
+      applyDomTranslations();
+      onLangChange?.(activeLang);
+    }).catch(() => {});
+  }
   applyDomTranslations();
 
   return {

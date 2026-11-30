@@ -1,0 +1,250 @@
+{
+ "lang": "zh",
+ "sys": "Simplified Chinese",
+ "a": {
+  "hello": "你好！我是 Nguyễn Thanh 的 AI 助手。想了解项目、AI 工具，还是咨询定制软件？",
+  "badge": "预设回答",
+  "live": "Gemini 实时",
+  "saved": "密钥已保存在你的浏览器中。助手现在使用 Gemini 回答。",
+  "removed": "已从浏览器删除密钥。",
+  "note": "提示：",
+  "fallbackSuffix": "——已改用预设回答。",
+  "eAuth": "API 密钥无效或未获授权。",
+  "eList": "无法获取模型列表（HTTP ",
+  "eNone": "此密钥没有可用的 Gemini 文本模型。",
+  "eQuota": "该密钥的免费额度已用完——请几分钟后再试。",
+  "eDenied": "API 密钥无效或被拒绝。",
+  "eHttp": "Gemini 返回 HTTP ",
+  "eEmpty": "Gemini 没有返回内容——请换种方式提问。",
+  "fallback": "我负责介绍 Nguyễn Thanh 及其 AI 项目。可以试着问：“多智能体架构是如何运作的？”、“推荐优化工作流程的 AI 工具”或“如何承接定制软件？”。\n若想用 Gemini 自由提问，请展开下方“直接使用 Gemini”并粘贴你的 API 密钥。"
+ },
+ "kb": [
+  {
+   "id": "tools",
+   "keys": [
+    "cong cu ai",
+    "toi uu quy trinh",
+    "goi y cong cu",
+    "tool ai",
+    "nen dung ai nao",
+    "ai tools",
+    "optimise",
+    "optimize",
+    "工具"
+   ],
+   "answer": "按工作环节推荐：\n• **写作与调研：**一个强大的对话助手（ChatGPT/Claude/Gemini），再配合 NotebookLM 或 Perplexity 做带来源的检索。\n• **编程：**IDE 内的编程助手（Cursor、Copilot、Antigravity），加快编写与重构。\n• **图像与视频：**用 Midjourney / Runway 出创意，再用熟悉的工具润色。\n• **自动化：**用 n8n 或 Make 把重复步骤串成自动运行的流程。\n按需求筛选的排行榜见 /ai-hub.html#ranking"
+  },
+  {
+   "id": "agents",
+   "keys": [
+    "multi-agent",
+    "multi agent",
+    "da tac tu",
+    "kien truc",
+    "pipeline",
+    "hoat dong ra sao",
+    "多智能体",
+    "智能体",
+    "architecture"
+   ],
+   "answer": "我的多智能体系统在 3D 办公室里模拟一家小型软件公司：\n1. **分析（BA）**阅读需求并确定开发方向。\n2. **架构师与 UX/UI**搭建代码骨架和界面预览。\n3. **技术负责人 + Android/Windows/后端**按模块编写代码。\n4. **QA** 构建并测试。\n5. **验收关卡：**你查看真实界面——通过则由 Leader 汇总进代码室，未通过则智能体根据你的意见修改。\n详情：/projects.html#multi-agent — 试用：/mrt-soft-hub/"
+  },
+  {
+   "id": "custom",
+   "keys": [
+    "may do",
+    "nhan lam",
+    "thue",
+    "bao gia",
+    "chi phi",
+    "phat trien phan mem",
+    "lam phan mem",
+    "custom",
+    "quote",
+    "pricing",
+    "定制",
+    "承接",
+    "报价",
+    "价格"
+   ],
+   "answer": "Nguyễn Thanh 承接软件 / AI 助手 / 自动化定制：\n1. **需求对接**，明确目标。\n2. **界面原型**供你预览。\n3. **构建与测试**，在真机上验证。\n4. **交付与质保。**\n通过 Zalo 沟通并获取报价：{ZALO}"
+  },
+  {
+   "id": "contact",
+   "keys": [
+    "lien he",
+    "zalo",
+    "sdt",
+    "so dien thoai",
+    "email",
+    "contact",
+    "phone",
+    "联系",
+    "电话"
+   ],
+   "answer": "最快的方式是通过 Zalo {PHONE} 联系：{ZALO}"
+  },
+  {
+   "id": "voice",
+   "keys": [
+    "giong noi",
+    "voice",
+    "tro ly ao",
+    "desktop",
+    "screen",
+    "assistant",
+    "语音",
+    "助手",
+    "桌面"
+   ],
+   "answer": "桌面 AI 助手（VoiceAI Assistant Ultra）可用越南语语音控制 Windows，通过 Screen-Vision 观察屏幕自行操作，使用 Gemini，并带有离线的 CIT Voice 朗读。详情：/projects.html#desktop-ai"
+  },
+  {
+   "id": "projects",
+   "keys": [
+    "du an",
+    "san pham",
+    "projects",
+    "project",
+    "product",
+    "项目",
+    "产品"
+   ],
+   "answer": "三个核心项目：**Multi-Agent AI Pipeline**、**桌面 AI 助手（Screen-Vision 与语音）**，以及 **OriginOS + Android–PC 电池工具**。全部项目见 /projects.html"
+  }
+ ],
+ "h": {
+  "now": "刚刚",
+  "min": " 分钟前",
+  "hr": " 小时前",
+  "day": " 天前",
+  "live": "实时 · 更新于 ",
+  "snap": "快照 · 更新于 ",
+  "made": "创建于 ",
+  "none": "暂无数据。",
+  "fail": "无法加载列表——请刷新页面。",
+  "score": "参考评分 ",
+  "upd": "（更新 ",
+  "loc": "zh-CN",
+  "updEnd": "）"
+ },
+ "th": {
+  "Tùy chỉnh giao diện kính lỏng": "自定义液态玻璃外观",
+  "Tùy chỉnh kính": "玻璃设置",
+  "Tùy chỉnh kính lỏng": "液态玻璃设置",
+  "Mẫu nhanh": "快速预设",
+  "Mặc định": "默认",
+  "Kính trong": "通透玻璃",
+  "Kính mờ đậm": "磨砂玻璃",
+  "Tương phản cao": "高对比度",
+  "Chất liệu kính": "玻璃质感",
+  "Độ mờ": "模糊度",
+  "Độ đặc": "不透明度",
+  "Viền sáng": "边缘光",
+  "Bo góc": "圆角",
+  "Ánh sáng nền": "背景光晕",
+  "Màu nhấn": "强调色",
+  "Nền": "背景",
+  "Đêm xanh": "蓝夜",
+  "Tím than": "深紫",
+  "Đen thuần": "纯黑",
+  "Giảm chuyển động": "减少动态效果",
+  "Đặt lại": "重置",
+  "Tự lưu trên trình duyệt của bạn": "自动保存在你的浏览器中",
+  "Chọn màu riêng": "自选颜色",
+  "Đóng": "关闭",
+  "Xanh dương · Tím": "蓝 · 紫",
+  "Lục · Xanh ngọc": "绿 · 青",
+  "Cam · Hồng": "橙 · 粉",
+  "Hồng · Tím": "粉 · 紫",
+  "Vàng · Cam": "黄 · 橙",
+  "Đỏ · Cam": "红 · 橙",
+  "Kính quá trong và mờ ít — chữ có thể khó đọc. Tăng “Độ đặc” hoặc “Độ mờ”.": "玻璃过于通透且模糊不足——文字可能难以阅读。请调高“不透明度”或“模糊度”。"
+ },
+ "cats": {
+  "all": "全部",
+  "write": "写作与研究",
+  "code": "编程",
+  "image": "图像与设计",
+  "media": "视频与语音",
+  "auto": "自动化与智能体"
+ },
+ "note": "参考评分仅供参考，可能随每次更新而变化。",
+ "tools": {
+  "Gemini": {
+   "use": "多模态助手，深度整合 Google 生态，上下文窗口大。",
+   "pro": "擅长理解图片、视频和长文档，有免费额度和 API",
+   "con": "措辞有时偏冗长"
+  },
+  "Claude": {
+   "use": "写作、长文档分析与编程，语气自然。",
+   "pro": "行文连贯，处理代码和长文档表现好",
+   "con": "免费版使用次数有限"
+  },
+  "ChatGPT": {
+   "use": "通用助手，拥有 GPTs/插件生态，可生成图片并分析数据。",
+   "pro": "功能全面，附带功能多",
+   "con": "最佳功能在付费版中"
+  },
+  "NotebookLM": {
+   "use": "针对你自己的文档提问并附引用，可生成音频摘要。",
+   "pro": "回答紧扣你提供的资料",
+   "con": "仅适用于已上传的文档"
+  },
+  "Perplexity": {
+   "use": "带引用来源的网页检索，适合快速调研。",
+   "pro": "来源引用清晰",
+   "con": "深度分析不如对话式助手"
+  },
+  "Google Antigravity": {
+   "use": "内置 AI 智能体的 IDE，可自行规划、修改多个文件并执行命令。",
+   "pro": "可把长任务交给智能体并查看其工作过程",
+   "con": "接受修改前需仔细检查"
+  },
+  "Cursor": {
+   "use": "内置 AI、能理解整个代码库的编辑器。",
+   "pro": "多文件修改迅速，体验接近 VS Code",
+   "con": "重度使用时费用上升"
+  },
+  "GitHub Copilot": {
+   "use": "在 IDE 中提供代码建议并协助评审 Pull Request。",
+   "pro": "原生集成 GitHub 与主流 IDE",
+   "con": "不如新一代智能体主动"
+  },
+  "Midjourney": {
+   "use": "生成艺术风格图像，适合概念图与海报，审美水准高。",
+   "pro": "画面风格漂亮且统一",
+   "con": "对文字与版面的精确控制有限"
+  },
+  "Canva AI": {
+   "use": "借助内置 AI 工具快速设计海报、幻灯片与社交媒体图。",
+   "pro": "上手简单，模板丰富",
+   "con": "自由度不如专业设计软件"
+  },
+  "Runway": {
+   "use": "用 AI 生成和编辑视频，适合创意与短片。",
+   "pro": "AI 视频工具齐全",
+   "con": "反复试验时点数消耗快"
+  },
+  "ElevenLabs": {
+   "use": "高质量语音与声音克隆，支持多种语言。",
+   "pro": "声音自然，可调选项多",
+   "con": "免费版有字符数限制"
+  },
+  "CIT Voice Studio": {
+   "use": "将文字转为自然的越南语语音，可在本机离线运行。",
+   "pro": "免费、保护隐私、越南语声音多",
+   "con": "需要配置尚可的电脑"
+  },
+  "n8n": {
+   "use": "把应用与 AI 串联成自动化工作流，可自行托管。",
+   "pro": "灵活、可自托管、集成丰富",
+   "con": "需要一定技术基础"
+  },
+  "Make": {
+   "use": "通过拖拽搭建自动化，内置大量现成连接器。",
+   "pro": "界面直观",
+   "con": "费用随操作次数增加"
+  }
+ }
+}

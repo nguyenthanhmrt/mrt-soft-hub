@@ -1,0 +1,244 @@
+{
+ "lang": "fr",
+ "sys": "French",
+ "a": {
+  "hello": "Bonjour ! Je suis l'assistant IA de Nguyễn Thanh. Souhaitez-vous découvrir les projets, les outils IA, ou demander un logiciel sur mesure ?",
+  "badge": "Réponses prédéfinies",
+  "live": "Gemini en direct",
+  "saved": "Clé enregistrée dans votre navigateur. L'assistant répond désormais avec Gemini.",
+  "removed": "Clé supprimée de votre navigateur.",
+  "note": "Remarque : ",
+  "fallbackSuffix": " — utilisation des réponses prédéfinies à la place.",
+  "eAuth": "La clé API est invalide ou non autorisée.",
+  "eList": "Impossible de récupérer la liste des modèles (HTTP ",
+  "eNone": "Cette clé ne donne accès à aucun modèle de texte Gemini utilisable.",
+  "eQuota": "Le quota gratuit de cette clé est épuisé — réessayez dans quelques minutes.",
+  "eDenied": "La clé API est invalide ou a été refusée.",
+  "eHttp": "Gemini a renvoyé le code HTTP ",
+  "eEmpty": "Gemini n'a renvoyé aucun contenu — veuillez reformuler.",
+  "fallback": "Je présente Nguyễn Thanh et ses projets IA. Essayez de demander : « Comment fonctionne l'architecture Multi-Agent ? », « Suggère-moi des outils IA pour mon flux de travail » ou « Comment fonctionne le logiciel sur mesure ? ».\nPour poser vos questions librement avec Gemini, ouvrez « Utiliser Gemini directement » ci-dessous et collez votre clé API."
+ },
+ "kb": [
+  {
+   "id": "tools",
+   "keys": [
+    "outils ia",
+    "outil ia",
+    "optimiser flux de travail",
+    "optimiser mon workflow",
+    "suggérer des outils",
+    "quelle ia utiliser",
+    "intelligence artificielle",
+    "automatisation",
+    "productivité"
+   ],
+   "answer": "Voici comment je choisirais selon la tâche :\n• **Rédaction & recherche :** un bon assistant conversationnel (ChatGPT/Claude/Gemini) plus NotebookLM ou Perplexity pour des réponses sourcées.\n• **Code :** un assistant de programmation intégré à l'IDE (Cursor, Copilot, Antigravity) pour rédiger et refactoriser rapidement.\n• **Images & vidéo :** Midjourney / Runway pour les idées, puis finitions avec des outils habituels.\n• **Automatisation :** n8n ou Make pour enchaîner les étapes répétitives dans un flux qui tourne tout seul.\nConsultez le classement filtrable : /ai-hub.html#ranking"
+  },
+  {
+   "id": "agents",
+   "keys": [
+    "multi-agent",
+    "multi agent",
+    "multi-agents",
+    "architecture",
+    "pipeline",
+    "agents ia",
+    "comment ça marche",
+    "fonctionnement",
+    "agent"
+   ],
+   "answer": "Mon système Multi-Agent simule une petite entreprise de logiciels dans un bureau 3D :\n1. **Analyse (BA)** lit la demande et définit l'orientation technique.\n2. **Architecte & UX/UI** créent le squelette du code et une maquette d'interface.\n3. **Tech Lead + Android/Windows/Backend** écrivent le code module par module.\n4. **QA** compile et teste.\n5. **Étape de validation :** vous examinez l'interface réelle — si elle est validée, le Leader la consolide dans la salle du code ; sinon, les agents corrigent selon vos retours.\nDétails : /projects.html#multi-agent — essayez-le : /mrt-soft-hub/"
+  },
+  {
+   "id": "custom",
+   "keys": [
+    "sur mesure",
+    "logiciel sur mesure",
+    "développement logiciel",
+    "développer un logiciel",
+    "devis",
+    "tarif",
+    "prix",
+    "coût",
+    "commande",
+    "freelance"
+   ],
+   "answer": "Nguyễn Thanh réalise des logiciels / assistants IA / automatisations sur mesure :\n1. **Cadrage** des besoins et des objectifs.\n2. **Prototype d'interface** à examiner.\n3. **Développement & tests** sur de vrais appareils.\n4. **Livraison & garantie.**\nÉcrivez sur Zalo pour échanger et obtenir un devis : {ZALO}"
+  },
+  {
+   "id": "contact",
+   "keys": [
+    "contact",
+    "contacter",
+    "zalo",
+    "téléphone",
+    "numéro",
+    "email",
+    "e-mail",
+    "joindre"
+   ],
+   "answer": "Le plus rapide est Zalo {PHONE} : {ZALO}"
+  },
+  {
+   "id": "voice",
+   "keys": [
+    "voix",
+    "assistant vocal",
+    "commande vocale",
+    "assistant de bureau",
+    "bureau",
+    "écran",
+    "windows",
+    "assistant"
+   ],
+   "answer": "L'assistant IA de bureau (VoiceAI Assistant Ultra) pilote Windows par la voix en vietnamien, regarde l'écran (Screen-Vision) pour agir de façon autonome, utilise Gemini et dispose d'un lecteur vocal hors ligne CIT. Détails : /projects.html#desktop-ai"
+  },
+  {
+   "id": "projects",
+   "keys": [
+    "projets",
+    "projet",
+    "produits",
+    "produit",
+    "réalisations",
+    "portfolio",
+    "applications"
+   ],
+   "answer": "Trois projets phares : le **pipeline IA Multi-Agent**, l'**assistant IA de bureau (Screen-Vision & voix)** et les **utilitaires OriginOS + batterie Android–PC**. Tout voir sur /projects.html"
+  }
+ ],
+ "h": {
+  "now": "à l'instant",
+  "min": " min",
+  "hr": " h",
+  "day": " j",
+  "live": "En direct · mis à jour ",
+  "snap": "Instantané · mis à jour ",
+  "made": "créé ",
+  "none": "Aucune donnée pour le moment.",
+  "fail": "Impossible de charger la liste — veuillez recharger la page.",
+  "score": "Note de référence ",
+  "upd": " (mis à jour ",
+  "loc": "fr-FR",
+  "updEnd": ")"
+ },
+ "th": {
+  "Tùy chỉnh giao diện kính lỏng": "Personnaliser l'aspect verre liquide",
+  "Tùy chỉnh kính": "Réglages du verre",
+  "Tùy chỉnh kính lỏng": "Réglages du verre liquide",
+  "Mẫu nhanh": "Préréglages rapides",
+  "Mặc định": "Par défaut",
+  "Kính trong": "Verre transparent",
+  "Kính mờ đậm": "Verre dépoli",
+  "Tương phản cao": "Contraste élevé",
+  "Chất liệu kính": "Matière du verre",
+  "Độ mờ": "Flou",
+  "Độ đặc": "Opacité",
+  "Viền sáng": "Bord lumineux",
+  "Bo góc": "Arrondi des angles",
+  "Ánh sáng nền": "Lueur d'arrière-plan",
+  "Màu nhấn": "Couleur d'accent",
+  "Nền": "Arrière-plan",
+  "Đêm xanh": "Nuit bleue",
+  "Tím than": "Violet profond",
+  "Đen thuần": "Noir pur",
+  "Giảm chuyển động": "Réduire les animations",
+  "Đặt lại": "Réinitialiser",
+  "Tự lưu trên trình duyệt của bạn": "Enregistré automatiquement dans votre navigateur",
+  "Chọn màu riêng": "Choisir votre propre couleur",
+  "Đóng": "Fermer",
+  "Xanh dương · Tím": "Bleu · Violet",
+  "Lục · Xanh ngọc": "Vert · Turquoise",
+  "Cam · Hồng": "Orange · Rose",
+  "Hồng · Tím": "Rose · Violet",
+  "Vàng · Cam": "Jaune · Orange",
+  "Đỏ · Cam": "Rouge · Orange",
+  "Kính quá trong và mờ ít — chữ có thể khó đọc. Tăng “Độ đặc” hoặc “Độ mờ”.": "Le verre est très transparent avec peu de flou — le texte peut être difficile à lire. Augmentez « Opacité » ou « Flou »."
+ },
+ "cats": {
+  "all": "Tous",
+  "write": "Rédaction & recherche",
+  "code": "Code",
+  "image": "Images & design",
+  "media": "Vidéo & voix",
+  "auto": "Automatisation & agents"
+ },
+ "note": "Les notes de référence sont indicatives et peuvent évoluer à chaque mise à jour.",
+ "tools": {
+  "Gemini": {
+   "use": "Assistant multimodal, profondément intégré à l'écosystème Google, avec une grande fenêtre de contexte.",
+   "pro": "Excellent avec les images, la vidéo et les longs documents ; offre gratuite et API",
+   "con": "Les formulations peuvent parfois être verbeuses"
+  },
+  "Claude": {
+   "use": "Rédaction, analyse de longs documents et programmation, avec un ton naturel.",
+   "pro": "Rédaction cohérente ; très efficace avec le code et les longs documents",
+   "con": "Limites d'utilisation sur l'offre gratuite"
+  },
+  "ChatGPT": {
+   "use": "Assistant généraliste avec un écosystème de GPTs/plugins, génération d'images et analyse de données.",
+   "pro": "Polyvalent, de nombreuses fonctions incluses",
+   "con": "Les meilleures fonctions sont réservées aux offres payantes"
+  },
+  "NotebookLM": {
+   "use": "Posez des questions sur vos propres documents avec citations ; peut créer des résumés audio.",
+   "pro": "Les réponses restent proches des sources que vous fournissez",
+   "con": "Ne fonctionne que sur les documents que vous avez importés"
+  },
+  "Perplexity": {
+   "use": "Recherche web avec sources citées, idéale pour une exploration rapide.",
+   "pro": "Références de sources claires",
+   "con": "Analyse approfondie moins poussée que les assistants conversationnels"
+  },
+  "Google Antigravity": {
+   "use": "Un IDE doté d'un agent IA qui planifie, modifie plusieurs fichiers et exécute des commandes de façon autonome.",
+   "pro": "Confiez de longues tâches à un agent et suivez son déroulement",
+   "con": "Relisez attentivement les modifications avant de les accepter"
+  },
+  "Cursor": {
+   "use": "Un éditeur de code avec IA intégrée qui comprend l'ensemble du dépôt.",
+   "pro": "Modifications rapides sur plusieurs fichiers, expérience proche de VS Code",
+   "con": "Les coûts augmentent en cas d'usage intensif"
+  },
+  "GitHub Copilot": {
+   "use": "Suggestions de code en ligne dans votre IDE et revue de pull requests.",
+   "pro": "Intégré à GitHub et aux IDE populaires",
+   "con": "Moins proactif que les agents plus récents"
+  },
+  "Midjourney": {
+   "use": "Génération d'images artistiques pour concepts et affiches, d'une grande qualité esthétique.",
+   "pro": "Style d'image beau et cohérent",
+   "con": "Contrôle limité sur le texte et la mise en page exacts"
+  },
+  "Canva AI": {
+   "use": "Créez rapidement affiches, présentations et publications pour les réseaux sociaux grâce aux outils IA intégrés.",
+   "pro": "Facile à utiliser, nombreux modèles",
+   "con": "Moins de liberté qu'un logiciel de design professionnel"
+  },
+  "Runway": {
+   "use": "Création et montage vidéo par IA ; adapté aux idées et aux courts clips.",
+   "pro": "Une panoplie complète d'outils vidéo IA",
+   "con": "Les crédits partent vite quand on expérimente"
+  },
+  "ElevenLabs": {
+   "use": "Voix de haute qualité et clonage vocal dans de nombreuses langues.",
+   "pro": "Voix naturelles, nombreux réglages",
+   "con": "Limites de caractères sur l'offre gratuite"
+  },
+  "CIT Voice Studio": {
+   "use": "Transforme du texte en parole vietnamienne naturelle, fonctionnant hors ligne sur votre machine.",
+   "pro": "Gratuit, privé, nombreuses voix vietnamiennes",
+   "con": "Nécessite un PC raisonnablement puissant"
+  },
+  "n8n": {
+   "use": "Connectez applications et IA dans des flux automatisés ; auto-hébergeable.",
+   "pro": "Flexible, auto-hébergeable, nombreuses intégrations",
+   "con": "Demande quelques connaissances techniques"
+  },
+  "Make": {
+   "use": "Créez des automatisations par glisser-déposer avec de nombreux connecteurs prêts à l'emploi.",
+   "pro": "Interface intuitive",
+   "con": "Le coût augmente avec le nombre d'opérations"
+  }
+ }
+}

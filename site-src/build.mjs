@@ -5,10 +5,15 @@ import path from 'node:path';
 
 const OUT = path.resolve(process.cwd(), 'site-mrt');
 const ORIGIN = 'https://nguyenthanhazt.tech';
-const LANGS = ['vi', 'en', 'zh'];
-const HTML_LANG = { vi: 'vi', en: 'en', zh: 'zh-CN' };
-const OG_LOCALE = { vi: 'vi_VN', en: 'en_US', zh: 'zh_CN' };
-const LABEL = { vi: 'VI', en: 'EN', zh: '中文' };
+const LANGS = ['vi', 'en', 'zh', 'ja', 'ko', 'th', 'id', 'fr', 'de', 'es'];
+const HTML_LANG = { vi: 'vi', en: 'en', zh: 'zh-CN', ja: 'ja', ko: 'ko', th: 'th', id: 'id', fr: 'fr', de: 'de', es: 'es' };
+const OG_LOCALE = { vi: 'vi_VN', en: 'en_US', zh: 'zh_CN', ja: 'ja_JP', ko: 'ko_KR', th: 'th_TH', id: 'id_ID', fr: 'fr_FR', de: 'de_DE', es: 'es_ES' };
+const LABEL = { vi: 'Tiếng Việt', en: 'English', zh: '中文', ja: '日本語', ko: '한국어', th: 'ไทย', id: 'Bahasa Indonesia', fr: 'Français', de: 'Deutsch', es: 'Español' };
+const SHORT = { vi: 'VI', en: 'EN', zh: '中文', ja: '日本語', ko: '한국어', th: 'ไทย', id: 'ID', fr: 'FR', de: 'DE', es: 'ES' };
+const BUILTIN = ['vi', 'en', 'zh'];
+const REC = process.env.RECORD === '1';
+const RECORDED = new Set();
+const loadJson = (f) => { try { return JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'site-src/i18n', f), 'utf8')); } catch { return null; } };
 
 /* ---------- biểu tượng & minh họa SVG ---------- */
 const P = {
@@ -40,7 +45,11 @@ const svgCreative = `<svg viewBox="0 0 320 200" role="img" aria-label="Content">
 const PAGES = ['index.html', 'projects.html', 'ai-hub.html', 'about.html'];
 
 function build(lang) {
-  const t = (vi, en, zh) => (lang === 'vi' ? vi : lang === 'en' ? en : zh);
+  const DICT = BUILTIN.includes(lang) ? null : (loadJson(lang + '.pages.json') || {});
+  const t = (vi, en, zh) => {
+    if (REC && lang === 'en') RECORDED.add(en);
+    return lang === 'vi' ? vi : lang === 'en' ? en : lang === 'zh' ? zh : (DICT[en] ?? en);
+  };
   const R = lang === 'vi' ? '' : '../';          // tiền tố tới thư mục gốc của site
   const A = `${R}assets/site/`;
   const dir = lang === 'vi' ? OUT : path.join(OUT, lang);
@@ -54,7 +63,7 @@ function build(lang) {
     ['about.html', t('Về Nguyễn Thanh', 'About Nguyễn Thanh', '关于 Nguyễn Thanh'), 'about'],
   ];
   const chatLabel = t('Chat với Trợ lý AI', 'Chat with AI Assistant', '与 AI 助手聊天');
-  const langSwitch = (file) => `<div class="lang" role="group" aria-label="Language">${ico('globe')}${LANGS.map((l) => `<a href="${langHref(l, file)}" hreflang="${HTML_LANG[l]}" lang="${HTML_LANG[l]}"${l === lang ? ' aria-current="true"' : ''}>${LABEL[l]}</a>`).join('')}</div>`;
+  const langSwitch = (file) => `<details class="lang"><summary aria-label="Language">${ico('globe')}<span>${SHORT[lang]}</span></summary><div class="lang-list" role="group" aria-label="Language">${LANGS.map((l) => `<a href="${langHref(l, file)}" hreflang="${HTML_LANG[l]}" lang="${HTML_LANG[l]}"${l === lang ? ' aria-current="true"' : ''}>${LABEL[l]}</a>`).join('')}</div></details>`;
 
   const header = (active, file) => `<header class="hdr"><div class="wrap"><div class="bar glass">
 <a class="brand" href="index.html" aria-label="Nguyễn Thanh"><i>NT</i><span>Nguyễn Thanh<small>${t('Giải pháp IT & AI', 'IT & AI Solutions', 'IT 与 AI 解决方案')} · MRT SYSTEM</small></span></a>
@@ -74,7 +83,7 @@ function build(lang) {
   const badge = t('Trả lời có sẵn', 'Preset answers', '预设回答');
 
   const drawer = `<aside id="chat-drawer" class="drawer glass" aria-label="${chatLabel}"><div class="dh"><b>${ico('chat')} ${t('Trợ lý AI của Nguyễn Thanh', "Nguyễn Thanh's AI Assistant", 'Nguyễn Thanh 的 AI 助手')}</b><span class="badge" data-mode>${badge}</span><button class="x" aria-label="${t('Đóng', 'Close', '关闭')}">${ico('close')}</button></div>
-<div class="suggest" style="margin:6px 0 10px"><button class="sg" type="button" data-q="${q1}">${t('Công cụ AI cho quy trình', 'AI tools for workflow', '流程 AI 工具')}</button><button class="sg" type="button" data-q="${q2}">${t('Multi-Agent hoạt động ra sao?', 'How Multi-Agent works', '多智能体如何运作')}</button></div>
+<div class="suggest" style="margin:6px 0 10px"><button class="sg" type="button" data-intent="tools" data-q="${q1}">${t('Công cụ AI cho quy trình', 'AI tools for workflow', '流程 AI 工具')}</button><button class="sg" type="button" data-intent="agents" data-q="${q2}">${t('Multi-Agent hoạt động ra sao?', 'How Multi-Agent works', '多智能体如何运作')}</button></div>
 ${chatBody()}<p class="keybox" style="margin-top:8px">${t('Muốn trao đổi trực tiếp?', 'Prefer to talk directly?', '想直接沟通？')} <a href="https://zalo.me/0918499779" data-contact="zalo" target="_blank" rel="noopener" style="color:var(--a);text-decoration:underline">${t('Nhắn Zalo ngay', 'Message on Zalo', '通过 Zalo 联系')}</a></p></aside>`;
 
   const ctaCard = `<section class="rv"><div class="wrap"><div class="cta-card glass"><h2>${t('Cần phần mềm hoặc trợ lý AI làm theo yêu cầu?', 'Need custom software or an AI assistant?', '需要定制软件或 AI 助手？')}</h2>
@@ -90,7 +99,7 @@ ${chatBody()}<p class="keybox" style="margin-top:8px">${t('Muốn trao đổi tr
 <html lang="${HTML_LANG[lang]}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${title}</title><meta name="description" content="${desc}"><meta name="theme-color" content="#060a14"><link rel="canonical" href="${url(lang)}">${alts}
 <meta property="og:type" content="website"><meta property="og:locale" content="${OG_LOCALE[lang]}"><meta property="og:site_name" content="Nguyễn Thanh · MRT SYSTEM"><meta property="og:title" content="${title}"><meta property="og:description" content="${desc}"><meta property="og:url" content="${url(lang)}"><meta property="og:image" content="${ORIGIN}/assets/site/img/avatar.jpg">
-<meta name="twitter:card" content="summary"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"><link rel="stylesheet" href="${A}css/site.css"><script src="${A}js/theme.js"></script>${jsonld}</head>
+<meta name="twitter:card" content="summary"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"><link rel="stylesheet" href="${A}css/site.css"><script src="${A}i18n/${lang}.js"></script><script src="${A}js/theme.js"></script>${jsonld}</head>
 <body>${header(active, file)}<main id="main">${body}</main>${footer}${drawer}<noscript><p class="noscript-note">${t('Trang hoạt động đầy đủ khi bật JavaScript.', 'This page works best with JavaScript enabled.', '开启 JavaScript 后页面功能更完整。')}</p></noscript>
 <script src="${A}js/config.js"></script><script src="${A}js/site.js" defer></script><script src="${A}js/assistant.js" defer></script>${scripts.map((s) => `<script src="${A}js/${s}.js" defer></script>`).join('')}
 </body></html>`;
@@ -120,14 +129,14 @@ ${chatBody()}<p class="keybox" style="margin-top:8px">${t('Muốn trao đổi tr
 
 <section id="featured"><div class="wrap"><div class="sec-head rv"><div><span class="eyebrow">${t('Dự án mũi nhọn', 'Flagship projects', '核心项目')}</span><h2 class="h2">${t('3 sản phẩm tiêu biểu', '3 signature products', '3 款代表产品')}</h2><p class="lead">${t('Mỗi sản phẩm giải một bài toán cụ thể — xem chi tiết hoặc dùng thử ngay.', 'Each product solves one concrete problem — see details or try it now.', '每款产品解决一个具体问题——查看详情或立即试用。')}</p></div><a class="btn sm" href="projects.html">${t('Xem tất cả dự án', 'All projects', '全部项目')}</a></div>
 <div class="bento">
-${flagship('b1', 'multi-agent', 'Multi-Agent AI Pipeline', t('Văn phòng 3D với nhiều AI Agent phân tích, thiết kế, viết code và QA — bạn nghiệm thu giao diện thật rồi mới bàn giao.', 'A 3D office where AI agents analyse, design, code and test — you approve the real UI before delivery.', '3D 虚拟办公室里，多个 AI 智能体分工分析、设计、编码与测试——你先验收真实界面再交付。'), svgAgents, [t('19 AI Agent', '19 AI agents', '19 个 AI 智能体'), 'Three.js', 'Windows · Android · Web', 'Gemini'], `<a class="btn primary sm" href="projects.html#multi-agent">${seeMore}</a><a class="btn sm" href="${R}mrt-soft-hub/">${tryDemo}</a>`)}
+${flagship('b1', 'multi-agent', 'Multi-Agent AI Pipeline', t('Văn phòng 3D với nhiều AI Agent phân tích, thiết kế, viết code và QA — bạn nghiệm thu giao diện thật rồi mới bàn giao.', 'A 3D office where AI agents analyse, design, code and test — you approve the real UI before delivery.', '3D 虚拟办公室里，多个 AI 智能体分工分析、设计、编码与测试——你先验收真实界面再交付。'), svgAgents, [t('19 AI Agent', '19 AI agents', '19 个 AI 智能体'), 'Three.js', 'Windows · Android · Web', 'Gemini'], `<a class="btn primary sm" href="projects.html#multi-agent">${seeMore}</a><a class="btn sm" href="${R}mrt-soft-hub/?lang=${lang}">${tryDemo}</a>`)}
 ${flagship('b2', 'desktop-ai', t('Trợ lý AI Desktop', 'Desktop AI Assistant', '桌面 AI 助手'), t('Ra lệnh bằng tiếng Việt, AI nhìn màn hình và tự thao tác trên Windows.', 'Give voice commands in Vietnamese; the AI sees your screen and operates Windows for you.', '用越南语下达语音指令，AI 看着屏幕自动操作 Windows。'), svgVoice, ['Screen-Vision', t('Giọng nói', 'Voice', '语音'), 'Tauri'], `<a class="btn primary sm" href="projects.html#desktop-ai">${seeMore}</a>`)}
 ${flagship('b3', 'originos', t('OriginOS & Pin Android–PC', 'OriginOS & Android–PC Battery', 'OriginOS 与 Android–PC 电池工具'), t('Cầu nối Đảo nguyên tử và công cụ quản lý pin giữa điện thoại với máy tính.', 'A bridge for OriginOS Atomic Island and a battery manager between phone and computer.', 'OriginOS 原子岛桥接，以及手机与电脑之间的电池管理工具。'), svgBridge, ['OriginOS', 'Android', 'PC'], `<a class="btn primary sm" href="projects.html#originos">${seeMore}</a>`)}
 </div></div></section>
 
 <section id="ask"><div class="wrap rv"><div class="ai-bar glass" id="ai-bar">
 <div class="ai-top"><div><span class="eyebrow">${t('Trải nghiệm AI trực tiếp', 'Live AI experience', 'AI 实时体验')}</span><h2 class="h2" style="margin-top:8px">${t('Hỏi thẳng Trợ lý AI của Nguyễn Thanh', "Ask Nguyễn Thanh's AI assistant directly", '直接向 Nguyễn Thanh 的 AI 助手提问')}</h2><p class="lead" style="font-size:15px">${t('Bấm một gợi ý bên dưới hoặc tự đặt câu hỏi. Dán key Gemini của bạn để trò chuyện tự do.', 'Tap a suggestion below or ask your own question. Paste your Gemini key to chat freely.', '点击下方建议或自行提问。粘贴你的 Gemini 密钥即可自由对话。')}</p></div><span class="badge" data-mode>${badge}</span></div>
-<div class="suggest"><button class="sg" type="button" data-q="${q1}">${ico('bulb')} ${t('Gợi ý công cụ AI tối ưu quy trình', 'AI tools to optimise workflow', '优化流程的 AI 工具')}</button><button class="sg" type="button" data-q="${q2}">${ico('agents')} ${q2}</button><button class="sg" type="button" data-q="${q3}">${ico('wrench')} ${t('Nhận làm phần mềm may đo thế nào?', 'How custom software works', '定制软件流程')}</button></div>
+<div class="suggest"><button class="sg" type="button" data-intent="tools" data-q="${q1}">${ico('bulb')} ${t('Gợi ý công cụ AI tối ưu quy trình', 'AI tools to optimise workflow', '优化流程的 AI 工具')}</button><button class="sg" type="button" data-intent="agents" data-q="${q2}">${ico('agents')} ${q2}</button><button class="sg" type="button" data-intent="custom" data-q="${q3}">${ico('wrench')} ${t('Nhận làm phần mềm may đo thế nào?', 'How custom software works', '定制软件流程')}</button></div>
 ${chatBody()}</div></div></section>
 
 <section id="hub" data-lazy-script="${A}js/hub.js"><div class="wrap"><div class="sec-head rv"><div><span class="eyebrow">AI Tech Hub</span><h2 class="h2">${t('Cập nhật mỗi ngày', 'Updated daily', '每日更新')}</h2><p class="lead">${t('Công cụ AI đáng thử và những gì đang nổi trên GitHub & tin AI.', 'AI tools worth trying and what is trending on GitHub and in AI news.', '值得尝试的 AI 工具，以及 GitHub 与 AI 新闻中的热门内容。')}</p></div><span data-feed-stamp class="stamp"></span></div>
@@ -162,7 +171,7 @@ ${proj({ id: 'creative-tools', title: t('Tự động hóa sáng tạo nội dun
 <div class="group" id="agents-group"><h2 class="rv">${ico('agents')} ${t('Kiến trúc Đa tác tử (Multi-Agent)', 'Multi-Agent Architecture', '多智能体（Multi-Agent）架构')}</h2><div class="proj-list">
 ${proj({ id: 'multi-agent', title: 'Multi-Agent AI Pipeline — MRT SOFT HUB', viz: svgAgents, status: t('Có demo trực tuyến', 'Live demo available', '提供在线演示'), tags: [t('19 AI Agent', '19 AI agents', '19 个 AI 智能体'), 'Three.js', 'Gemini', 'CIT Voice'], lead: t('Văn phòng ảo 3D, nơi các AI Agent phối hợp biên dịch ứng dụng đa nền tảng từ một yêu cầu.', 'A virtual 3D office where AI agents cooperate to build a cross-platform app from a single request.', '3D 虚拟办公室，多个 AI 智能体协作，将一个需求构建为跨平台应用。'),
     points: [t('<b>Quy trình có cổng nghiệm thu:</b> phân tích → dựng giao diện → build → bạn duyệt hoặc góp ý để agent sửa lại.', '<b>A pipeline with an approval gate:</b> analyse → build the UI → compile → you approve or give feedback and the agents revise.', '<b>带验收关卡的流程：</b>分析 → 搭建界面 → 编译 → 由你验收或提出意见，智能体据此修改。'), t('<b>Xưởng Thật</b> sinh mã nguồn thật cho Windows, Android, Web và giao diện xem trước tương tác.', '<b>The Real Factory</b> generates real source code for Windows, Android and Web, plus an interactive UI preview.', '<b>“真实工坊”</b>为 Windows、Android、Web 生成真实源代码，并提供可交互的界面预览。'), t('<b>Studio thiết kế</b> có prompt chỉnh sửa theo thời gian thực; mỗi agent có prompt và giọng báo cáo riêng.', '<b>Design Studio</b> lets you edit by prompt in real time; each agent has its own prompt and report voice.', '<b>设计工作室</b>支持实时提示词修改；每个智能体都有自己的提示词和汇报声音。'), t('Ra lệnh bằng giọng nói, tích hợp Gemini. Bản web chạy phần phân tích/giao diện/mã nguồn; build .EXE/.APK cần chạy trên máy.', 'Voice commands and Gemini integration. The web version runs analysis, UI and source code; building .EXE/.APK needs the app running on your PC.', '支持语音指令并集成 Gemini。网页版可运行分析、界面和源代码；构建 .EXE/.APK 需要在你的电脑上运行。')],
-    links: `<a class="btn primary sm" href="${R}mrt-soft-hub/">${tryDemo}</a><a class="btn sm" href="https://github.com/nguyenthanhmrt/mrt-soft-hub" target="_blank" rel="noopener">GitHub</a><a class="btn sm" href="${R}agent-office/">${t('Phiên bản Agent Office', 'Agent Office version', 'Agent Office 版本')}</a><a class="btn sm" href="${R}pb3dauto/">${t('Phòng Kỹ thuật 3D', '3D Engineering Room', '3D 工程室')}</a>` })}
+    links: `<a class="btn primary sm" href="${R}mrt-soft-hub/?lang=${lang}">${tryDemo}</a><a class="btn sm" href="https://github.com/nguyenthanhmrt/mrt-soft-hub" target="_blank" rel="noopener">GitHub</a><a class="btn sm" href="${R}agent-office/">${t('Phiên bản Agent Office', 'Agent Office version', 'Agent Office 版本')}</a><a class="btn sm" href="${R}pb3dauto/">${t('Phòng Kỹ thuật 3D', '3D Engineering Room', '3D 工程室')}</a>` })}
 </div></div>
 
 <div class="group" id="mobile-group"><h2 class="rv">${ico('phone')} ${t('Tiện ích Mobile & Hệ sinh thái', 'Mobile Utilities & Ecosystem', '移动工具与生态')}</h2><div class="proj-list">
@@ -210,6 +219,17 @@ ${proj({ id: 'battery-bridge', title: t('Công cụ quản lý pin Android–PC'
 }
 
 LANGS.forEach(build);
+if (REC) fs.writeFileSync(path.resolve(process.cwd(), 'site-src/i18n/source.pages.en.json'), JSON.stringify(Object.fromEntries([...RECORDED].map((k) => [k, k])), null, 1));
+fs.mkdirSync(path.join(OUT, 'assets/site/i18n'), { recursive: true });
+for (const l of LANGS) {
+  let j = loadJson(l + '.js.json');
+  if (!j) { j = loadJson('en.js.json'); console.warn('! thiếu ' + l + '.js.json — dùng bản English'); }
+  if (!BUILTIN.includes(l)) { // hợp nhất từ khóa tra cứu: từ khóa của ngôn ngữ này + toàn bộ từ khóa gốc (vi/en/zh)
+    const base = loadJson('en.js.json');
+    j.kb = j.kb.map((e) => ({ ...e, keys: [...new Set([...(e.keys || []), ...((base.kb.find((x) => x.id === e.id) || {}).keys || [])])] }));
+  }
+  fs.writeFileSync(path.join(OUT, 'assets/site/i18n', l + '.js'), 'window.NT_I18N=' + JSON.stringify(j) + ';\n');
+}
 
 const urls = [];
 for (const l of LANGS) for (const f of PAGES) urls.push(`${ORIGIN}/${l === 'vi' ? '' : l + '/'}${f === 'index.html' ? '' : f}`);

@@ -1,0 +1,187 @@
+{
+ "lang": "id",
+ "sys": "Indonesian",
+ "a": {
+  "hello": "Halo! Saya asisten AI Nguyễn Thanh. Mau tahu tentang proyek, alat AI, atau memesan perangkat lunak khusus?",
+  "badge": "Jawaban preset",
+  "live": "Gemini langsung",
+  "saved": "Key tersimpan di browser Anda. Asisten kini menjawab dengan Gemini.",
+  "removed": "Key dihapus dari browser Anda.",
+  "note": "Catatan: ",
+  "fallbackSuffix": " — beralih ke jawaban preset.",
+  "eAuth": "API key tidak valid atau tidak berwenang.",
+  "eList": "Gagal mengambil daftar model (HTTP ",
+  "eNone": "Key ini tidak memiliki model teks Gemini yang bisa dipakai.",
+  "eQuota": "Kuota gratis key ini sudah habis — coba lagi dalam beberapa menit.",
+  "eDenied": "API key tidak valid atau ditolak.",
+  "eHttp": "Gemini mengembalikan HTTP ",
+  "eEmpty": "Gemini tidak mengembalikan konten — coba ulangi dengan kalimat lain.",
+  "fallback": "Saya memperkenalkan Nguyễn Thanh dan proyek-proyek AI-nya. Coba tanyakan: “Bagaimana cara kerja arsitektur Multi-Agent?”, “Rekomendasikan alat AI untuk alur kerja saya”, atau “Bagaimana cara kerja perangkat lunak khusus?”.\nUntuk bertanya bebas dengan Gemini, buka “Gunakan Gemini langsung” di bawah dan tempel API key Anda."
+ },
+ "kb": [
+  {
+   "id": "tools",
+   "keys": ["alat ai", "tool ai", "optimalkan alur kerja", "rekomendasi alat", "saran alat ai", "ai apa yang bagus", "ai tools", "optimize", "workflow"],
+   "answer": "Begini cara saya memilih berdasarkan tugas:\n• **Menulis & riset:** asisten chat yang kuat (ChatGPT/Claude/Gemini) plus NotebookLM atau Perplexity untuk jawaban bersumber.\n• **Coding:** asisten coding di dalam IDE (Cursor, Copilot, Antigravity) untuk menyusun draf dan refactoring dengan cepat.\n• **Gambar & video:** Midjourney / Runway untuk ide, lalu poles dengan alat yang sudah familiar.\n• **Otomatisasi:** n8n atau Make untuk merangkai langkah berulang menjadi alur kerja yang berjalan sendiri.\nLihat peringkat yang bisa difilter di /ai-hub.html#ranking"
+  },
+  {
+   "id": "agents",
+   "keys": ["multi-agent", "multi agent", "banyak agen", "arsitektur", "pipeline", "cara kerja", "bagaimana cara kerja", "agen ai", "architecture"],
+   "answer": "Sistem Multi-Agent saya mensimulasikan perusahaan perangkat lunak kecil di dalam kantor 3D:\n1. **Analisis (BA)** membaca permintaan dan menentukan arah pemrograman.\n2. **Architect & UX/UI** membuat kerangka kode dan pratinjau UI.\n3. **Tech Lead + Android/Windows/Backend** menulis kode modul demi modul.\n4. **QA** membangun dan menguji.\n5. **Gerbang persetujuan:** Anda meninjau UI sebenarnya — jika lolos, Leader menggabungkannya ke Code Room; jika tidak, para agen merevisi berdasarkan masukan Anda.\nDetail: /projects.html#multi-agent — coba langsung: /mrt-soft-hub/"
+  },
+  {
+   "id": "custom",
+   "keys": ["terima pesanan", "pesan software", "sewa", "harga", "biaya", "penawaran", "kembangkan aplikasi", "buat aplikasi", "perangkat lunak khusus", "custom", "quote", "pricing"],
+   "answer": "Nguyễn Thanh membuat perangkat lunak khusus / asisten AI / otomatisasi:\n1. **Penerimaan** kebutuhan dan tujuan.\n2. **Prototipe UI** untuk Anda tinjau.\n3. **Pembuatan & pengujian** di perangkat nyata.\n4. **Serah terima & garansi.**\nKirim pesan di Zalo untuk berdiskusi dan meminta penawaran: {ZALO}"
+  },
+  {
+   "id": "contact",
+   "keys": ["kontak", "hubungi", "zalo", "nomor telepon", "no hp", "telepon", "email", "contact", "phone"],
+   "answer": "Cara tercepat lewat Zalo {PHONE}: {ZALO}"
+  },
+  {
+   "id": "voice",
+   "keys": ["suara", "voice", "asisten suara", "asisten virtual", "desktop", "layar", "screen", "assistant", "perintah suara"],
+   "answer": "Asisten AI Desktop (VoiceAI Assistant Ultra) mengendalikan Windows dengan suara berbahasa Vietnam, melihat layar (Screen-Vision) untuk bertindak sendiri, memakai Gemini, dan punya pembaca CIT Voice offline. Detail: /projects.html#desktop-ai"
+  },
+  {
+   "id": "projects",
+   "keys": ["proyek", "produk", "karya", "portofolio", "projects", "project", "product"],
+   "answer": "Tiga proyek unggulan: **Multi-Agent AI Pipeline**, **Asisten AI Desktop (Screen-Vision & Suara)**, dan **utilitas OriginOS + baterai Android–PC**. Lihat semuanya di /projects.html"
+  }
+ ],
+ "h": {
+  "now": "baru saja",
+  "min": " menit lalu",
+  "hr": " jam lalu",
+  "day": " hari lalu",
+  "live": "Langsung · diperbarui ",
+  "snap": "Cuplikan · diperbarui ",
+  "made": "dibuat ",
+  "none": "Belum ada data.",
+  "fail": "Gagal memuat daftar — silakan muat ulang.",
+  "score": "Skor referensi ",
+  "upd": " (diperbarui ",
+  "loc": "id-ID",
+  "updEnd": ")"
+ },
+ "th": {
+  "Tùy chỉnh giao diện kính lỏng": "Sesuaikan tampilan kaca cair",
+  "Tùy chỉnh kính": "Pengaturan kaca",
+  "Tùy chỉnh kính lỏng": "Pengaturan kaca cair",
+  "Mẫu nhanh": "Preset cepat",
+  "Mặc định": "Bawaan",
+  "Kính trong": "Kaca bening",
+  "Kính mờ đậm": "Kaca buram pekat",
+  "Tương phản cao": "Kontras tinggi",
+  "Chất liệu kính": "Bahan kaca",
+  "Độ mờ": "Keburaman",
+  "Độ đặc": "Opasitas",
+  "Viền sáng": "Tepi cahaya",
+  "Bo góc": "Radius sudut",
+  "Ánh sáng nền": "Cahaya latar",
+  "Màu nhấn": "Warna aksen",
+  "Nền": "Latar",
+  "Đêm xanh": "Malam biru",
+  "Tím than": "Ungu tua",
+  "Đen thuần": "Hitam pekat",
+  "Giảm chuyển động": "Kurangi gerakan",
+  "Đặt lại": "Atur ulang",
+  "Tự lưu trên trình duyệt của bạn": "Tersimpan otomatis di browser Anda",
+  "Chọn màu riêng": "Pilih warna sendiri",
+  "Đóng": "Tutup",
+  "Xanh dương · Tím": "Biru · Ungu",
+  "Lục · Xanh ngọc": "Hijau · Tosca",
+  "Cam · Hồng": "Oranye · Merah muda",
+  "Hồng · Tím": "Merah muda · Ungu",
+  "Vàng · Cam": "Kuning · Oranye",
+  "Đỏ · Cam": "Merah · Oranye",
+  "Kính quá trong và mờ ít — chữ có thể khó đọc. Tăng “Độ đặc” hoặc “Độ mờ”.": "Kaca terlalu bening dan kurang buram — teks mungkin sulit dibaca. Naikkan “Opasitas” atau “Keburaman”."
+ },
+ "cats": {
+  "all": "Semua",
+  "write": "Menulis & riset",
+  "code": "Coding",
+  "image": "Gambar & desain",
+  "media": "Video & suara",
+  "auto": "Otomatisasi & agen"
+ },
+ "note": "Skor referensi bersifat indikatif dan dapat berubah di setiap pembaruan.",
+ "tools": {
+  "Gemini": {
+   "use": "Asisten multimodal yang terintegrasi erat dengan ekosistem Google, dengan jendela konteks besar.",
+   "pro": "Kuat untuk gambar, video, dan dokumen panjang; ada paket gratis dan API",
+   "con": "Kadang jawabannya bertele-tele"
+  },
+  "Claude": {
+   "use": "Menulis, menganalisis dokumen panjang, dan coding dengan gaya bahasa yang natural.",
+   "pro": "Tulisan runtut; bagus untuk kode dan dokumen panjang",
+   "con": "Ada batas penggunaan di paket gratis"
+  },
+  "ChatGPT": {
+   "use": "Asisten serbaguna dengan ekosistem GPTs/plugin, pembuatan gambar, dan analisis data.",
+   "pro": "Serbaguna, banyak fitur bawaan",
+   "con": "Fitur terbaik ada di paket berbayar"
+  },
+  "NotebookLM": {
+   "use": "Bertanya tentang dokumen Anda sendiri lengkap dengan kutipan; bisa membuat ringkasan audio.",
+   "pro": "Jawaban tetap berpegang pada sumber yang Anda berikan",
+   "con": "Hanya bekerja pada dokumen yang sudah Anda unggah"
+  },
+  "Perplexity": {
+   "use": "Riset web dengan sumber yang dikutip, cocok untuk penelusuran cepat.",
+   "pro": "Referensi sumber yang jelas",
+   "con": "Analisis mendalamnya lebih lemah dibanding asisten percakapan"
+  },
+  "Google Antigravity": {
+   "use": "IDE dengan agen AI yang merencanakan, mengedit banyak file, dan menjalankan perintah sendiri.",
+   "pro": "Serahkan tugas panjang ke agen dan lihat alur kerjanya",
+   "con": "Tinjau perubahan dengan teliti sebelum diterima"
+  },
+  "Cursor": {
+   "use": "Editor kode dengan AI bawaan yang memahami seluruh repo.",
+   "pro": "Edit banyak file dengan cepat, pengalaman mirip VS Code yang familiar",
+   "con": "Biaya naik jika dipakai intensif"
+  },
+  "GitHub Copilot": {
+   "use": "Saran kode inline di IDE Anda dan peninjauan pull request.",
+   "pro": "Terintegrasi di GitHub dan IDE populer",
+   "con": "Kurang proaktif dibanding agen yang lebih baru"
+  },
+  "Midjourney": {
+   "use": "Pembuatan gambar artistik untuk konsep dan poster dengan kualitas estetika tinggi.",
+   "pro": "Gaya gambar indah dan konsisten",
+   "con": "Kontrol terbatas atas teks/tata letak yang presisi"
+  },
+  "Canva AI": {
+   "use": "Mendesain poster, slide, dan postingan media sosial dengan cepat memakai alat AI bawaan.",
+   "pro": "Mudah dipakai, banyak templat",
+   "con": "Kurang bebas dibanding perangkat lunak desain profesional"
+  },
+  "Runway": {
+   "use": "Membuat dan mengedit video dengan AI; cocok untuk ide dan klip pendek.",
+   "pro": "Perangkat video AI yang lengkap",
+   "con": "Kredit cepat habis saat bereksperimen"
+  },
+  "ElevenLabs": {
+   "use": "Suara berkualitas tinggi dan kloning suara dalam banyak bahasa.",
+   "pro": "Suara natural, banyak pengaturan",
+   "con": "Ada batas karakter di paket gratis"
+  },
+  "CIT Voice Studio": {
+   "use": "Mengubah teks menjadi suara bahasa Vietnam yang natural, berjalan offline di komputer Anda.",
+   "pro": "Gratis, privat, banyak pilihan suara Vietnam",
+   "con": "Membutuhkan PC dengan spesifikasi memadai"
+  },
+  "n8n": {
+   "use": "Menghubungkan aplikasi dan AI menjadi alur kerja otomatis; bisa di-host sendiri.",
+   "pro": "Fleksibel, bisa di-host sendiri, banyak integrasi",
+   "con": "Perlu sedikit pengetahuan teknis"
+  },
+  "Make": {
+   "use": "Membuat otomatisasi dengan drag and drop dan banyak konektor siap pakai.",
+   "pro": "Antarmuka intuitif",
+   "con": "Biaya naik seiring jumlah operasi"
+  }
+ }
+}

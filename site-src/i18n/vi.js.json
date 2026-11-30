@@ -1,0 +1,218 @@
+{
+ "lang": "vi",
+ "sys": "Vietnamese",
+ "a": {
+  "hello": "Xin chào! Mình là trợ lý AI của Nguyễn Thanh. Bạn muốn tìm hiểu dự án, công cụ AI, hay nhờ làm phần mềm may đo?",
+  "badge": "Trả lời có sẵn",
+  "live": "Gemini trực tiếp",
+  "saved": "Đã lưu key trong trình duyệt của bạn. Từ giờ trợ lý trả lời bằng Gemini.",
+  "removed": "Đã xóa key khỏi trình duyệt.",
+  "note": "Lưu ý: ",
+  "fallbackSuffix": " — đang dùng trả lời có sẵn.",
+  "eAuth": "API key không hợp lệ hoặc chưa được cấp quyền.",
+  "eList": "Không lấy được danh sách mô hình (HTTP ",
+  "eNone": "Key này chưa có mô hình Gemini văn bản khả dụng.",
+  "eQuota": "Đã hết hạn mức miễn phí của key — thử lại sau ít phút.",
+  "eDenied": "API key không hợp lệ hoặc bị từ chối.",
+  "eHttp": "Gemini trả lỗi HTTP ",
+  "eEmpty": "Gemini không trả nội dung — hãy diễn đạt lại.",
+  "fallback": "Mình là trợ lý giới thiệu về Nguyễn Thanh và các dự án AI. Hãy thử hỏi: “Kiến trúc Multi-Agent hoạt động ra sao?”, “Gợi ý công cụ AI cho quy trình làm việc”, hoặc “Nhận phần mềm may đo thế nào?”.\nĐể hỏi tự do bằng Gemini, mở mục “Dùng Gemini trực tiếp” bên dưới và dán API key của bạn."
+ },
+ "kb": [
+  {
+   "id": "tools",
+   "keys": [
+    "cong cu ai",
+    "toi uu quy trinh",
+    "goi y cong cu",
+    "tool ai",
+    "nen dung ai nao",
+    "ai tools",
+    "optimise",
+    "optimize",
+    "工具"
+   ],
+   "answer": "Mình gợi ý theo từng khâu công việc:\n• **Viết & nghiên cứu:** một trợ lý hội thoại mạnh (ChatGPT/Claude/Gemini) + NotebookLM hoặc Perplexity để tra cứu có nguồn.\n• **Lập trình:** trợ lý code trong IDE (Cursor, Copilot, Antigravity) để viết nhanh và refactor.\n• **Hình ảnh & video:** Midjourney / Runway cho ý tưởng, rồi chỉnh sửa lại bằng công cụ quen thuộc.\n• **Tự động hóa:** n8n hoặc Make nối các bước lặp lại thành quy trình tự chạy.\nXem bảng lọc theo nhu cầu tại /ai-hub.html#ranking"
+  },
+  {
+   "id": "agents",
+   "keys": [
+    "multi-agent",
+    "multi agent",
+    "da tac tu",
+    "kien truc",
+    "pipeline",
+    "hoat dong ra sao",
+    "多智能体",
+    "智能体",
+    "architecture"
+   ],
+   "answer": "Hệ thống Multi-Agent của mình mô phỏng một công ty phần mềm thu nhỏ trong văn phòng 3D:\n1. **Phân tích (BA)** đọc yêu cầu và chốt hướng lập trình.\n2. **Kiến trúc sư & UX/UI** dựng khung code và giao diện xem trước.\n3. **Tech Lead + Android/Windows/Backend** viết mã theo module.\n4. **QA** build & kiểm thử.\n5. **Cổng nghiệm thu:** bạn xem giao diện thật — đạt thì Leader tổng hợp vào Phòng Code, chưa đạt thì các agent sửa lại theo góp ý.\nXem chi tiết: /projects.html#multi-agent — dùng thử: /mrt-soft-hub/"
+  },
+  {
+   "id": "custom",
+   "keys": [
+    "may do",
+    "nhan lam",
+    "thue",
+    "bao gia",
+    "chi phi",
+    "phat trien phan mem",
+    "lam phan mem",
+    "custom",
+    "quote",
+    "pricing",
+    "定制",
+    "承接",
+    "报价",
+    "价格"
+   ],
+   "answer": "Nguyễn Thanh nhận phát triển phần mềm / trợ lý AI / tự động hóa may đo:\n1. **Tiếp nhận** yêu cầu & mục tiêu.\n2. **Prototype giao diện** để bạn xem trước.\n3. **Build & kiểm thử** trên thiết bị thật.\n4. **Bàn giao & bảo hành.**\nNhắn Zalo để trao đổi và báo giá: {ZALO}"
+  },
+  {
+   "id": "contact",
+   "keys": [
+    "lien he",
+    "zalo",
+    "sdt",
+    "so dien thoai",
+    "email",
+    "contact",
+    "phone",
+    "联系",
+    "电话"
+   ],
+   "answer": "Cách nhanh nhất là nhắn Zalo {PHONE}: {ZALO}"
+  },
+  {
+   "id": "voice",
+   "keys": [
+    "giong noi",
+    "voice",
+    "tro ly ao",
+    "desktop",
+    "screen",
+    "assistant",
+    "语音",
+    "助手",
+    "桌面"
+   ],
+   "answer": "Trợ lý AI Desktop (VoiceAI Assistant Ultra) điều khiển Windows bằng giọng nói tiếng Việt, nhìn màn hình (Screen-Vision) để tự thao tác, dùng Gemini và có giọng đọc CIT Voice chạy offline. Chi tiết: /projects.html#desktop-ai"
+  },
+  {
+   "id": "projects",
+   "keys": [
+    "du an",
+    "san pham",
+    "projects",
+    "project",
+    "product",
+    "项目",
+    "产品"
+   ],
+   "answer": "Ba dự án mũi nhọn: **Multi-Agent AI Pipeline**, **Trợ lý AI Desktop (Screen-Vision & Giọng nói)** và **bộ tiện ích OriginOS + Pin Android–PC**. Xem tất cả tại /projects.html"
+  }
+ ],
+ "h": {
+  "now": "vừa xong",
+  "min": " phút trước",
+  "hr": " giờ trước",
+  "day": " ngày trước",
+  "live": "Trực tiếp · cập nhật ",
+  "snap": "Bản chụp · cập nhật ",
+  "made": "tạo ",
+  "none": "Chưa có dữ liệu.",
+  "fail": "Không tải được danh sách — thử tải lại trang.",
+  "score": "Điểm tham khảo ",
+  "upd": " (cập nhật ",
+  "loc": "vi-VN",
+  "updEnd": ")"
+ },
+ "th": {},
+ "cats": {
+  "all": "Tất cả",
+  "write": "Viết & nghiên cứu",
+  "code": "Lập trình",
+  "image": "Hình ảnh & thiết kế",
+  "media": "Video & giọng nói",
+  "auto": "Tự động hóa & Agent"
+ },
+ "note": "Điểm tham khảo mang tính định hướng, có thể thay đổi theo từng đợt cập nhật.",
+ "tools": {
+  "Gemini": {
+   "use": "Trợ lý đa phương thức, tích hợp sâu hệ sinh thái Google, cửa sổ ngữ cảnh lớn.",
+   "pro": "Hiểu ảnh/video/tài liệu dài tốt, có gói miễn phí và API",
+   "con": "Văn phong đôi khi dài dòng"
+  },
+  "Claude": {
+   "use": "Viết, phân tích tài liệu dài và lập trình với văn phong tự nhiên.",
+   "pro": "Viết mạch lạc, làm việc tốt với code và tài liệu dài",
+   "con": "Giới hạn lượt dùng ở gói miễn phí"
+  },
+  "ChatGPT": {
+   "use": "Trợ lý đa năng, hệ sinh thái plugin/GPTs, tạo ảnh và phân tích dữ liệu.",
+   "pro": "Đa năng, nhiều tính năng đi kèm",
+   "con": "Tính năng tốt nhất nằm ở gói trả phí"
+  },
+  "NotebookLM": {
+   "use": "Hỏi đáp trên chính tài liệu của bạn, có trích dẫn nguồn, tạo bản tóm tắt âm thanh.",
+   "pro": "Trả lời bám sát nguồn bạn cung cấp",
+   "con": "Chỉ làm việc trên tài liệu đã nạp"
+  },
+  "Perplexity": {
+   "use": "Tra cứu web có dẫn nguồn, phù hợp nghiên cứu nhanh.",
+   "pro": "Có nguồn tham chiếu rõ ràng",
+   "con": "Phân tích sâu kém hơn trợ lý hội thoại"
+  },
+  "Google Antigravity": {
+   "use": "IDE có tác tử AI tự lập kế hoạch, sửa nhiều file và chạy lệnh.",
+   "pro": "Giao việc dài hơi cho agent, xem được quy trình làm việc",
+   "con": "Cần kiểm tra kỹ thay đổi trước khi chấp nhận"
+  },
+  "Cursor": {
+   "use": "Trình soạn code tích hợp AI, hiểu toàn bộ repo.",
+   "pro": "Sửa nhiều file nhanh, trải nghiệm quen thuộc như VS Code",
+   "con": "Chi phí tăng khi dùng nhiều"
+  },
+  "GitHub Copilot": {
+   "use": "Gợi ý code ngay trong IDE và review pull request.",
+   "pro": "Tích hợp sẵn GitHub/IDE phổ biến",
+   "con": "Ít chủ động hơn các agent mới"
+  },
+  "Midjourney": {
+   "use": "Tạo ảnh nghệ thuật, concept và poster chất lượng thẩm mỹ cao.",
+   "pro": "Phong cách ảnh đẹp, nhất quán",
+   "con": "Kiểm soát chữ/bố cục chính xác còn hạn chế"
+  },
+  "Canva AI": {
+   "use": "Thiết kế nhanh poster, slide, mạng xã hội với công cụ AI tích hợp.",
+   "pro": "Dễ dùng, nhiều mẫu",
+   "con": "Ít tự do hơn phần mềm đồ họa chuyên sâu"
+  },
+  "Runway": {
+   "use": "Tạo và chỉnh sửa video bằng AI, phù hợp ý tưởng và clip ngắn.",
+   "pro": "Bộ công cụ video AI đầy đủ",
+   "con": "Tốn tín dụng khi thử nhiều lần"
+  },
+  "ElevenLabs": {
+   "use": "Giọng đọc và nhân bản giọng chất lượng cao, nhiều ngôn ngữ.",
+   "pro": "Giọng tự nhiên, nhiều tùy chỉnh",
+   "con": "Giới hạn ký tự ở gói miễn phí"
+  },
+  "CIT Voice Studio": {
+   "use": "Chuyển văn bản thành giọng tiếng Việt tự nhiên, chạy offline ngay trên máy.",
+   "pro": "Miễn phí, riêng tư, nhiều giọng Việt",
+   "con": "Cần máy cấu hình vừa đủ"
+  },
+  "n8n": {
+   "use": "Nối ứng dụng và AI thành quy trình tự động, có thể tự host.",
+   "pro": "Linh hoạt, tự host được, nhiều tích hợp",
+   "con": "Cần chút kiến thức kỹ thuật"
+  },
+  "Make": {
+   "use": "Dựng quy trình tự động bằng kéo thả, nhiều kết nối sẵn.",
+   "pro": "Giao diện trực quan",
+   "con": "Chi phí tăng theo số thao tác"
+  }
+ }
+}

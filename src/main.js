@@ -2265,7 +2265,7 @@ const webI18n = initWebI18n({
   },
 });
 
-if (getWebLang() === 'en') {
+if (getWebLang() !== 'vi') {
   customizer.refreshLanguage?.();
   reportScreen.refreshLanguage?.();
 }

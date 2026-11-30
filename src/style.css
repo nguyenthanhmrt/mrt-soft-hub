@@ -4082,3 +4082,8 @@ body.theme-light .aim-mini-chip {
 .vc-help ul{margin:6px 0 0;padding:0;list-style:none;max-height:180px;overflow:auto}
 .vc-help li{display:flex;flex-direction:column;padding:4px 0;border-bottom:1px solid rgba(148,163,184,.15)}
 .vc-help li span{opacity:.65}
+/* ===== Menu chọn ngôn ngữ (10 ngôn ngữ) ===== */
+.lang-menu{position:fixed;z-index:100000;min-width:170px;display:grid;gap:2px;padding:8px;border-radius:14px;background:rgba(10,16,32,.94);border:1px solid rgba(255,255,255,.18);box-shadow:0 14px 40px rgba(0,0,0,.55);backdrop-filter:blur(14px)}
+.lang-menu button{background:transparent;border:0;color:#cbd5e1;text-align:left;padding:8px 12px;border-radius:9px;font:inherit;font-size:13px;cursor:pointer}
+.lang-menu button:hover{background:rgba(255,255,255,.1);color:#fff}
+.lang-menu button.on{background:linear-gradient(135deg,#38bdf8,#8b5cf6);color:#04121f;font-weight:700}

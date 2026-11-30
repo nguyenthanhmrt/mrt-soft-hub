@@ -1,0 +1,250 @@
+{
+ "lang": "en",
+ "sys": "English",
+ "a": {
+  "hello": "Hello! I'm Nguyễn Thanh's AI assistant. Would you like to learn about the projects, AI tools, or ask for custom software?",
+  "badge": "Preset answers",
+  "live": "Gemini live",
+  "saved": "Key saved in your browser. The assistant now answers with Gemini.",
+  "removed": "Key removed from your browser.",
+  "note": "Note: ",
+  "fallbackSuffix": " — using preset answers instead.",
+  "eAuth": "The API key is invalid or not authorised.",
+  "eList": "Could not fetch the model list (HTTP ",
+  "eNone": "This key has no usable Gemini text model.",
+  "eQuota": "This key's free quota is used up — try again in a few minutes.",
+  "eDenied": "The API key is invalid or was rejected.",
+  "eHttp": "Gemini returned HTTP ",
+  "eEmpty": "Gemini returned no content — please rephrase.",
+  "fallback": "I introduce Nguyễn Thanh and his AI projects. Try asking: “How does the Multi-Agent architecture work?”, “Suggest AI tools for my workflow”, or “How does custom software work?”.\nTo ask freely with Gemini, open “Use Gemini directly” below and paste your API key."
+ },
+ "kb": [
+  {
+   "id": "tools",
+   "keys": [
+    "cong cu ai",
+    "toi uu quy trinh",
+    "goi y cong cu",
+    "tool ai",
+    "nen dung ai nao",
+    "ai tools",
+    "optimise",
+    "optimize",
+    "工具"
+   ],
+   "answer": "Here is how I would pick by task:\n• **Writing & research:** a strong chat assistant (ChatGPT/Claude/Gemini) plus NotebookLM or Perplexity for sourced answers.\n• **Coding:** an in-IDE coding assistant (Cursor, Copilot, Antigravity) for fast drafting and refactoring.\n• **Images & video:** Midjourney / Runway for ideas, then polish with familiar tools.\n• **Automation:** n8n or Make to chain repetitive steps into a self-running workflow.\nSee the filterable ranking at /ai-hub.html#ranking"
+  },
+  {
+   "id": "agents",
+   "keys": [
+    "multi-agent",
+    "multi agent",
+    "da tac tu",
+    "kien truc",
+    "pipeline",
+    "hoat dong ra sao",
+    "多智能体",
+    "智能体",
+    "architecture"
+   ],
+   "answer": "My Multi-Agent system simulates a small software company inside a 3D office:\n1. **Analysis (BA)** reads the request and settles the programming direction.\n2. **Architect & UX/UI** build the code skeleton and a UI preview.\n3. **Tech Lead + Android/Windows/Backend** write the code module by module.\n4. **QA** builds and tests.\n5. **Approval gate:** you review the real UI — if it passes, the Leader consolidates it into the Code Room; if not, the agents revise from your feedback.\nDetails: /projects.html#multi-agent — try it: /mrt-soft-hub/"
+  },
+  {
+   "id": "custom",
+   "keys": [
+    "may do",
+    "nhan lam",
+    "thue",
+    "bao gia",
+    "chi phi",
+    "phat trien phan mem",
+    "lam phan mem",
+    "custom",
+    "quote",
+    "pricing",
+    "定制",
+    "承接",
+    "报价",
+    "价格"
+   ],
+   "answer": "Nguyễn Thanh builds custom software / AI assistants / automation:\n1. **Intake** of requirements and goals.\n2. **UI prototype** for you to review.\n3. **Build & test** on real devices.\n4. **Handover & warranty.**\nMessage on Zalo to discuss and get a quote: {ZALO}"
+  },
+  {
+   "id": "contact",
+   "keys": [
+    "lien he",
+    "zalo",
+    "sdt",
+    "so dien thoai",
+    "email",
+    "contact",
+    "phone",
+    "联系",
+    "电话"
+   ],
+   "answer": "The quickest way is Zalo {PHONE}: {ZALO}"
+  },
+  {
+   "id": "voice",
+   "keys": [
+    "giong noi",
+    "voice",
+    "tro ly ao",
+    "desktop",
+    "screen",
+    "assistant",
+    "语音",
+    "助手",
+    "桌面"
+   ],
+   "answer": "The Desktop AI Assistant (VoiceAI Assistant Ultra) controls Windows by Vietnamese voice, looks at the screen (Screen-Vision) to act on its own, uses Gemini and has an offline CIT Voice reader. Details: /projects.html#desktop-ai"
+  },
+  {
+   "id": "projects",
+   "keys": [
+    "du an",
+    "san pham",
+    "projects",
+    "project",
+    "product",
+    "项目",
+    "产品"
+   ],
+   "answer": "Three flagship projects: **Multi-Agent AI Pipeline**, **Desktop AI Assistant (Screen-Vision & Voice)** and the **OriginOS + Android–PC battery utilities**. See all at /projects.html"
+  }
+ ],
+ "h": {
+  "now": "just now",
+  "min": " min ago",
+  "hr": " h ago",
+  "day": " d ago",
+  "live": "Live · updated ",
+  "snap": "Snapshot · updated ",
+  "made": "created ",
+  "none": "No data yet.",
+  "fail": "Could not load the list — please reload.",
+  "score": "Reference score ",
+  "upd": " (updated ",
+  "loc": "en-US",
+  "updEnd": ")"
+ },
+ "th": {
+  "Tùy chỉnh giao diện kính lỏng": "Customise the liquid-glass look",
+  "Tùy chỉnh kính": "Glass settings",
+  "Tùy chỉnh kính lỏng": "Liquid-glass settings",
+  "Mẫu nhanh": "Quick presets",
+  "Mặc định": "Default",
+  "Kính trong": "Clear glass",
+  "Kính mờ đậm": "Frosted glass",
+  "Tương phản cao": "High contrast",
+  "Chất liệu kính": "Glass material",
+  "Độ mờ": "Blur",
+  "Độ đặc": "Opacity",
+  "Viền sáng": "Edge light",
+  "Bo góc": "Corner radius",
+  "Ánh sáng nền": "Background glow",
+  "Màu nhấn": "Accent colour",
+  "Nền": "Background",
+  "Đêm xanh": "Blue night",
+  "Tím than": "Deep violet",
+  "Đen thuần": "Pure black",
+  "Giảm chuyển động": "Reduce motion",
+  "Đặt lại": "Reset",
+  "Tự lưu trên trình duyệt của bạn": "Saved in your browser",
+  "Chọn màu riêng": "Pick your own colour",
+  "Đóng": "Close",
+  "Xanh dương · Tím": "Blue · Violet",
+  "Lục · Xanh ngọc": "Green · Teal",
+  "Cam · Hồng": "Orange · Pink",
+  "Hồng · Tím": "Pink · Violet",
+  "Vàng · Cam": "Yellow · Orange",
+  "Đỏ · Cam": "Red · Orange",
+  "Kính quá trong và mờ ít — chữ có thể khó đọc. Tăng “Độ đặc” hoặc “Độ mờ”.": "The glass is very clear with little blur — text may be hard to read. Raise “Opacity” or “Blur”."
+ },
+ "cats": {
+  "all": "All",
+  "write": "Writing & research",
+  "code": "Coding",
+  "image": "Images & design",
+  "media": "Video & voice",
+  "auto": "Automation & agents"
+ },
+ "note": "Reference scores are indicative and may change with each update.",
+ "tools": {
+  "Gemini": {
+   "use": "Multimodal assistant, deeply integrated with Google's ecosystem, with a large context window.",
+   "pro": "Strong with images, video and long documents; free tier and API",
+   "con": "Wording can be verbose at times"
+  },
+  "Claude": {
+   "use": "Writing, long-document analysis and coding with a natural tone.",
+   "pro": "Coherent writing; works well with code and long documents",
+   "con": "Usage limits on the free tier"
+  },
+  "ChatGPT": {
+   "use": "General-purpose assistant with a GPTs/plugin ecosystem, image generation and data analysis.",
+   "pro": "Versatile, many bundled features",
+   "con": "Best features sit in paid plans"
+  },
+  "NotebookLM": {
+   "use": "Ask questions about your own documents with citations; can create audio summaries.",
+   "pro": "Answers stay close to the sources you provide",
+   "con": "Only works on documents you have uploaded"
+  },
+  "Perplexity": {
+   "use": "Web research with cited sources, good for quick investigation.",
+   "pro": "Clear source references",
+   "con": "Deep analysis is weaker than conversational assistants"
+  },
+  "Google Antigravity": {
+   "use": "An IDE with an AI agent that plans, edits many files and runs commands on its own.",
+   "pro": "Hand off long tasks to an agent and see its workflow",
+   "con": "Review changes carefully before accepting"
+  },
+  "Cursor": {
+   "use": "A code editor with built-in AI that understands the whole repo.",
+   "pro": "Fast multi-file edits, familiar VS Code-like experience",
+   "con": "Costs rise with heavy use"
+  },
+  "GitHub Copilot": {
+   "use": "Inline code suggestions in your IDE and pull-request review.",
+   "pro": "Built into GitHub and popular IDEs",
+   "con": "Less proactive than newer agents"
+  },
+  "Midjourney": {
+   "use": "Artistic image generation for concepts and posters with high aesthetic quality.",
+   "pro": "Beautiful, consistent image style",
+   "con": "Limited control over exact text/layout"
+  },
+  "Canva AI": {
+   "use": "Quickly design posters, slides and social posts with built-in AI tools.",
+   "pro": "Easy to use, many templates",
+   "con": "Less freedom than professional design software"
+  },
+  "Runway": {
+   "use": "Create and edit video with AI; suited to ideas and short clips.",
+   "pro": "A full set of AI video tools",
+   "con": "Credits burn fast when experimenting"
+  },
+  "ElevenLabs": {
+   "use": "High-quality voices and voice cloning in many languages.",
+   "pro": "Natural voices, many controls",
+   "con": "Character limits on the free tier"
+  },
+  "CIT Voice Studio": {
+   "use": "Turns text into natural Vietnamese speech, running offline on your machine.",
+   "pro": "Free, private, many Vietnamese voices",
+   "con": "Needs a reasonably capable PC"
+  },
+  "n8n": {
+   "use": "Connect apps and AI into automated workflows; self-hostable.",
+   "pro": "Flexible, self-hostable, many integrations",
+   "con": "Needs some technical knowledge"
+  },
+  "Make": {
+   "use": "Build automations with drag and drop and many ready-made connectors.",
+   "pro": "Intuitive interface",
+   "con": "Cost grows with the number of operations"
+  }
+ }
+}
