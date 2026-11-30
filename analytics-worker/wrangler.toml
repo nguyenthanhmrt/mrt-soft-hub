@@ -1,0 +1,10 @@
+name = "mrt-analytics"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+workers_dev = true
+preview_urls = false
+
+[[d1_databases]]
+binding = "DB"
+database_name = "mrt-analytics"
+database_id = "ebc8e928-02b9-4ffa-930f-94a45429005f"

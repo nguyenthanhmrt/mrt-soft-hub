@@ -147,5 +147,6 @@
  "Build & test": "สร้างและทดสอบ",
  "Build and test on real devices, with milestone progress reports.": "สร้างและทดสอบบนอุปกรณ์จริง พร้อมรายงานความคืบหน้าตามแต่ละช่วง",
  "Handover & warranty": "ส่งมอบและรับประกัน",
- "Deliver source code/installers, user guidance and warranty.": "ส่งมอบซอร์สโค้ด/ตัวติดตั้ง คำแนะนำการใช้งาน และการรับประกัน"
+ "Deliver source code/installers, user guidance and warranty.": "ส่งมอบซอร์สโค้ด/ตัวติดตั้ง คำแนะนำการใช้งาน และการรับประกัน",
+ "Only anonymous page views (country, page, language) are counted — no IP address is stored.": "บันทึกเฉพาะยอดเข้าชมแบบไม่ระบุตัวตน (ประเทศ หน้า ภาษา) และไม่เก็บที่อยู่ IP"
 }

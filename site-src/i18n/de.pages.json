@@ -147,5 +147,6 @@
  "Build & test": "Bauen & Testen",
  "Build and test on real devices, with milestone progress reports.": "Entwicklung und Tests auf echten Geräten, mit Fortschrittsberichten zu Meilensteinen.",
  "Handover & warranty": "Übergabe & Gewährleistung",
- "Deliver source code/installers, user guidance and warranty.": "Übergabe von Quellcode/Installationsprogrammen, Einweisung der Nutzer und Gewährleistung."
+ "Deliver source code/installers, user guidance and warranty.": "Übergabe von Quellcode/Installationsprogrammen, Einweisung der Nutzer und Gewährleistung.",
+ "Only anonymous page views (country, page, language) are counted — no IP address is stored.": "Es werden nur anonyme Seitenaufrufe (Land, Seite, Sprache) gezählt – IP-Adressen werden nicht gespeichert."
 }

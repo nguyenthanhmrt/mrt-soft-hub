@@ -147,5 +147,6 @@
  "Build & test": "Build & test",
  "Build and test on real devices, with milestone progress reports.": "Build and test on real devices, with milestone progress reports.",
  "Handover & warranty": "Handover & warranty",
- "Deliver source code/installers, user guidance and warranty.": "Deliver source code/installers, user guidance and warranty."
+ "Deliver source code/installers, user guidance and warranty.": "Deliver source code/installers, user guidance and warranty.",
+ "Only anonymous page views (country, page, language) are counted — no IP address is stored.": "Only anonymous page views (country, page, language) are counted — no IP address is stored."
 }

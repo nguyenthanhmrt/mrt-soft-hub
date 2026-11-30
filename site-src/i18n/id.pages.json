@@ -147,5 +147,6 @@
  "Build & test": "Pembuatan & pengujian",
  "Build and test on real devices, with milestone progress reports.": "Dibangun dan diuji di perangkat nyata, dengan laporan kemajuan di tiap milestone.",
  "Handover & warranty": "Serah terima & garansi",
- "Deliver source code/installers, user guidance and warranty.": "Penyerahan kode sumber/installer, panduan pengguna, dan garansi."
+ "Deliver source code/installers, user guidance and warranty.": "Penyerahan kode sumber/installer, panduan pengguna, dan garansi.",
+ "Only anonymous page views (country, page, language) are counted — no IP address is stored.": "Hanya tayangan halaman anonim (negara, halaman, bahasa) yang dicatat — alamat IP tidak disimpan."
 }
