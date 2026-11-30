@@ -499,15 +499,16 @@ function initAiStudio() {
     if (b.dataset.act === 'req') return apply({ mode: 'requirements', slug: state.slug, prompt: text }, 'AI Studio → yêu cầu');
   });
 
-  $('#as-open-real').addEventListener('click', () => {
-    // Dock the real Google AI Studio as a popup on the right half of the screen, next to this page.
+  // Các dịch vụ AI bên ngoài không cho nhúng iframe (X-Frame-Options) → mở cửa sổ gắn ở nửa phải màn hình, cạnh trang này.
+  function dockExternal(url, name, okMsg) {
     const sw = window.screen.availWidth, sh = window.screen.availHeight;
     const left = (window.screen.availLeft || 0) + Math.round(sw / 2), top = window.screen.availTop || 0;
-    const w = window.open('https://aistudio.google.com/prompts/new_chat', 'mrt-ai-studio',
-      `popup=yes,width=${Math.round(sw / 2)},height=${sh},left=${left},top=${top}`);
+    const w = window.open(url, name, `popup=yes,width=${Math.round(sw / 2)},height=${sh},left=${left},top=${top}`);
     if (!w) toast('Trình duyệt chặn cửa sổ bật lên — hãy cho phép rồi bấm lại.', true);
-    else toast('🪟 Đã mở Google AI Studio cạnh bên — viết prompt rồi dán kết quả vào đây');
-  });
+    else toast(okMsg);
+  }
+  $('#as-open-real').addEventListener('click', () => dockExternal('https://aistudio.google.com/prompts/new_chat', 'mrt-ai-studio', '🪟 Đã mở Google AI Studio cạnh bên — viết prompt rồi dán kết quả vào đây'));
+  $('#as-open-muse')?.addEventListener('click', () => dockExternal('https://muse.ai/', 'mrt-muse-ai', '🟣 Đã mở Muse AI cạnh bên — đăng nhập tài khoản Muse, nhờ Muse soạn rồi dán kết quả vào đây'));
   render();
 }
 
