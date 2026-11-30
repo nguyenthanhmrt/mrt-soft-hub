@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MRT Studio — Build giao diện theo Prompt</title>
+    <script type="module" crossorigin src="./assets/studio-wOLkPv6d.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/webEngine-DQRjvL2s.js">
+    <link rel="stylesheet" crossorigin href="./assets/studio-Bh1OShQY.css">
+  </head>
+  <body>
+    <div class="st-app">
+      <!-- ============ Top bar ============ -->
+      <header class="st-top">
+        <div class="st-brand">
+          <span class="st-logo">M</span>
+          <div>
+            <b>MRT Studio</b>
+            <span>Build theo prompt • dán prompt từ AI</span>
+          </div>
+        </div>
+
+        <div class="st-proj">
+          <label for="proj-sel">Dự án</label>
+          <select id="proj-sel" aria-label="Chọn dự án"></select>
+          <button id="btn-refresh" class="st-btn" title="Tải lại danh sách dự án">↻</button>
+        </div>
+
+        <div class="st-top-right">
+          <span id="srv-pill" class="st-pill" data-kind="idle">Đang kết nối…</span>
+          <a class="st-btn" href="/" title="Quay về phòng điều hành 3D">🏢 Phòng điều hành</a>
+        </div>
+      </header>
+
+      <main class="st-main">
+        <!-- ============ Left: prompt composer ============ -->
+        <aside class="st-left" aria-label="Soạn prompt">
+          <div class="st-tabs" role="tablist">
+            <button class="st-tab active" role="tab" data-mode="agent">💬 Nhắn AI Agent</button>
+            <button class="st-tab" role="tab" data-mode="paste">📋 Dán prompt từ AI</button>
+            <button class="st-tab" role="tab" data-mode="new">🆕 Tạo app mới</button>
+            <button class="st-tab st-tab-gem" role="tab" data-mode="gemini">✨ Gemini</button>
+          </div>
+
+          <!-- Mode: message one agent -->
+          <section class="st-pane" data-pane="agent">
+            <label class="st-lbl" for="agent-sel">Gửi tới AI Agent</label>
+            <select id="agent-sel" class="st-field"></select>
+            <div id="agent-chips" class="st-chips"></div>
+            <textarea id="agent-text" class="st-field st-ta" rows="5" maxlength="1200" placeholder="Gõ yêu cầu chỉnh sửa hoặc tùy biến…"></textarea>
+            <button id="btn-agent-send" class="st-btn st-primary">Gửi cho agent ▶</button>
+            <p class="st-hint" id="agent-hint"></p>
+          </section>
+
+          <!-- Mode: paste prompt written by another AI -->
+          <section class="st-pane hidden" data-pane="paste">
+            <p class="st-hint">Dán prompt/brief do ChatGPT, Gemini… viết sẵn (tối đa 8000 ký tự). Studio đọc màu, nền sáng/tối, bo góc, cỡ chữ, bố cục và chức năng trong đó.</p>
+            <div class="st-row">
+              <button id="btn-paste" class="st-btn">📥 Dán từ clipboard</button>
+              <label class="st-btn st-file">📂 Mở file .md/.txt<input id="file-in" type="file" accept=".md,.txt,text/plain" hidden /></label>
+            </div>
+            <textarea id="paste-text" class="st-field st-ta st-ta-lg" rows="10" maxlength="8000" placeholder="Dán prompt từ AI vào đây…"></textarea>
+            <div class="st-count"><span id="paste-count">0</span>/8000</div>
+            <fieldset class="st-radios">
+              <legend>Áp dụng vào</legend>
+              <label><input type="radio" name="paste-target" value="design" checked /> 🎨 Thiết kế giao diện (Quốc Anh) — giữ nguyên yêu cầu</label>
+              <label><input type="radio" name="paste-target" value="requirements" /> 🧠 Yêu cầu nghiệp vụ (Minh Thư) — phân tích lại, giữ thiết kế đã duyệt</label>
+            </fieldset>
+            <button id="btn-paste-apply" class="st-btn st-primary">Áp dụng prompt ▶</button>
+            <button id="btn-copy-guide" class="st-btn st-ghost" title="Copy prompt hướng dẫn để nhờ AI khác viết brief đúng định dạng">📋 Copy prompt nhờ AI khác viết brief</button>
+          </section>
+
+          <!-- Mode: create a brand-new app from a prompt -->
+          <section class="st-pane hidden" data-pane="new">
+            <label class="st-lbl" for="new-name">Tên ứng dụng (bỏ trống = lấy dòng đầu của prompt)</label>
+            <input id="new-name" class="st-field" type="text" maxlength="60" placeholder="VD: Máy tính + Quay số" />
+            <div class="st-lbl">Nền tảng</div>
+            <div class="st-plats">
+              <label><input type="checkbox" value="android" checked /> Android</label>
+              <label><input type="checkbox" value="windows" checked /> Windows</label>
+              <label><input type="checkbox" value="web" /> Web</label>
+            </div>
+            <textarea id="new-text" class="st-field st-ta st-ta-lg" rows="9" maxlength="8000" placeholder="Mô tả ứng dụng, hoặc dán brief do AI viết. Có thể ghi màu #rrggbb, nền sáng/tối, bo góc, cỡ chữ…"></textarea>
+            <button id="btn-new-create" class="st-btn st-primary">Tạo & dựng giao diện ▶</button>
+          </section>
+
+          <!-- Mode: Gemini / Google AI Studio -->
+          <section class="st-pane hidden" data-pane="gemini">
+            <div class="st-gem-head"><b>✨ Gemini</b><span id="gem-key-state" class="st-pill" data-kind="idle">Chưa có key</span></div>
+            <label class="st-lbl" for="gem-key">API key Gemini (lưu trong trình duyệt này)</label>
+            <div class="st-row">
+              <input id="gem-key" type="password" class="st-field st-grow" placeholder="AIza…" autocomplete="off" />
+              <button id="btn-gem-save" class="st-btn">Lưu</button>
+            </div>
+            <div class="st-row">
+              <a class="st-btn" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">🔑 Lấy key</a>
+              <a class="st-btn" href="https://aistudio.google.com/prompts/new_chat" target="_blank" rel="noopener">🧪 Mở Google AI Studio</a>
+            </div>
+            <label class="st-lbl" for="gem-model">Model</label>
+            <select id="gem-model" class="st-field">
+              <option value="gemini-2.5-flash">gemini-2.5-flash (nhanh)</option>
+              <option value="gemini-2.5-pro">gemini-2.5-pro (chất lượng cao)</option>
+              <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (rẻ nhất)</option>
+            </select>
+            <div class="st-row">
+              <button id="btn-gem-models" class="st-btn" title="Đọc danh sách mô hình mới nhất từ Google">↻ Cập nhật mô hình</button>
+              <button id="btn-gem-test" class="st-btn" title="Kiểm tra key và gọi thử API">🧪 Test API</button>
+            </div>
+            <div id="gem-test" class="st-list"></div>
+
+            <div class="st-sec-title">🖼 Gemini tạo ảnh</div>
+            <label class="st-lbl" for="gem-img-model">Model tạo ảnh</label>
+            <select id="gem-img-model" class="st-field"><option value="">Tự chọn mô hình ảnh mới nhất</option></select>
+            <label class="st-lbl" for="gem-img-ar">Tỉ lệ khung hình</label>
+            <select id="gem-img-ar" class="st-field">
+              <option value="1:1">1:1 — icon / avatar</option>
+              <option value="16:9">16:9 — banner</option>
+              <option value="9:16">9:16 — poster dọc</option>
+              <option value="4:3">4:3</option>
+              <option value="3:4">3:4</option>
+            </select>
+            <textarea id="gem-img-prompt" class="st-field st-ta" rows="3" maxlength="1200" placeholder="Mô tả ảnh. VD: icon ứng dụng máy tính màu tím, phong cách phẳng, bo tròn, nền gradient"></textarea>
+            <button id="btn-gem-img" class="st-btn st-primary">🖼 Tạo ảnh ▶</button>
+            <div id="gem-img-out" class="st-img-out hidden">
+              <img id="gem-img" alt="Ảnh Gemini vừa tạo" />
+              <div class="st-row">
+                <button id="btn-img-icon" class="st-btn">📌 Dùng làm icon app</button>
+                <a id="btn-img-dl" class="st-btn" download="gemini-image.png">⬇ Tải ảnh</a>
+              </div>
+              <div id="gem-img-note" class="st-muted"></div>
+            </div>
+
+            <div class="st-sec-title">🎨 Gemini thiết kế giao diện</div>
+            <textarea id="gem-design" class="st-field st-ta" rows="4" maxlength="1200" placeholder="Mô tả phong cách tự do. VD: neon cyberpunk, ấm áp hơn, dễ bấm bằng một tay"></textarea>
+            <button id="btn-gem-design" class="st-btn st-primary">✨ Để Gemini thiết kế ▶</button>
+
+            <div class="st-sec-title">📝 Gemini viết brief app</div>
+            <textarea id="gem-idea" class="st-field st-ta" rows="3" maxlength="2000" placeholder="Ý tưởng của bạn. VD: app ghi chú nhanh cho shipper, có nhắc việc"></textarea>
+            <button id="btn-gem-brief" class="st-btn">📝 Viết brief ▶</button>
+            <textarea id="gem-out" class="st-field st-ta st-ta-lg" rows="9" maxlength="8000" placeholder="Brief do Gemini viết hiện ở đây — bạn có thể sửa trước khi dùng"></textarea>
+            <div class="st-row">
+              <button id="btn-gem-new" class="st-btn">🆕 Tạo app mới</button>
+              <button id="btn-gem-to-design" class="st-btn">🎨 Áp vào thiết kế</button>
+              <button id="btn-gem-to-req" class="st-btn">🧠 Áp vào yêu cầu</button>
+            </div>
+            <p class="st-hint">Key chỉ đi từ trình duyệt tới máy chủ cục bộ của bạn rồi tới Google, không ghi ra đĩa. Dùng key riêng của bạn; Google có thể tính phí theo gói. Muốn dùng AI Studio: viết prompt ở đó rồi dán vào tab "Dán prompt từ AI".</p>
+          </section>
+
+          <div class="st-sec-title">Lịch sử trong phiên</div>
+          <div id="hist" class="st-hist"></div>
+        </aside>
+
+        <!-- ============ Center: live preview ============ -->
+        <section class="st-center" aria-label="Giao diện trực tiếp">
+          <div class="st-stage-bar">
+            <div class="st-agentline">
+              <span class="st-avatar">QA</span>
+              <div>
+                <b id="stage-title">Chưa chọn dự án</b>
+                <span id="stage-state" class="st-state" data-kind="idle">Chọn dự án hoặc tạo app mới để bắt đầu</span>
+              </div>
+            </div>
+            <div class="st-devices" role="group" aria-label="Thiết bị">
+              <button class="st-dev active" data-dev="desktop" title="Windows">🖥 Windows</button>
+              <button class="st-dev" data-dev="mobile" title="Android">📱 Android</button>
+              <button class="st-dev" data-dev="both" title="Song song">⇄ Song song</button>
+              <button id="btn-reload" class="st-dev" title="Tải lại giao diện">↻</button>
+              <a id="btn-newtab" class="st-dev" target="_blank" rel="noopener" title="Mở giao diện ở tab mới">↗</a>
+            </div>
+          </div>
+
+          <div class="st-views" role="tablist" aria-label="Chế độ xem">
+            <button class="st-view active" data-view="design" role="tab">🎨 Giao diện</button>
+            <button class="st-view" data-view="aistudio" role="tab">🧪 AI Studio (Gemini)</button>
+          </div>
+
+          <div id="stage" class="st-stage">
+            <div class="st-glow a"></div><div class="st-glow b"></div>
+            <div id="dev-desktop" class="st-device st-desktop">
+              <div class="st-winbar"><span class="st-dots"><i></i><i></i><i></i></span><span id="win-title" class="st-wintitle">Windows • bản mô phỏng</span><span class="st-live"><i></i>LIVE</span></div>
+              <iframe id="fr-desktop" title="Windows preview"></iframe>
+            </div>
+            <div id="dev-mobile" class="st-device st-mobile hidden">
+              <div class="st-notch"></div>
+              <iframe id="fr-mobile" title="Android preview"></iframe>
+            </div>
+            <div id="empty" class="st-empty">
+              <div class="st-empty-ico">🎨</div>
+              <b>Studio sẵn sàng</b>
+              <p>Gõ prompt, dán brief từ AI, hoặc tạo app mới — giao diện sẽ hiện ngay tại đây.</p>
+            </div>
+          </div>
+
+          <!-- AI Studio playground embedded in the design page -->
+          <section id="view-aistudio" class="st-aistudio hidden" aria-label="AI Studio (Gemini)">
+            <aside class="as-side">
+              <div class="as-title">⚙ Thiết lập chạy</div>
+              <label class="st-lbl" for="as-model">Mô hình</label>
+              <select id="as-model" class="st-field"><option value="gemini-2.5-flash">gemini-2.5-flash</option></select>
+              <label class="st-lbl" for="as-temp">Nhiệt độ: <b id="as-temp-v">0.7</b></label>
+              <input id="as-temp" type="range" min="0" max="2" step="0.1" value="0.7" />
+              <label class="st-lbl" for="as-system">System instruction</label>
+              <textarea id="as-system" class="st-field st-ta" rows="7" maxlength="4000"></textarea>
+              <label class="as-check"><input id="as-ctx" type="checkbox" checked /> Kèm ngữ cảnh dự án đang chọn</label>
+              <button id="as-new" class="st-btn">🗑 Cuộc trò chuyện mới</button>
+              <button id="as-open-real" class="st-btn st-primary" title="Mở Google AI Studio thật ở cửa sổ gắn cạnh bên">🪟 Mở Google AI Studio cạnh bên</button>
+        <button id="as-open-muse" class="st-btn" title="Mở Muse AI (Meta) ở cửa sổ gắn cạnh bên — cần đăng nhập tài khoản Muse của bạn">🟣 Mở Muse AI cạnh bên</button>
+              <p class="st-hint">Google không cho nhúng AI Studio vào khung trong trang (X-Frame-Options: DENY), nên playground bên cạnh chạy cùng mô hình Gemini ngay trong Studio. Muốn dùng giao diện AI Studio gốc, mở ở cửa sổ cạnh bên rồi dán kết quả vào đây.</p>
+            </aside>
+            <div class="as-main">
+              <div id="as-log" class="as-log" aria-live="polite"></div>
+              <div id="as-chips" class="st-chips as-chips">
+                <button class="st-chip" data-as="Viết brief cho một app ghi chú nhanh dành cho shipper, theo đúng cấu trúc Studio.">📝 Viết brief app</button>
+                <button class="st-chip" data-as="Đề xuất 3 bảng màu (mã #rrggbb) cho app hiện tại, kèm lý do và độ tương phản.">🎨 Đề xuất bảng màu</button>
+                <button class="st-chip" data-as="Hãy phản biện thiết kế hiện tại: điểm yếu về dễ dùng và 3 cải tiến cụ thể.">🔎 Phản biện thiết kế</button>
+                <button class="st-chip" data-as="Viết giúp tôi một prompt tạo icon cho app này, phong cách phẳng, nền gradient, bo tròn.">🖼 Prompt tạo icon</button>
+              </div>
+              <form id="as-form" class="as-form" autocomplete="off">
+                <textarea id="as-input" class="st-field" rows="2" maxlength="8000" placeholder="Nhắn cho Gemini… (Enter để gửi, Shift+Enter xuống dòng)"></textarea>
+                <button id="as-send" class="st-btn st-primary" type="submit">Gửi ▶</button>
+              </form>
+            </div>
+          </section>
+
+          <div id="toast" class="st-toast hidden" role="status"></div>
+        </section>
+
+        <!-- ============ Right: analysis & build ============ -->
+        <aside class="st-right" aria-label="Phân tích và build">
+          <div class="st-card">
+            <div class="st-sec-title">Phân tích AI</div>
+            <div id="bp-summary" class="st-muted">Chưa có dự án.</div>
+            <div id="bp-screens" class="st-tags"></div>
+          </div>
+          <div class="st-card">
+            <div class="st-sec-title">Yêu cầu → màn hình</div>
+            <div id="bp-trace" class="st-list"></div>
+          </div>
+          <div class="st-card">
+            <div class="st-sec-title">Chỉ thị đã giao cho Agent</div>
+            <div id="bp-dir" class="st-list"></div>
+          </div>
+          <div class="st-card st-build">
+            <div class="st-sec-title">Build & bàn giao</div>
+            <button id="btn-build" class="st-btn st-primary" disabled>🔨 Đồng bộ vào mã nguồn & Build thật</button>
+            <div class="st-row">
+              <button id="btn-copy-brief" class="st-btn" disabled>📋 Copy brief Antigravity</button>
+              <button id="btn-agy" class="st-btn" disabled>🚀 Mở Antigravity</button>
+            </div>
+            <div id="build-state" class="st-muted"></div>
+            <div id="outputs" class="st-list"></div>
+            <pre id="build-log" class="st-log hidden"></pre>
+          </div>
+        </aside>
+      </main>
+    </div>
+  </body>
+</html>

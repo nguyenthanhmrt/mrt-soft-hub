@@ -1,0 +1,1439 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MRT SOFT HUB — Phòng Điều Hành Công Ty Phần Mềm 3D</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap"
+      rel="stylesheet"
+    />
+    <script type="module" crossorigin src="./assets/main-BH3fGOyn.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/webEngine-DQRjvL2s.js">
+    <link rel="stylesheet" crossorigin href="./assets/main-BHhhNBa1.css">
+  </head>
+  <body>
+    <div id="app"></div>
+
+    <!-- Flycam POV Viewfinder HUD -->
+    <div id="flycam-hud" class="flycam-hud hidden" aria-hidden="true">
+      <div class="flycam-corner tl"></div>
+      <div class="flycam-corner tr"></div>
+      <div class="flycam-corner bl"></div>
+      <div class="flycam-corner br"></div>
+      <div class="flycam-crosshair">+</div>
+      <div class="flycam-telemetry glass-panel">
+        <span class="rec-dot"></span>
+        <span id="flycam-telemetry-text">REC • FLYCAM-01 • MRT SOFT HUB</span>
+      </div>
+    </div>
+
+    <!-- Top-left title badge + Studio trigger -->
+    <header class="hud-header glass-panel">
+      <div class="brand-row">
+        <span class="status-dot" id="header-status-dot"></span>
+        <div class="brand-text">
+          <h1 class="hud-title">MRT SOFT HUB</h1>
+          <p class="hud-subtitle" id="header-project-name">SmartPOS Bán Hàng Đa Chi Nhánh</p>
+        </div>
+        <button id="btn-header-supreme" class="supreme-trigger-btn" title="Mở màn hình Prompt Chỉ đạo quyền cao nhất (Phím P)">
+          ★ Chỉ đạo
+        </button>
+        <button id="btn-open-studio" class="studio-trigger-btn" title="Mở Studio nhập yêu cầu & xem quy trình">
+          + Nhập Yêu Cầu
+        </button>
+        <button id="btn-lang-toggle" class="icon-btn" title="Chuyển ngôn ngữ (VI / EN)" aria-label="Language">VI</button>
+        <button id="btn-min-header" class="icon-btn min-btn" title="Thu nhỏ thanh tiêu đề" aria-label="Thu nhỏ">–</button>
+      </div>
+      <div class="header-meta">
+        <span class="meta-pill" id="live-clock">--:--:--</span>
+        <span class="meta-pill" id="header-version">v1.0.0</span>
+        <span class="meta-pill status-healthy" id="ops-status-pill">SYSTEM HEALTHY</span>
+        <a id="link-agensi-skill" class="meta-pill" href="https://www.agensi.io/skills/mrt-soft-hub" target="_blank" rel="noopener" style="text-decoration:none;color:#38bdf8;" title="Install MRT Soft Hub Agent Skill on Agensi.io">⚡ Cài trên Agensi</a>
+      </div>
+    </header>
+
+    <!-- Top-center ultra-slim 6-stage SDLC pipeline bar -->
+    <nav id="pipeline-bar" class="pipeline-bar glass-panel" aria-label="Quy trình 6 giai đoạn sản xuất phần mềm">
+      <span class="pipe-min-label">Quy trình 6 bước</span>
+      <div id="pipeline-steps" class="pipeline-steps-wrap"></div>
+      <button id="btn-min-pipeline" class="icon-btn min-btn" title="Thu nhỏ thanh quy trình 6 bước" aria-label="Thu nhỏ">–</button>
+    </nav>
+
+    <!-- Left collapsible Software Project Studio Drawer -->
+    <aside id="studio-drawer" class="studio-drawer glass-panel hidden" aria-label="Studio điều hành dự án phần mềm">
+      <div class="drawer-header">
+        <div class="drawer-tabs">
+          <button class="tab-btn active" data-tab="create">Tạo Dự Án</button>
+          <button class="tab-btn" data-tab="pipeline">Quy trình 6 Bước</button>
+          <button class="tab-btn" data-tab="agents">Trao đổi AI</button>
+          <button class="tab-btn" data-tab="factory">Xưởng Thật</button>
+        </div>
+        <div class="win-actions">
+          <button id="btn-min-studio" class="icon-btn min-btn" title="Thu nhỏ Studio" aria-label="Thu nhỏ">–</button>
+          <button id="btn-close-studio" class="icon-btn" title="Đóng Studio" aria-label="Đóng">✕</button>
+        </div>
+      </div>
+
+      <!-- Tab 1: Create / Input Requirements -->
+      <div id="tab-create" class="drawer-body">
+        <div class="field-block">
+          <span class="field-label">Mẫu dự án nhanh</span>
+          <div id="template-chips" class="chip-grid"></div>
+        </div>
+
+        <form id="project-form" class="project-form">
+          <label class="field-block">
+            <span class="field-label">Tên phần mềm</span>
+            <input id="input-proj-name" type="text" required placeholder="VD: SmartPOS Bán Hàng" />
+          </label>
+
+          <div class="field-block">
+            <span class="field-label">Nền tảng đầu ra</span>
+            <div class="platform-checks">
+              <label class="plat-check">
+                <input type="checkbox" name="platform" value="android" checked />
+                <span>Android (.APK/.AAB)</span>
+              </label>
+              <label class="plat-check">
+                <input type="checkbox" name="platform" value="windows" checked />
+                <span>Windows (.EXE/.MSIX)</span>
+              </label>
+              <label class="plat-check">
+                <input type="checkbox" name="platform" value="web" />
+                <span>Web / Cloud</span>
+              </label>
+              <label class="plat-check">
+                <input type="checkbox" name="platform" value="ios" />
+                <span>iOS (.IPA)</span>
+              </label>
+            </div>
+          </div>
+
+          <label class="field-block">
+            <span class="field-label">Mô tả yêu cầu đầu vào</span>
+            <textarea
+              id="input-proj-desc"
+              rows="4"
+              required
+              placeholder="Mô tả tính năng cần xây dựng, quy trình nghiệp vụ, đồng bộ dữ liệu..."
+            ></textarea>
+          </label>
+
+          <label class="field-block">
+            <span class="field-label">Gói bảo hành & SLA</span>
+            <select id="input-warranty">
+              <option value="12">12 tháng — Tiêu chuẩn (8x5 Support)</option>
+              <option value="24" selected>24 tháng — Doanh nghiệp (SLA 99.98% 24/7)</option>
+            </select>
+          </label>
+
+          <label class="plat-check real-disk-check">
+            <input id="chk-real-disk" type="checkbox" checked />
+            <span>Tạo mã nguồn &amp; build thật trên ổ cứng (projects/)</span>
+          </label>
+
+          <button type="submit" class="primary-btn submit-btn">
+            ⚡ Tạo Xưởng Thật &amp; Chạy Quy Trình Công Ty
+          </button>
+        </form>
+      </div>
+
+      <!-- Tab 2: Live 6-Stage Pipeline & Warranty Controls -->
+      <div id="tab-pipeline" class="drawer-body hidden">
+        <div class="sim-controls-row">
+          <button id="btn-sim-pause" class="mini-ctrl-btn">Tạm dừng</button>
+          <div class="speed-group">
+            <button class="speed-btn active" data-speed="1">1x</button>
+            <button class="speed-btn" data-speed="2">2x</button>
+            <button class="speed-btn" data-speed="4">4x</button>
+          </div>
+          <button id="btn-warranty-ticket" class="mini-ctrl-btn warranty-btn" title="Mô phỏng khách hàng báo lỗi bảo hành">
+            + Ticket Bảo Hành
+          </button>
+        </div>
+
+        <div id="stage-stepper" class="stage-stepper"></div>
+
+        <div class="artifacts-box">
+          <div class="field-label">Sản phẩm đầu ra & Gói cài đặt</div>
+          <div id="artifacts-list" class="artifacts-list"></div>
+        </div>
+      </div>
+
+      <!-- Tab 3: Live Vietnamese AI Agent-to-Agent Feed & Directive Input -->
+      <div id="tab-agents" class="drawer-body hidden">
+        <div class="field-label">Luồng trao đổi giữa 18 AI Agent (Tiếng Việt)</div>
+        <div id="agent-feed" class="agent-feed"></div>
+        <form id="directive-form" class="directive-form">
+          <input
+            id="input-directive"
+            type="text"
+            placeholder="Gửi chỉ đạo tiếng Việt cho các AI Agent..."
+            required
+          />
+          <button type="submit" class="mini-ctrl-btn send-btn">Gửi</button>
+        </form>
+      </div>
+
+      <!-- Tab 4: Real Hard-Drive Build & GitHub Factory -->
+      <div id="tab-factory" class="drawer-body hidden">
+        <div class="voice-conn-card">
+          <div class="voice-conn-head">
+            <span id="factory-conn-badge" class="voice-status-badge loading">◐ ĐANG KẾT NỐI...</span>
+            <button id="btn-factory-local" type="button" class="mini-ctrl-btn" title="Kết nối nhanh Server PC đang chạy (http://localhost:5173)">🖥 PC Local</button>
+          </div>
+          <span class="field-label">Chế độ Build &amp; Kết nối Server (Tunnel / Local)</span>
+          <select id="factory-mode-sel" class="voice-mini-select" title="Chọn động cơ build ứng dụng">
+            <option value="auto">Tự động (PC Local → Cloud → Web)</option>
+            <option value="cloud">☁ Cloud Build GitHub (.APK / .EXE — 0đ)</option>
+            <option value="browser">🌐 Build trên Trình duyệt (Chạy 24/7)</option>
+            <option value="remote">🖥 Chỉ dùng Server Local / Tunnel (.EXE/.APK)</option>
+          </select>
+          <div class="voice-url-row">
+            <input id="factory-remote-url" type="url" placeholder="URL Server Xưởng (Tunnel hoặc http://localhost:5173)" />
+            <button id="btn-factory-connect" type="button" class="mini-ctrl-btn send-btn">Kết nối</button>
+          </div>
+          <input id="factory-api-key" type="password" class="voice-mini-select" placeholder="Mã PIN Server (tùy chọn, nếu bật MRT_FACTORY_KEY)" />
+        </div>
+
+        <div id="local-only-card" class="voice-gemini-card local-only-card">
+          <div class="voice-conn-head"><span class="field-label">🔒 CHẾ ĐỘ CHỈ LOCALHOST</span></div>
+          <p class="local-only-text">Đã ngắt mọi kết nối GitHub (đẩy mã, Cloud Build, Releases, token). Xưởng build và test hoàn toàn trên máy này (PC Local). Bật lại GitHub sau khi hoàn thiện.</p>
+        </div>
+
+        <div id="factory-cloud-card" class="voice-gemini-card">
+          <div class="voice-conn-head">
+            <span class="field-label">☁ Cloud Build GitHub (.APK &amp; .EXE miễn phí)</span>
+            <a href="https://github.com/settings/tokens/new?scopes=repo,workflow&amp;description=MRT-Cloud-Build" target="_blank" rel="noopener" class="mini-ctrl-btn" style="text-decoration:none;" title="Mở GitHub tạo Classic Token đã tự động tích sẵn quyền repo + workflow">🔑 Tạo Token</a>
+          </div>
+          <input id="factory-cloud-repo" type="text" class="voice-mini-select" value="nguyenthanhmrt/mrt-soft-hub" placeholder="owner/repo (VD: nguyenthanhmrt/mrt-soft-hub)" />
+          <div class="voice-url-row">
+            <input id="factory-cloud-token" type="password" placeholder="GitHub Token (bấm 🔑 Tạo Token → Generate → dán vào đây)" />
+            <button id="btn-factory-save-cloud" type="button" class="mini-ctrl-btn send-btn">Lưu</button>
+          </div>
+          <div class="factory-actions">
+            <button id="btn-cloud-build-now" type="button" class="mini-ctrl-btn send-btn">☁ Build .APK/.EXE Cloud</button>
+            <button id="btn-cloud-releases" type="button" class="mini-ctrl-btn">📦 Bản Cloud đã build</button>
+          </div>
+        </div>
+
+        <div class="field-label">Công cụ Build &amp; Trạng thái Xưởng</div>
+        <div id="factory-tools" class="factory-tools">Đang kiểm tra công cụ...</div>
+
+        <div id="factory-active-card" class="factory-card">
+          <div class="factory-card-title">Chưa chọn dự án trên ổ cứng</div>
+          <div class="factory-card-path">Tạo dự án mới ở tab "Tạo Dự Án" hoặc chọn bên dưới.</div>
+        </div>
+
+        <div class="factory-actions">
+          <button id="btn-real-build" type="button" class="mini-ctrl-btn send-btn">⚡ Build Thật</button>
+          <button id="btn-open-folder" type="button" class="mini-ctrl-btn">📂 Mở Thư Mục</button>
+          <button id="btn-open-factory-stage" type="button" class="mini-ctrl-btn send-btn">👁 Giao diện &amp; Nghiệm thu</button>
+          <button id="btn-open-studio-page" type="button" class="mini-ctrl-btn" title="Mở trang Studio toàn màn hình: build theo prompt hoặc dán prompt từ AI">🪟 Studio toàn trang</button>
+          <button id="btn-open-antigravity-quick" type="button" class="mini-ctrl-btn">🚀 Mở Antigravity</button>
+        </div>
+
+        <div class="factory-gh-row">
+          <select id="sel-gh-vis" aria-label="Quyền riêng tư GitHub">
+            <option value="private" selected>GitHub: Private</option>
+            <option value="public">GitHub: Public</option>
+          </select>
+          <button id="btn-push-github" type="button" class="mini-ctrl-btn warranty-btn">🐙 Đẩy GitHub</button>
+        </div>
+
+        <div class="field-label">Terminal Build Thật</div>
+        <pre id="factory-console" class="factory-console">Sẵn sàng ghi mã nguồn ra ổ cứng &amp; biên dịch...</pre>
+
+        <div class="field-label">Dự án đã lưu trong projects/</div>
+        <div id="factory-projects-list" class="factory-projects-list"></div>
+      </div>
+    </aside>
+
+    <!-- Hover tooltip -->
+    <div id="tooltip" class="hud-tooltip hidden"></div>
+
+    <!-- Right-side Screen & Employee Inspector -->
+    <aside id="inspector" class="hud-inspector glass-panel hidden" aria-live="polite">
+      <div class="inspector-header">
+        <div>
+          <span class="inspector-badge" id="inspector-badge">MÀN HÌNH</span>
+          <h2 id="inspector-title">Chi tiết</h2>
+          <p id="inspector-role" class="inspector-role"></p>
+        </div>
+        <div class="win-actions">
+          <button id="btn-min-inspector" class="icon-btn min-btn" title="Thu nhỏ bảng chi tiết" aria-label="Thu nhỏ">–</button>
+          <button id="inspector-close" class="icon-btn" title="Đóng (ESC)" aria-label="Đóng">✕</button>
+        </div>
+      </div>
+      <div class="inspector-body">
+        <div class="inspector-preview-wrap">
+          <canvas id="inspector-preview" width="480" height="270" title="Bấm để phóng to xem chi tiết HD"></canvas>
+          <button id="btn-inspector-zoom" type="button" class="preview-zoom-btn" title="Phóng to toàn màn hình để xem chi tiết (Phím Z)">🔍 Phóng to HD</button>
+        </div>
+        <div id="inspector-metrics" class="metrics-grid"></div>
+        <div id="inspector-desc" class="inspector-desc"></div>
+
+        <!-- Direct Vietnamese AI Agent Interaction -->
+        <div id="agent-chat-section" class="agent-chat-section hidden">
+          <div class="agent-detail-box">
+            <div><span class="detail-tag">Đang làm gì:</span> <span id="agent-doing"></span></div>
+            <div><span class="detail-tag">Nhiệm vụ:</span> <span id="agent-task"></span></div>
+            <div><span class="detail-tag">Phối hợp với:</span> <span id="agent-peers"></span></div>
+          </div>
+
+          <div class="inspector-ai-config">
+            <div class="inspector-ai-head">
+              <span class="detail-tag">Cấu hình Model AI &amp; Giọng</span>
+              <span id="inspector-agent-gender" class="gender-pill male">♂ Nam</span>
+            </div>
+            <div class="inspector-ai-row">
+              <select id="sel-inspector-model" title="Chọn Model AI thực hiện nhiệm vụ"></select>
+              <select id="sel-inspector-voice" title="Chọn giọng CIT Voice cùng giới tính"></select>
+            </div>
+            <button type="button" id="btn-agent-run-task" class="mini-ctrl-btn send-btn">⚡ Chạy nhiệm vụ AI &amp; Đọc</button>
+          </div>
+
+          <div class="quick-q-row">
+            <button type="button" class="quick-q-btn" data-q="Bạn đang làm gì?">Đang làm gì?</button>
+            <button type="button" class="quick-q-btn" data-q="Nhiệm vụ của bạn là gì?">Nhiệm vụ gì?</button>
+            <button type="button" class="quick-q-btn" data-q="Bạn đang trao đổi với ai?">Trao đổi với ai?</button>
+            <button type="button" id="btn-agent-speak" class="quick-q-btn" title="Đọc phản hồi mới nhất bằng CIT Voice">🔊 Đọc phản hồi</button>
+          </div>
+
+          <div id="agent-chat-history" class="agent-chat-history"></div>
+
+          <form id="agent-chat-form" class="directive-form">
+            <input
+              id="input-agent-question"
+              type="text"
+              placeholder="Hỏi AI Agent bằng tiếng Việt..."
+              required
+            />
+            <button type="submit" class="mini-ctrl-btn send-btn">Hỏi</button>
+          </form>
+        </div>
+      </div>
+      <div class="inspector-footer">
+        <button id="btn-inspector-yt" class="secondary-btn" title="Mở trình phát YouTube Mini giải trí trên màn hình">
+          ▶ Giải trí YouTube Mini
+        </button>
+        <button id="btn-back-overview" class="primary-btn">Quay lại toàn cảnh (ESC)</button>
+      </div>
+    </aside>
+
+    <!-- Supreme Owner Command Prompt Console (Highest Authority) -->
+    <section id="supreme-window" class="supreme-window glass-panel hidden" aria-label="Bảng Chỉ Đạo Quyền Cao Nhất">
+      <div class="supreme-header">
+        <div class="supreme-title-wrap">
+          <span class="supreme-badge">★ QUYỀN CAO NHẤT</span>
+          <span class="supreme-title">Lệnh Chỉ Đạo Trực Tiếp</span>
+        </div>
+        <div class="win-actions">
+          <button id="btn-min-supreme" class="icon-btn min-btn" title="Thu nhỏ bảng Chỉ đạo" aria-label="Thu nhỏ">–</button>
+          <button id="btn-close-supreme" class="icon-btn" title="Đóng bảng Chỉ đạo" aria-label="Đóng">✕</button>
+        </div>
+      </div>
+      <div class="supreme-body">
+        <div class="field-label supreme-label">Lệnh thực thi nhanh (1 chạm)</div>
+        <div id="supreme-chips" class="supreme-chips"></div>
+
+        <form id="supreme-form" class="supreme-form">
+          <textarea
+            id="supreme-input"
+            rows="3"
+            placeholder="Nhập prompt chỉ đạo bất kỳ bằng tiếng Việt... (VD: Tạo app Android + Windows bán hàng, chuyển bước Xây dựng 4x, bật Ban đêm, bật Flycam, mở YouTube...)"
+            required
+          ></textarea>
+          <button type="submit" class="supreme-exec-btn">
+            ⚡ THỰC THI LỆNH TỐI CAO (Ctrl+Enter)
+          </button>
+        </form>
+
+        <div class="field-label supreme-label">Nhật ký thực thi trực tiếp</div>
+        <div id="supreme-history" class="supreme-history"></div>
+      </div>
+    </section>
+
+    <!-- Draggable, Minimizable System & Interface Customizer Window -->
+    <section id="settings-window" class="settings-window glass-panel hidden" aria-label="Tùy chỉnh giao diện và hệ thống">
+      <div class="settings-header">
+        <div class="settings-title-wrap">
+          <span class="settings-badge">⚙ HỆ THỐNG</span>
+          <span class="settings-title">Tùy chỉnh Giao diện & 3D</span>
+        </div>
+        <div class="win-actions">
+          <button id="btn-min-settings" class="icon-btn min-btn" title="Thu nhỏ Tùy chỉnh hệ thống" aria-label="Thu nhỏ">–</button>
+          <button id="btn-close-settings" class="icon-btn" title="Đóng Tùy chỉnh" aria-label="Đóng">✕</button>
+        </div>
+      </div>
+      <div class="settings-body">
+        <div class="set-tabs">
+          <button type="button" class="set-tab-btn active" data-set-tab="colors">🎨 Màu sắc</button>
+          <button type="button" class="set-tab-btn" data-set-tab="decor">🪴 Trang trí</button>
+          <button type="button" class="set-tab-btn" data-set-tab="equip">🖥 Thiết bị</button>
+          <button type="button" class="set-tab-btn" data-set-tab="layout">🪑 Bàn họp</button>
+          <button type="button" class="set-tab-btn" data-set-tab="opsboard">📺 Bảng VH</button>
+        </div>
+
+        <!-- Tab 1: Colors & Theme -->
+        <div id="set-tab-colors" class="set-tab-pane">
+          <div class="field-block">
+            <span class="field-label">🌌 Mô hình Trung tâm Vận hành (1 chạm)</span>
+            <div class="layout-grid">
+              <button type="button" class="set-theme-btn active" data-hub-mode="software">🏢 Công ty Phần mềm</button>
+              <button type="button" class="set-theme-btn" data-hub-mode="space">🚀 Trung tâm Vũ trụ</button>
+            </div>
+          </div>
+
+          <div class="field-block">
+            <span class="field-label">Chủ đề không gian &amp; giao diện</span>
+            <div id="set-themes" class="set-theme-grid"></div>
+          </div>
+
+          <div class="field-block">
+            <span class="field-label">Màu nhấn chủ đạo &amp; LED trần</span>
+            <div id="set-accents" class="accent-row"></div>
+          </div>
+
+          <div class="field-block">
+            <span class="field-label">Tùy chỉnh màu chi tiết phòng 3D</span>
+            <div class="color-grid">
+              <label class="color-card">
+                <span>Màu tường</span>
+                <input id="col-wall" type="color" value="#ffffff" />
+              </label>
+              <label class="color-card">
+                <span>Màu sàn</span>
+                <input id="col-floor" type="color" value="#ffffff" />
+              </label>
+              <label class="color-card">
+                <span>Mặt bàn dev</span>
+                <input id="col-desk" type="color" value="#f3f6fa" />
+              </label>
+              <label class="color-card">
+                <span>Da ghế &amp; Sofa</span>
+                <input id="col-chair" type="color" value="#ffffff" />
+              </label>
+              <label class="color-card">
+                <span>Khung kính/Vàng</span>
+                <input id="col-trim" type="color" value="#d9b87a" />
+              </label>
+              <label class="color-card">
+                <span>Ánh sáng trần</span>
+                <input id="col-ceiling" type="color" value="#f9fcff" />
+              </label>
+            </div>
+          </div>
+
+          <div class="field-block">
+            <span class="field-label">Trang phục nhân sự &amp; Leader MRT</span>
+            <div class="layout-grid">
+              <button type="button" class="set-theme-btn active" data-outfit-style="classic">👔 Công sở tối</button>
+              <button type="button" class="set-theme-btn" data-outfit-style="light">✨ Màu sáng</button>
+              <button type="button" class="set-theme-btn" data-outfit-style="white-uniform">🤍 Đồng phục trắng</button>
+              <button type="button" class="set-theme-btn" data-outfit-style="pastel-dept">🎨 Pastel phòng</button>
+            </div>
+            <div class="color-grid">
+              <label class="color-card">
+                <span>Áo / Vest</span>
+                <input id="col-outfit-shirt" type="color" value="#f8fafc" />
+              </label>
+              <label class="color-card">
+                <span>Quần</span>
+                <input id="col-outfit-pants" type="color" value="#cbd5e1" />
+              </label>
+            </div>
+          </div>
+
+          <div class="field-block">
+            <span class="field-label">Cỡ chữ giao diện</span>
+            <div class="scale-row">
+              <button type="button" class="mini-ctrl-btn scale-btn" data-font-scale="0.92">Nhỏ 92%</button>
+              <button type="button" class="mini-ctrl-btn scale-btn active" data-font-scale="1">Chuẩn 100%</button>
+              <button type="button" class="mini-ctrl-btn scale-btn" data-font-scale="1.12">Lớn 112%</button>
+            </div>
+          </div>
+
+          <label class="field-block">
+            <span class="field-label">Độ mờ nền kính HUD: <strong id="set-opacity-val">88%</strong></span>
+            <input id="set-opacity" type="range" min="65" max="96" value="88" />
+          </label>
+
+          <label class="field-block">
+            <span class="field-label">Tên thương hiệu trên tường đèn LED</span>
+            <input id="set-brand" type="text" maxlength="22" value="MRT SOFT HUB" placeholder="VD: MRT SOFT HUB" />
+          </label>
+        </div>
+
+        <!-- Tab 2: Room Decorations -->
+        <div id="set-tab-decor" class="set-tab-pane hidden">
+          <div class="field-block">
+            <span class="field-label">Trang trí nội thất &amp; mảng xanh 3D</span>
+            <div class="settings-toggles">
+              <label class="plat-check">
+                <input id="chk-plants" type="checkbox" checked />
+                <span>Cây xanh &amp; tường cây</span>
+              </label>
+              <label class="plat-check">
+                <input id="chk-carpet" type="checkbox" checked />
+                <span>Thảm trải sàn VIP</span>
+              </label>
+              <label class="plat-check">
+                <input id="chk-lounge" type="checkbox" checked />
+                <span>Sofa tiếp khách &amp; bàn trà</span>
+              </label>
+              <label class="plat-check">
+                <input id="chk-wall-art" type="checkbox" checked />
+                <span>Tranh nghệ thuật treo tường</span>
+              </label>
+              <label class="plat-check">
+                <input id="chk-ambient-strips" type="checkbox" checked />
+                <span>Đèn LED viền trần</span>
+              </label>
+              <label class="plat-check">
+                <input id="chk-bubbles" type="checkbox" checked />
+                <span>Bong bóng thoại 3D</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="field-block">
+            <span class="field-label">🖼 Panel khẩu hiệu treo tường (5 bảng — sửa trực tiếp)</span>
+            <div class="layout-grid">
+              <button type="button" class="set-theme-btn active" data-wp-preset="service">🤝 Dịch vụ &amp; CSKH</button>
+              <button type="button" class="set-theme-btn" data-wp-preset="tech">💻 Công nghệ &amp; AI</button>
+              <button type="button" class="set-theme-btn" data-wp-preset="culture">🏆 Văn hóa Đội ngũ</button>
+              <button type="button" class="set-theme-btn" data-wp-preset="sales">🚀 Tăng trưởng</button>
+            </div>
+            <div class="layout-grid">
+              <button type="button" class="set-theme-btn active" data-wp-style="luxury-dark">🌌 Đêm sang trọng</button>
+              <button type="button" class="set-theme-btn" data-wp-style="ivory-gold">🤍 Trắng Kem Gold</button>
+              <button type="button" class="set-theme-btn" data-wp-style="emerald-vip">🌿 Ngọc Lục Bảo</button>
+              <button type="button" class="set-theme-btn" data-wp-style="crimson-exec">🔴 Đỏ Trắng VIP</button>
+            </div>
+            <label class="field-block">
+              <span class="field-label">Tiêu đề chuyên mục trên các panel</span>
+              <input id="wp-category" type="text" maxlength="64" value="2. DỊCH VỤ, TƯ VẤN & CHĂM SÓC KHÁCH HÀNG" placeholder="VD: 2. Dịch vụ, Tư vấn & Chăm sóc khách hàng" />
+            </label>
+            <div class="wp-editor-list">
+              <label class="wp-input-row">
+                <span class="wp-idx-badge">01 Trái</span>
+                <input id="wp-text-0" type="text" maxlength="110" value="Tận tâm từ những điều nhỏ nhất." />
+              </label>
+              <label class="wp-input-row">
+                <span class="wp-idx-badge">02 Phải</span>
+                <input id="wp-text-1" type="text" maxlength="110" value="Đồng hành cùng sự thịnh vượng của bạn." />
+              </label>
+              <label class="wp-input-row">
+                <span class="wp-idx-badge">03 Sau-T</span>
+                <input id="wp-text-2" type="text" maxlength="110" value="Trao niềm tin, nhận giá trị." />
+              </label>
+              <label class="wp-input-row">
+                <span class="wp-idx-badge">04 Giữa</span>
+                <input id="wp-text-3" type="text" maxlength="110" value="Luôn lắng nghe, luôn thấu hiểu, luôn đồng hành." />
+              </label>
+              <label class="wp-input-row">
+                <span class="wp-idx-badge">05 Sau-P</span>
+                <input id="wp-text-4" type="text" maxlength="110" value="Sự hài lòng của bạn là thước đo thành công của chúng tôi." />
+              </label>
+            </div>
+            <div class="wp-actions-row">
+              <button id="btn-cam-wall-panels" type="button" class="mini-ctrl-btn send-btn">🎥 Xem tường Panel (3D)</button>
+              <button id="btn-wp-reset-service" type="button" class="mini-ctrl-btn">↺ Mẫu Dịch vụ CSKH</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 3: Office Equipment -->
+        <div id="set-tab-equip" class="set-tab-pane hidden">
+          <div class="field-block">
+            <span class="field-label">Trang thiết bị &amp; hạ tầng công ty</span>
+            <div class="settings-toggles">
+              <label class="plat-check">
+                <input id="chk-glass" type="checkbox" checked />
+                <span>Vách kính phòng ban</span>
+              </label>
+              <label class="plat-check">
+                <input id="chk-server-rack" type="checkbox" checked />
+                <span>Tủ Rack Server AI</span>
+              </label>
+              <label class="plat-check">
+                <input id="chk-coffee-bar" type="checkbox" checked />
+                <span>Quầy Coffee Bar</span>
+              </label>
+              <label class="plat-check">
+                <input id="chk-cctv" type="checkbox" checked />
+                <span>4 Camera CCTV trần</span>
+              </label>
+              <label class="plat-check">
+                <input id="chk-flycam" type="checkbox" checked />
+                <span>Flycam tuần tra</span>
+              </label>
+              <label class="plat-check">
+                <input id="chk-lockers" type="checkbox" checked />
+                <span>Tủ đồ Locker</span>
+              </label>
+              <label class="plat-check">
+                <input id="chk-clocks" type="checkbox" checked />
+                <span>3 Đồng hồ thế giới</span>
+              </label>
+              <label class="plat-check">
+                <input id="chk-autowalk" type="checkbox" checked />
+                <span>MRT tự đi giao việc</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 4: Room Layout (Workstation <-> Meeting Room) -->
+        <div id="set-tab-layout" class="set-tab-pane hidden">
+          <div class="field-block">
+            <span class="field-label">Bố trí bàn ghế &amp; phòng họp (18 nhân sự + Leader MRT)</span>
+            <div id="layout-presets" class="layout-grid">
+              <button type="button" class="set-theme-btn active" data-room-layout="work">💻 Làm việc (6 Phòng)</button>
+              <button type="button" class="set-theme-btn" data-room-layout="boardroom">🏛 Họp Hội Đồng</button>
+              <button type="button" class="set-theme-btn" data-room-layout="u_shape">📐 Họp Chữ U</button>
+              <button type="button" class="set-theme-btn" data-room-layout="roundtable">⭕ Họp Bàn Tròn</button>
+            </div>
+          </div>
+
+          <div class="field-block">
+            <span class="field-label">Tùy chọn phòng họp &amp; chuyển đổi</span>
+            <div class="settings-toggles">
+              <label class="plat-check">
+                <input id="chk-meeting-props" type="checkbox" checked />
+                <span>Laptop, Micro &amp; Hologram họp</span>
+              </label>
+              <label class="plat-check">
+                <input id="chk-auto-meeting-board" type="checkbox" checked />
+                <span>Tự chuyển Bảng VH sang Họp</span>
+              </label>
+              <label class="plat-check">
+                <input id="chk-auto-focus-layout" type="checkbox" checked />
+                <span>Tự xoay camera khi đổi bố trí</span>
+              </label>
+            </div>
+          </div>
+
+          <button id="btn-cam-meeting" type="button" class="mini-ctrl-btn send-btn">🎥 Xem góc toàn cảnh Phòng Họp</button>
+        </div>
+
+        <!-- Tab 5: Customizable 3D Operations Board (LED Wall) -->
+        <div id="set-tab-opsboard" class="set-tab-pane hidden">
+          <div class="field-block">
+            <span class="field-label">Cài nhanh 1 chạm (Presets Màn hình LED)</span>
+            <div class="layout-grid">
+              <button type="button" class="set-theme-btn" data-ops-preset="noc">⚡ Vận hành NOC</button>
+              <button type="button" class="set-theme-btn" data-ops-preset="vip-meeting">🏛 Họp Trắng Đỏ</button>
+              <button type="button" class="set-theme-btn" data-ops-preset="kpi-gold">📊 KPI Hoàng Kim</button>
+              <button type="button" class="set-theme-btn" data-ops-preset="slide-cinema">🖼 Chiếu Slide Rộng</button>
+            </div>
+          </div>
+
+          <div class="field-block">
+            <span class="field-label">Kiểu màn hình 3D &amp; Kích thước</span>
+            <div class="scale-row">
+              <button type="button" class="mini-ctrl-btn scale-btn active" data-ops-style="flat">Phẳng 3 tấm</button>
+              <button type="button" class="mini-ctrl-btn scale-btn" data-ops-style="curved">Cong 3D</button>
+              <button type="button" class="mini-ctrl-btn scale-btn" data-ops-style="cinema">Rộng 1 tấm</button>
+            </div>
+            <div class="scale-row">
+              <button type="button" class="mini-ctrl-btn scale-btn" data-ops-wall-scale="0.88">Nhỏ 88%</button>
+              <button type="button" class="mini-ctrl-btn scale-btn active" data-ops-wall-scale="1">Chuẩn 100%</button>
+              <button type="button" class="mini-ctrl-btn scale-btn" data-ops-wall-scale="1.12">Lớn 112%</button>
+            </div>
+          </div>
+
+          <div class="field-block">
+            <span class="field-label">Giao diện Bảng Vận Hành 3D</span>
+            <div id="ops-themes" class="layout-grid"></div>
+          </div>
+
+          <div class="field-block">
+            <span class="field-label">Màu sắc tự chọn cho Màn hình LED &amp; Khung</span>
+            <label class="plat-check">
+              <input id="chk-ops-custom-colors" type="checkbox" />
+              <span>Dùng bảng màu LED tự chọn</span>
+            </label>
+            <div class="color-grid">
+              <label class="color-card">
+                <span>Nền LED</span>
+                <input id="col-ops-bg" type="color" value="#030812" />
+              </label>
+              <label class="color-card">
+                <span>Màu nhấn LED</span>
+                <input id="col-ops-accent" type="color" value="#38bdf8" />
+              </label>
+              <label class="color-card">
+                <span>Màu chữ LED</span>
+                <input id="col-ops-text" type="color" value="#f8fafc" />
+              </label>
+              <label class="color-card">
+                <span>Viền khung 3D</span>
+                <input id="col-ops-frame" type="color" value="#11151d" />
+              </label>
+            </div>
+          </div>
+
+          <div class="field-block">
+            <span class="field-label">Chế độ hiển thị nội dung chính</span>
+            <div id="ops-modes" class="layout-grid"></div>
+          </div>
+
+          <div class="field-block">
+            <span class="field-label">Trình chiếu Ảnh / Slide lên Màn hình LED</span>
+            <input id="ops-cfg-image-file" type="file" accept="image/*" class="hidden" />
+            <div class="rep-chip-row">
+              <button id="btn-ops-upload-img" type="button" class="mini-ctrl-btn send-btn">📁 Tải ảnh lên LED</button>
+              <button id="btn-ops-clear-img" type="button" class="mini-ctrl-btn">✕ Xóa ảnh</button>
+              <select id="ops-cfg-image-fit" class="voice-mini-select" title="Cách canh ảnh trên LED">
+                <option value="contain">Vừa khung</option>
+                <option value="cover">Phủ đầy</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field-block">
+            <span class="field-label">Biển LED Tên Công Ty (Phía trên)</span>
+            <label class="plat-check">
+              <input id="chk-ops-brandsign" type="checkbox" checked />
+              <span>Hiện biển tên phía trên</span>
+            </label>
+            <div class="scale-row">
+              <button type="button" class="mini-ctrl-btn scale-btn active" data-ops-brand-style="neon">Neon</button>
+              <button type="button" class="mini-ctrl-btn scale-btn" data-ops-brand-style="white-red">Trắng Đỏ</button>
+              <button type="button" class="mini-ctrl-btn scale-btn" data-ops-brand-style="gold">Hoàng Kim</button>
+            </div>
+          </div>
+
+          <label class="field-block">
+            <span class="field-label">Tiêu đề tùy chỉnh trên Bảng Vận Hành (để trống = theo dự án)</span>
+            <input id="ops-cfg-title" type="text" maxlength="42" placeholder="VD: PHIÊN HỌP CHIẾN LƯỢC Q4 // MRT" />
+          </label>
+
+          <label class="field-block">
+            <span class="field-label">Khẩu hiệu / Trạng thái góc phải trên bảng</span>
+            <input id="ops-cfg-subtitle" type="text" maxlength="60" placeholder="VD: MỤC TIÊU TUẦN: HOÀN THÀNH ANDROID + WINDOWS" />
+          </label>
+
+          <label class="field-block">
+            <span class="field-label">Nội dung Nghị sự / Thông báo họp (mỗi dòng 1 mục)</span>
+            <textarea id="ops-cfg-agenda" class="ops-textarea" rows="3" placeholder="1. Rà soát tiến độ 6 phòng ban..."></textarea>
+          </label>
+
+          <div class="field-block">
+            <div class="settings-toggles">
+              <label class="plat-check">
+                <input id="chk-ops-clock" type="checkbox" checked />
+                <span>Đồng hồ số trên LED</span>
+              </label>
+              <label class="plat-check">
+                <input id="chk-ops-marquee" type="checkbox" />
+                <span>Chữ chạy dưới đáy</span>
+              </label>
+            </div>
+            <input id="ops-cfg-marquee" type="text" maxlength="160" placeholder="Nội dung chữ chạy dưới đáy màn hình LED..." />
+          </div>
+
+          <div class="rep-custom-grid">
+            <label class="field-block">
+              <span class="field-label">Độ sáng LED: <strong id="ops-cfg-brightness-val">100%</strong></span>
+              <input id="ops-cfg-brightness" type="range" min="60" max="160" value="100" />
+            </label>
+            <div class="field-block">
+              <span class="field-label">Cỡ chữ bảng</span>
+              <div class="scale-row">
+                <button type="button" class="mini-ctrl-btn scale-btn" data-ops-scale="0.9">Nhỏ</button>
+                <button type="button" class="mini-ctrl-btn scale-btn active" data-ops-scale="1">Chuẩn</button>
+                <button type="button" class="mini-ctrl-btn scale-btn" data-ops-scale="1.15">Lớn</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="field-block">
+            <span class="field-label">Bật / tắt khung trên Bảng Vận Hành</span>
+            <div class="settings-toggles">
+              <label class="plat-check">
+                <input id="chk-ops-left" type="checkbox" checked />
+                <span>Màn hình LED Trái</span>
+              </label>
+              <label class="plat-check">
+                <input id="chk-ops-right" type="checkbox" checked />
+                <span>Màn hình LED Phải</span>
+              </label>
+              <label class="plat-check">
+                <input id="chk-ops-radar" type="checkbox" checked />
+                <span>Radar 6 bộ phận</span>
+              </label>
+              <label class="plat-check">
+                <input id="chk-ops-aifeed" type="checkbox" checked />
+                <span>Luồng trao đổi AI</span>
+              </label>
+              <label class="plat-check">
+                <input id="chk-ops-deptgrid" type="checkbox" checked />
+                <span>6 Thẻ phòng ban</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="rep-chip-row">
+            <button id="btn-cam-opsboard" type="button" class="mini-ctrl-btn send-btn">🎥 Phóng to Bảng 3D</button>
+            <button id="btn-ops-zoom-hd" type="button" class="mini-ctrl-btn">🔍 Xem HD Toàn Màn Hình</button>
+          </div>
+        </div>
+
+        <div class="settings-actions">
+          <button id="btn-return-podium" type="button" class="mini-ctrl-btn">Gọi MRT về bục chỉ huy</button>
+          <button id="btn-reset-settings" type="button" class="mini-ctrl-btn">Khôi phục mặc định</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Draggable, Minimizable Floating AI Voice Window (CIT Voice • Gemini TTS • Web Speech) -->
+    <section id="voice-window" class="voice-window glass-panel hidden" aria-label="Hệ thống Giọng nói AI">
+      <div class="voice-header">
+        <div class="voice-title-wrap">
+          <span class="voice-badge">🔊 AI VOICE</span>
+          <span class="voice-title">Giọng nói AI (CIT • Gemini • Web)</span>
+        </div>
+        <div class="win-actions">
+          <button id="btn-min-voice" class="icon-btn min-btn" title="Thu nhỏ cửa sổ Giọng nói" aria-label="Thu nhỏ">–</button>
+          <button id="btn-close-voice" class="icon-btn" title="Đóng Giọng nói" aria-label="Đóng">✕</button>
+        </div>
+      </div>
+      <div class="voice-body">
+        <div class="voice-engine-row">
+          <span class="field-label">Động cơ đọc giọng AI</span>
+          <select id="voice-engine-mode" title="Chọn nguồn đọc giọng nói">
+            <option value="auto">⚡ Tự động (CIT → Gemini → Web)</option>
+            <option value="gemini">✨ Model Gemini TTS (24 kHz)</option>
+            <option value="cit">🎙 CIT Voice Clone (48 kHz)</option>
+            <option value="browser">🌐 Giọng Nam/Nữ Trình Duyệt (Web)</option>
+          </select>
+        </div>
+
+        <div id="voice-gemini-card" class="voice-gemini-card">
+          <div class="voice-conn-head">
+            <span class="detail-tag">✨ CẤU HÌNH GEMINI TTS</span>
+            <select id="voice-gemini-model" class="voice-mini-select" title="Chọn Model Gemini TTS">
+              <option value="gemini-2.5-flash-preview-tts">Gemini 2.5 Flash TTS</option>
+              <option value="gemini-2.5-pro-preview-tts">Gemini 2.5 Pro TTS</option>
+            </select>
+          </div>
+          <div class="voice-url-row">
+            <input
+              id="voice-gemini-key"
+              type="password"
+              autocomplete="off"
+              placeholder="Dán Gemini API Key (chỉ lưu cục bộ trình duyệt)..."
+            />
+            <button id="btn-voice-save-gemini" type="button" class="mini-ctrl-btn send-btn">Lưu</button>
+          </div>
+        </div>
+
+        <div class="voice-conn-card">
+          <div class="voice-conn-head">
+            <span id="voice-status-badge" class="voice-status-badge offline">○ CHƯA BẬT</span>
+            <span id="voice-dir-path" class="voice-dir-path">E:\New\SOFT\cit-voice-clone</span>
+          </div>
+          <div id="voice-engine-info" class="voice-engine-info">Đang kiểm tra trạng thái CIT Voice Clone...</div>
+          <div class="voice-url-row">
+            <input
+              id="voice-remote-url"
+              type="url"
+              placeholder="URL CIT Voice Clone (trống = Tự dò 127.0.0.1:8002, hoặc Tunnel https://...)"
+            />
+            <button id="btn-voice-connect-url" type="button" class="mini-ctrl-btn">Kết nối</button>
+          </div>
+          <div class="voice-server-actions">
+            <button id="btn-voice-start" type="button" class="mini-ctrl-btn send-btn">▶ Bật CIT Voice</button>
+            <button id="btn-voice-stop" type="button" class="mini-ctrl-btn">■ Tắt</button>
+            <button id="btn-voice-refresh" type="button" class="mini-ctrl-btn">↻ Kiểm tra</button>
+          </div>
+        </div>
+
+        <div class="voice-roster-head">
+          <span class="field-label">19 AI Agent: Model • Nhiệm vụ • Giọng theo giới tính</span>
+          <button id="btn-voice-reset-roster" type="button" class="mini-ctrl-btn" title="Khôi phục Model & Giọng mặc định">↺ Mặc định</button>
+        </div>
+        <div id="voice-agent-roster" class="voice-roster"></div>
+
+        <label class="field-block">
+          <span class="field-label">Tốc độ đọc: <strong id="voice-speed-val">1.05x</strong></span>
+          <input id="voice-speed" type="range" min="0.8" max="1.4" step="0.05" value="1.05" />
+        </label>
+
+        <div class="voice-auto-checks">
+          <label class="plat-check">
+            <input id="chk-voice-supreme" type="checkbox" checked />
+            <span>Tự đọc lệnh Chỉ đạo Tối Cao</span>
+          </label>
+          <label class="plat-check">
+            <input id="chk-voice-agent" type="checkbox" checked />
+            <span>Tự đọc câu trả lời AI Agent</span>
+          </label>
+          <label class="plat-check">
+            <input id="chk-voice-stage" type="checkbox" />
+            <span>Tự báo cáo khi chuyển giai đoạn SDLC</span>
+          </label>
+        </div>
+
+        <form id="voice-test-form" class="voice-test-form">
+          <textarea
+            id="voice-test-input"
+            rows="2"
+            placeholder="Nhập câu tiếng Việt để Leader MRT đọc thử..."
+          >Xin chào sếp! Phòng điều hành MRT SOFT HUB đã kết nối thành công với CIT Voice Studio.</textarea>
+          <div class="voice-test-actions">
+            <button id="btn-voice-speak" type="submit" class="mini-ctrl-btn send-btn">🔊 Đọc thử</button>
+            <button id="btn-voice-cancel" type="button" class="mini-ctrl-btn">■ Dừng</button>
+            <button id="btn-voice-convo" type="button" class="mini-ctrl-btn warranty-btn">🎙 Đọc hội thoại nhóm</button>
+          </div>
+        </form>
+
+        <div id="voice-speaking-status" class="voice-speaking-status">Sẵn sàng kết nối giọng nói tiếng Việt cục bộ.</div>
+        <audio id="voice-audio-player" class="voice-audio-player" controls></audio>
+        <div class="voice-ai-note">Giọng đọc được tạo bằng AI • CIT Voice Studio / Model Gemini TTS / Web Speech API</div>
+      </div>
+    </section>
+
+    <!-- Draggable, Minimizable, Customizable Progress & Report Display Window -->
+    <section id="report-window" class="report-window glass-panel hidden" aria-label="Màn hình hiển thị tiến độ báo cáo">
+      <div class="report-header">
+        <div class="report-title-wrap">
+          <span class="report-badge">📊 BÁO CÁO</span>
+          <span id="rep-header-title" class="report-title">BÁO CÁO TIẾN ĐỘ DỰ ÁN — MRT SOFT HUB</span>
+        </div>
+        <div class="win-actions">
+          <button id="btn-rep-customize" class="mini-ctrl-btn" title="Mở bảng tùy chỉnh giao diện báo cáo">⚙ Tùy chỉnh</button>
+          <button id="btn-rep-size" class="mini-ctrl-btn" title="Đổi kích thước cửa sổ">Vừa</button>
+          <button id="btn-min-report" class="icon-btn min-btn" title="Thu nhỏ Màn hình Báo cáo" aria-label="Thu nhỏ">–</button>
+          <button id="btn-close-report" class="icon-btn" title="Đóng Báo cáo" aria-label="Đóng">✕</button>
+        </div>
+      </div>
+
+      <!-- Collapsible Report Customizer Panel -->
+      <div id="rep-custom-panel" class="report-custom-panel hidden">
+        <label class="field-block">
+          <span class="field-label">Tiêu đề màn hình báo cáo</span>
+          <input id="rep-cfg-title" type="text" maxlength="64" placeholder="VD: BÁO CÁO TIẾN ĐỘ DỰ ÁN — MRT SOFT HUB" />
+        </label>
+
+        <div class="rep-custom-grid">
+          <div class="field-block">
+            <span class="field-label">Chủ đề màu sắc</span>
+            <div id="rep-cfg-themes" class="rep-chip-row"></div>
+          </div>
+          <div class="field-block">
+            <span class="field-label">Màu nhấn</span>
+            <div id="rep-cfg-accents" class="accent-row"></div>
+          </div>
+        </div>
+
+        <div class="rep-custom-grid">
+          <div class="field-block">
+            <span class="field-label">Bố cục cột</span>
+            <div class="rep-chip-row">
+              <button type="button" class="mini-ctrl-btn" data-rep-layout="2col">2 Cột</button>
+              <button type="button" class="mini-ctrl-btn" data-rep-layout="1col">1 Cột</button>
+            </div>
+          </div>
+          <div class="field-block">
+            <span class="field-label">Cỡ chữ báo cáo</span>
+            <div class="rep-chip-row">
+              <button type="button" class="mini-ctrl-btn" data-rep-scale="0.92">Nhỏ</button>
+              <button type="button" class="mini-ctrl-btn" data-rep-scale="1">Chuẩn</button>
+              <button type="button" class="mini-ctrl-btn" data-rep-scale="1.12">Lớn</button>
+            </div>
+          </div>
+        </div>
+
+        <label class="field-block">
+          <span class="field-label">Độ mờ nền báo cáo: <strong id="rep-cfg-opacity-val">92%</strong></span>
+          <input id="rep-cfg-opacity" type="range" min="72" max="98" value="92" />
+        </label>
+
+        <div class="field-block">
+          <span class="field-label">Thành phần hiển thị</span>
+          <div class="rep-checks-row">
+            <label class="plat-check"><input id="chk-rep-kpi" type="checkbox" checked /><span>Chỉ số KPI</span></label>
+            <label class="plat-check"><input id="chk-rep-stages" type="checkbox" checked /><span>6 Phòng ban</span></label>
+            <label class="plat-check"><input id="chk-rep-agents" type="checkbox" checked /><span>AI Agents</span></label>
+            <label class="plat-check"><input id="chk-rep-outputs" type="checkbox" checked /><span>Build &amp; Log</span></label>
+            <label class="plat-check"><input id="chk-rep-memo" type="checkbox" checked /><span>Ghi chú sếp</span></label>
+          </div>
+        </div>
+
+        <div class="rep-chip-row">
+          <button id="btn-rep-reset" type="button" class="mini-ctrl-btn">↺ Khôi phục mặc định</button>
+        </div>
+      </div>
+
+      <!-- Live Report Content -->
+      <div class="report-body">
+        <div id="rep-hero" class="rep-hero"></div>
+
+        <div id="rep-sec-kpi">
+          <div id="rep-kpi-grid" class="rep-kpi-grid"></div>
+        </div>
+
+        <div class="rep-columns">
+          <div id="rep-sec-stages" class="rep-section">
+            <span class="field-label">Tiến độ 6 phòng ban (Bấm để xem 3D)</span>
+            <div id="rep-stages-list" class="rep-stage-list"></div>
+          </div>
+
+          <div class="rep-stage-list">
+            <div id="rep-sec-agents" class="rep-section">
+              <span class="field-label">AI Agent đang phụ trách</span>
+              <div id="rep-agents-list" class="rep-agents-list"></div>
+            </div>
+
+            <div id="rep-sec-outputs" class="rep-section">
+              <span class="field-label">Sản phẩm Xưởng Thật &amp; Nhật ký</span>
+              <div id="rep-outputs-list" class="rep-outputs-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="rep-sec-memo" class="rep-memo-box">
+          <span class="field-label">Ghi chú &amp; Kết luận báo cáo (được đọc kèm giọng AI)</span>
+          <textarea id="rep-memo-input" rows="2" placeholder="Nhập ghi chú điều hành hoặc kết luận cuộc họp..."></textarea>
+        </div>
+      </div>
+
+      <div class="report-footer">
+        <div class="report-footer-actions">
+          <button id="btn-rep-speak" type="button" class="mini-ctrl-btn send-btn">🔊 Đọc báo cáo</button>
+          <button id="btn-rep-export" type="button" class="mini-ctrl-btn">⬇ Xuất .MD</button>
+        </div>
+        <span id="rep-updated-at" class="rep-updated-at">--:--:--</span>
+      </div>
+    </section>
+
+    <!-- Draggable, Minimizable Floating YouTube Mini Entertainment Window -->
+    <section id="yt-window" class="yt-window glass-panel hidden" aria-label="YouTube Mini Giải Trí">
+      <div class="yt-header">
+        <div class="yt-title-wrap">
+          <span class="yt-badge">▶ YOUTUBE MINI</span>
+          <span class="yt-title">Giải trí & Nhạc Lofi</span>
+        </div>
+        <div class="win-actions">
+          <button id="btn-resize-yt" class="mini-ctrl-btn" title="Đổi kích thước cửa sổ">Vừa</button>
+          <button id="btn-min-yt" class="icon-btn min-btn" title="Thu nhỏ (vẫn phát nhạc)" aria-label="Thu nhỏ">–</button>
+          <button id="btn-close-yt" class="icon-btn" title="Đóng YouTube Mini" aria-label="Đóng">✕</button>
+        </div>
+      </div>
+      <div class="yt-body">
+        <div id="yt-presets" class="yt-presets"></div>
+        <form id="yt-url-form" class="directive-form">
+          <input
+            id="yt-url-input"
+            type="text"
+            placeholder="Dán link YouTube (watch?v=, youtu.be/, shorts/)..."
+            required
+          />
+          <button type="submit" class="mini-ctrl-btn send-btn">Phát</button>
+        </form>
+        <div id="yt-status" class="yt-status">Chọn kênh hoặc dán link YouTube để phát</div>
+        <div class="yt-frame-wrap">
+          <iframe
+            id="yt-iframe"
+            title="YouTube Mini Player"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowfullscreen
+          ></iframe>
+        </div>
+      </div>
+    </section>
+
+    <!-- Build Completion Notification Toast with Direct Test Paths -->
+    <aside id="build-toast" class="build-toast glass-panel hidden" aria-live="polite" aria-label="Thông báo hoàn tất Build">
+      <div class="build-toast-head">
+        <div class="build-toast-title-wrap">
+          <span id="build-toast-badge" class="build-toast-badge">✅ BUILD HOÀN TẤT</span>
+          <span id="build-toast-title" class="build-toast-title">Dự án đã sẵn sàng test</span>
+        </div>
+        <button id="btn-close-build-toast" class="icon-btn" title="Đóng thông báo" aria-label="Đóng">✕</button>
+      </div>
+      <div class="build-toast-body">
+        <div id="build-toast-summary" class="build-toast-summary"></div>
+        <div id="build-toast-links" class="build-toast-links"></div>
+      </div>
+      <div class="build-toast-foot">
+        <button id="btn-toast-open-folder" type="button" class="mini-ctrl-btn">📂 Mở thư mục</button>
+        <button id="btn-toast-open-factory" type="button" class="mini-ctrl-btn send-btn">⚙ Mở Xưởng Thật</button>
+      </div>
+    </aside>
+
+    <!-- Draggable, Minimizable AI Model Selector & Optimal Advisor Window -->
+    <section id="ai-models-window" class="aim-window glass-panel hidden" aria-label="Tùy chọn & Đề xuất Model AI tối ưu">
+      <div class="aim-header">
+        <div class="aim-title-wrap">
+          <span class="aim-badge">🧠 MODEL AI</span>
+          <span class="aim-title">Tùy chọn &amp; Đề xuất Tối ưu</span>
+        </div>
+        <div class="win-actions">
+          <button id="btn-min-aim" class="icon-btn min-btn" title="Thu nhỏ bảng Model AI" aria-label="Thu nhỏ">–</button>
+          <button id="btn-close-aim" class="icon-btn" title="Đóng bảng Model AI" aria-label="Đóng">✕</button>
+        </div>
+      </div>
+
+      <div class="aim-tabs">
+        <button type="button" class="set-tab-btn active" data-aim-tab="optimal">★ Đề xuất tối ưu</button>
+        <button type="button" class="set-tab-btn" data-aim-tab="depts">🏢 Theo phòng</button>
+        <button type="button" class="set-tab-btn" data-aim-tab="catalog">📋 Danh sách Model &amp; 19 AI</button>
+      </div>
+
+      <div class="aim-body">
+        <!-- Tab 1: Optimal Advisor & Presets -->
+        <div id="aim-tab-optimal" class="aim-tab-pane">
+          <div id="aim-fleet-score" class="aim-score-card"></div>
+
+          <div class="field-block">
+            <span class="field-label">Chọn mục tiêu của bạn để hệ thống đề xuất cấu hình tối ưu</span>
+            <div class="layout-grid">
+              <button type="button" class="set-theme-btn active" data-aim-goal="complex-app">📱 App Đa Nền Tảng</button>
+              <button type="button" class="set-theme-btn" data-aim-goal="single-gemini">✨ Chỉ dùng Gemini</button>
+              <button type="button" class="set-theme-btn" data-aim-goal="budget-247">⚡ Nhanh &amp; Tiết kiệm</button>
+              <button type="button" class="set-theme-btn" data-aim-goal="security-perf">🛡 Code &amp; Bảo mật</button>
+            </div>
+            <div id="aim-goal-advice" class="aim-goal-advice"></div>
+          </div>
+
+          <div class="field-block">
+            <span class="field-label">5 Gói Cấu Hình Đề Xuất (Áp dụng 1 chạm)</span>
+            <div id="aim-profiles-list" class="aim-profiles-list"></div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Per-Department & Bulk Assignment -->
+        <div id="aim-tab-depts" class="aim-tab-pane hidden">
+          <div class="aim-bulk-card">
+            <span class="field-label">Áp dụng nhanh 1 Model cho toàn bộ 19 AI Agent</span>
+            <div class="voice-url-row">
+              <select id="aim-bulk-model" title="Chọn Model AI chung"></select>
+              <button id="btn-aim-apply-all" type="button" class="mini-ctrl-btn send-btn">Áp dụng cả 19</button>
+            </div>
+          </div>
+          <div id="aim-dept-list" class="aim-dept-list"></div>
+        </div>
+
+        <!-- Tab 3: AI Model Benchmarks, Custom Add & 19 Individual Agents -->
+        <div id="aim-tab-catalog" class="aim-tab-pane hidden">
+          <div class="field-block">
+            <span class="field-label">➕ Thêm Model AI mới tùy chỉnh</span>
+            <form id="aim-custom-model-form" class="aim-custom-form">
+              <input id="aim-new-model-name" type="text" maxlength="40" placeholder="Tên Model (VD: Claude 5, GPT-6, Ollama...)" required />
+              <input id="aim-new-model-provider" type="text" maxlength="24" placeholder="Hãng (VD: OpenAI)" />
+              <button id="btn-aim-add-model" type="submit" class="mini-ctrl-btn send-btn">+ Thêm</button>
+            </form>
+          </div>
+          <div class="field-block">
+            <span class="field-label">So sánh nhanh Model AI (<span id="aim-model-count">28</span> model)</span>
+            <div class="aim-filter-row">
+              <button type="button" class="aim-filter-chip active" data-aim-filter="all">Tất cả</button>
+              <button type="button" class="aim-filter-chip" data-aim-filter="new">★ Mới nhất</button>
+              <button type="button" class="aim-filter-chip" data-aim-filter="Google">Google</button>
+              <button type="button" class="aim-filter-chip" data-aim-filter="Anthropic">Anthropic</button>
+              <button type="button" class="aim-filter-chip" data-aim-filter="OpenAI">OpenAI</button>
+              <button type="button" class="aim-filter-chip" data-aim-filter="other">Khác</button>
+            </div>
+            <div id="aim-catalog-grid" class="aim-catalog-grid"></div>
+          </div>
+          <div class="field-block">
+            <span class="field-label">Chỉnh từng nhân sự AI (19 Agent)</span>
+            <div id="aim-agents-list" class="aim-agents-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="aim-footer">
+        <button id="btn-aim-reset" type="button" class="mini-ctrl-btn">↺ Khôi phục mặc định</button>
+        <span id="aim-active-summary" class="aim-summary-txt">Điểm tối ưu: --/100</span>
+      </div>
+    </section>
+
+    <!-- Live 1-line Vietnamese Agent Exchange Ticker (Draggable & Toggleable) -->
+    <div id="agent-ticker" class="agent-ticker glass-panel" role="button" tabindex="0" title="Kéo để di chuyển • Bấm để mở luồng trao đổi AI">
+      <span class="drag-grip" title="Kéo để di chuyển bảng AI COMMS">⠿</span>
+      <span class="ticker-badge">AI COMMS</span>
+      <span id="agent-ticker-text" class="ticker-text">Đang đồng bộ trao đổi giữa 18 AI Agent...</span>
+      <button id="btn-close-ticker" class="ticker-close" title="Ẩn thanh AI COMMS (bật lại bằng nút 💬 AI Comms)" aria-label="Ẩn">✕</button>
+    </div>
+
+    <!-- Bottom floating control bar (Horizontal / Vertical + Draggable) -->
+    <nav class="hud-controls glass-panel" aria-label="Điều khiển góc nhìn và ánh sáng">
+      <div class="ctrl-bar-head">
+        <span id="ctrl-drag-handle" class="drag-grip" title="Kéo để di chuyển bảng điều khiển">⠿</span>
+        <span class="ctrl-min-label">Điều khiển</span>
+        <button id="btn-orient-controls" type="button" class="icon-btn" title="Chuyển bảng điều khiển thành hàng dọc" aria-label="Đổi hướng bảng điều khiển">⇅</button>
+        <button id="btn-min-controls" class="icon-btn min-btn" title="Thu nhỏ thanh điều khiển" aria-label="Thu nhỏ">–</button>
+      </div>
+      <div class="ctrl-groups-wrap">
+        <div class="ctrl-group">
+          <button class="ctrl-btn active" data-preset="overview" title="Phím 1">
+            <span>Toàn cảnh</span><kbd>1</kbd>
+          </button>
+          <button class="ctrl-btn" data-preset="led" title="Phím 2">
+            <span>Màn hình LED</span><kbd>2</kbd>
+          </button>
+          <button class="ctrl-btn" data-preset="devs" title="Phím 3">
+            <span>Bàn Dev</span><kbd>3</kbd>
+          </button>
+          <button class="ctrl-btn" data-preset="top" title="Phím 4">
+            <span>Trên cao</span><kbd>4</kbd>
+          </button>
+          <button class="ctrl-btn" data-preset="mrt" title="Góc nhìn Leader MRT (Phím M)">
+            <span>Leader MRT</span><kbd>M</kbd>
+          </button>
+        </div>
+        <div class="ctrl-divider"></div>
+        <div class="ctrl-group">
+          <button id="btn-supreme" class="ctrl-btn supreme-ctrl-btn" title="Mở màn hình Prompt Chỉ đạo quyền cao nhất (Phím P)">
+            <span>★ Chỉ đạo</span><kbd>P</kbd>
+          </button>
+          <button id="btn-open-agents" class="ctrl-btn" title="Xem trao đổi giữa các AI Agent">
+            <span>Trao đổi AI</span>
+          </button>
+          <button id="btn-toggle-ticker" class="ctrl-btn active" title="Ẩn / Hiện thanh AI COMMS">
+            <span>💬 AI Comms</span>
+          </button>
+          <button id="btn-open-factory" class="ctrl-btn" title="Mở Xưởng build thật ra ổ cứng & đẩy GitHub">
+            <span>Xưởng Thật</span>
+          </button>
+          <button id="btn-voice" class="ctrl-btn" title="Kết nối giọng nói AI tiếng Việt CIT Voice / Gemini (Phím V)">
+            <span>🔊 Giọng nói</span><kbd>V</kbd>
+          </button>
+          <button id="btn-ai-models" class="ctrl-btn" title="Tùy chọn Model AI &amp; Đề xuất cấu hình tối ưu (Phím A)">
+            <span>🧠 Model AI</span><kbd>A</kbd>
+          </button>
+          <button id="btn-report" class="ctrl-btn" title="Mở màn hình hiển thị tiến độ báo cáo tùy chỉnh (Phím R)">
+            <span>📊 Báo cáo</span><kbd>R</kbd>
+          </button>
+          <button id="btn-youtube" class="ctrl-btn" title="Mở YouTube Mini giải trí (Phím Y)">
+            <span>YouTube</span><kbd>Y</kbd>
+          </button>
+          <button id="btn-flycam" class="ctrl-btn" title="Góc nhìn Flycam giám sát (Phím F)">
+            <span>Flycam</span><kbd>F</kbd>
+          </button>
+          <button id="btn-lighting" class="ctrl-btn" title="Phím N">
+            <span id="lighting-label">Ban ngày</span><kbd>N</kbd>
+          </button>
+          <button id="btn-follow" class="ctrl-btn" title="Tự động chuyển camera theo giai đoạn đang chạy">
+            <span>Theo dõi</span>
+          </button>
+          <button id="btn-orbit" class="ctrl-btn" title="Phím Space">
+            <span>Xoay</span><kbd>Space</kbd>
+          </button>
+          <button id="btn-alert" class="ctrl-btn" title="Chuyển trạng thái vận hành">
+            <span id="alert-label">Bình thường</span>
+          </button>
+          <button id="btn-settings" class="ctrl-btn" title="Tùy chỉnh giao diện & hệ thống (Phím T)">
+            <span>⚙ Giao diện</span><kbd>T</kbd>
+          </button>
+          <button id="btn-meeting-mode" class="ctrl-btn" title="Chuyển nhanh Bàn làm việc ↔ Phòng họp (Phím B)">
+            <span id="meeting-mode-label">🪑 Bàn họp</span><kbd>B</kbd>
+          </button>
+          <button id="btn-space-mode" class="ctrl-btn" title="Chuyển đổi mô hình Trung tâm Phần mềm ↔ Trung tâm Vũ trụ (Phím U)">
+            <span id="space-mode-label">🚀 Vũ trụ</span><kbd>U</kbd>
+          </button>
+          <button id="btn-ops-board" class="ctrl-btn" title="Mở Tùy chỉnh Bảng Vận Hành 3D (Phím O)">
+            <span>📺 Bảng VH</span><kbd>O</kbd>
+          </button>
+          <button id="btn-zoom-screen" class="ctrl-btn" title="Phóng to màn hình đang xem ở chế độ HD (Phím Z)">
+            <span>🔍 Zoom màn hình</span><kbd>Z</kbd>
+          </button>
+          <button id="btn-reset" class="ctrl-btn" title="Phím ESC">
+            <span>Đặt lại</span><kbd>ESC</kbd>
+          </button>
+        </div>
+      </div>
+    </nav>
+
+    <!-- Interactive Real-Factory Stage, AI Analysis, Live UI Preview & Review Gate Window -->
+    <section id="factory-stage-window" class="factory-stage-window glass-panel hidden" aria-label="Xưởng Thật — Phân tích AI, Giao diện Build & Nghiệm thu">
+      <div class="fs-header">
+        <div class="fs-title-wrap">
+          <span class="fs-badge">⚙ XƯỞNG THẬT • QUY TRÌNH AI</span>
+          <h2 id="fs-project-title" class="fs-project-title">Dự án Xưởng Thật</h2>
+          <span id="fs-rev-badge" class="fs-rev-badge">v1</span>
+          <span id="fs-status-pill" class="fs-status-pill" data-state="idle">SẴN SÀNG</span>
+        </div>
+        <div class="win-actions">
+          <button id="btn-min-factory-stage" type="button" class="icon-btn min-btn" title="Thu nhỏ cửa sổ Xưởng Thật" aria-label="Thu nhỏ">–</button>
+          <button id="btn-close-factory-stage" type="button" class="icon-btn" title="Đóng" aria-label="Đóng">✕</button>
+        </div>
+      </div>
+
+      <div id="fs-stepper" class="fs-stepper"></div>
+
+      <div class="fs-main">
+        <div class="fs-left">
+          <div class="fs-pane-tabs">
+            <button type="button" class="set-tab-btn active" data-fs-tab="analysis">🧠 Phân tích &amp; Hướng Code</button>
+            <button type="button" class="set-tab-btn" data-fs-tab="timeline">⏱ Thời gian Bàn giao</button>
+            <button type="button" class="set-tab-btn" data-fs-tab="agents">🤖 AI Agent &amp; Prompt</button>
+            <button type="button" class="set-tab-btn" data-fs-tab="coderoom">🏛 Phòng Code (Leader)</button>
+          </div>
+          <div id="fs-pane-analysis" class="fs-pane-body"></div>
+          <div id="fs-pane-timeline" class="fs-pane-body hidden"></div>
+          <div id="fs-pane-agents" class="fs-pane-body hidden"></div>
+          <div id="fs-pane-coderoom" class="fs-pane-body hidden"></div>
+        </div>
+
+        <div class="fs-right">
+          <div class="fs-toolbar">
+            <div class="fs-tool-group">
+              <button type="button" id="btn-fs-view-preview" class="mini-ctrl-btn send-btn active">👁 Giao diện Build</button>
+              <button type="button" id="btn-fs-view-code" class="mini-ctrl-btn">&lt;/&gt; Mã nguồn thật</button>
+              <button type="button" id="btn-fs-view-design" class="mini-ctrl-btn ds-open-btn" title="Màn hình mô phỏng giao diện của AI Agent thiết kế">🎨 Studio Thiết kế</button>
+              <button type="button" id="btn-fs-studio-page" class="mini-ctrl-btn ds-open-btn" title="Mở trang Studio toàn màn hình để build theo prompt hoặc dán prompt từ AI">🪟 Studio toàn trang</button>
+            </div>
+            <span id="fs-preview-build-badge" class="fs-build-badge hidden">⚙ Đang build...</span>
+            <div class="fs-tool-group">
+              <button type="button" id="btn-fs-both" class="mini-ctrl-btn" title="Xem song song Windows + Android">⇄ Song song</button>
+              <button type="button" id="btn-fs-mobile" class="mini-ctrl-btn" title="Xem khung Mobile">📱 Mobile</button>
+              <button type="button" id="btn-fs-desktop" class="mini-ctrl-btn active" title="Xem khung Desktop">🖥 Desktop</button>
+              <button type="button" id="btn-fs-reload" class="mini-ctrl-btn" title="Tải lại giao diện">🔄</button>
+              <button type="button" id="btn-fs-open-tab" class="mini-ctrl-btn" title="Mở giao diện trên tab mới">↗</button>
+            </div>
+          </div>
+
+          <div id="fs-preview-wrap" class="fs-preview-wrap">
+            <div id="fs-device-desktop" class="fs-device fs-device-desktop">
+              <div class="fs-device-bar">
+                <span class="fs-dev-dots"><i></i><i></i><i></i></span>
+                <span class="fs-dev-title fs-dev-app-title">Windows • Ứng dụng</span>
+                <span class="fs-dev-win-btns">— ▢ ✕</span>
+              </div>
+              <iframe id="fs-preview-frame" title="Xem trước Giao diện Xưởng Thật"></iframe>
+            </div>
+            <div id="fs-device-mobile" class="fs-device fs-device-mobile hidden">
+              <div class="fs-phone-notch"></div>
+              <div class="fs-phone-status"><span>9:41</span><span>5G ▮▮▮ 100%</span></div>
+              <iframe id="fs-preview-frame-2" title="Xem trước Giao diện Android"></iframe>
+              <div class="fs-phone-nav"><span>◁</span><span>○</span><span>▢</span></div>
+            </div>
+          </div>
+
+
+          <div id="fs-design-wrap" class="fs-design-wrap hidden">
+            <div class="ds-head">
+              <div class="ds-agent">
+                <span class="ds-avatar" aria-hidden="true">QA</span>
+                <div class="ds-agent-txt">
+                  <b>Quốc Anh • UX/UI Designer</b>
+                  <span id="ds-state" class="ds-state" data-state="idle">Sẵn sàng nhận chỉ thị thiết kế</span>
+                </div>
+              </div>
+              <div class="ds-devices" role="group" aria-label="Thiết bị mô phỏng">
+                <button type="button" class="ds-dev-btn active" data-ds-device="desktop" title="Windows">🖥</button>
+                <button type="button" class="ds-dev-btn" data-ds-device="mobile" title="Android">📱</button>
+                <button type="button" class="ds-dev-btn" data-ds-device="both" title="Song song">⇄</button>
+              </div>
+            </div>
+
+            <div id="ds-stage" class="ds-stage">
+              <div class="ds-glow ds-glow-a"></div>
+              <div class="ds-glow ds-glow-b"></div>
+              <div id="ds-dev-desktop" class="ds-device ds-desktop">
+                <div class="ds-bar"><span class="ds-dots"><i></i><i></i><i></i></span><span class="ds-bar-title" id="ds-bar-title">Windows • bản mô phỏng</span><span class="ds-live"><i></i>LIVE</span></div>
+                <iframe id="ds-frame" title="Studio thiết kế — Windows"></iframe>
+              </div>
+              <div id="ds-dev-mobile" class="ds-device ds-mobile hidden">
+                <div class="ds-notch"></div>
+                <iframe id="ds-frame-2" title="Studio thiết kế — Android"></iframe>
+              </div>
+              <div id="ds-toast" class="ds-toast hidden" role="status"></div>
+            </div>
+
+            <div class="ds-dock">
+              <div class="ds-chips" id="ds-chips">
+                <button type="button" class="ds-chip" data-ds-chip="đổi màu tím, bo góc tròn hơn">🟣 Tím + bo tròn</button>
+                <button type="button" class="ds-chip" data-ds-chip="nền sáng, chữ phím to hơn">☀ Sáng + chữ to</button>
+                <button type="button" class="ds-chip" data-ds-chip="màu xanh lá, bố cục gọn gàng">🟢 Xanh lá + gọn</button>
+                <button type="button" class="ds-chip" data-ds-chip="nền tối, màu hồng, góc vuông">🌙 Tối + hồng + vuông</button>
+                <button type="button" class="ds-chip" data-ds-chip="màu xanh dương, bo vừa, cỡ chữ 18px">↺ Mặc định</button>
+              </div>
+              <form id="ds-form" class="ds-form" autocomplete="off">
+                <input id="ds-input" type="text" maxlength="400" placeholder="Nhắn cho Quốc Anh để chỉnh giao diện ngay — VD: đổi màu cam, bo góc tròn, chữ phím to hơn" aria-label="Prompt chỉnh sửa giao diện" />
+                <label class="ds-live-toggle" title="Tự áp dụng khi dừng gõ"><input id="ds-live" type="checkbox" /> Áp dụng khi gõ</label>
+                <button id="ds-send" type="submit" class="ds-send">Gửi ▶</button>
+              </form>
+              <div class="ds-foot">
+                <div id="ds-log" class="ds-log"></div>
+                <button type="button" id="ds-sync" class="mini-ctrl-btn" title="Ghi thiết kế mới nhất vào mã nguồn Android/Windows và build lại">🔨 Đồng bộ vào mã nguồn &amp; build lại</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="fs-code-wrap" class="fs-code-wrap hidden">
+            <div id="fs-code-files" class="fs-code-files"></div>
+            <pre id="fs-code-viewer" class="fs-code-viewer">// Chưa có mã nguồn.</pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="fs-footer">
+        <div class="fs-rev-chips-row">
+          <span class="fs-chip-label">Góp ý nhanh cho AI Agent:</span>
+          <button type="button" class="fs-chip" data-fs-rev-chip="Chuyển sang giao diện nền sáng, màu sắc rõ ràng hơn">☀ Giao diện sáng</button>
+          <button type="button" class="fs-chip" data-fs-rev-chip="Bổ sung danh bạ gọi nhanh 1 chạm và nút SOS">📞 Thêm nút gọi nhanh</button>
+          <button type="button" class="fs-chip" data-fs-rev-chip="Bổ sung thống kê lịch sử & nút xuất dữ liệu nhanh">📊 Thêm thống kê &amp; lịch sử</button>
+          <button type="button" class="fs-chip" data-fs-rev-chip="Thu gọn bố cục tối ưu cho màn hình điện thoại">📱 Tối ưu Mobile gọn</button>
+        </div>
+
+        <form id="fs-revision-form" class="fs-revision-form">
+          <input id="fs-revision-input" type="text" placeholder="Nếu chưa OK: nhập yêu cầu để các AI Agent chỉnh sửa lại giao diện &amp; code..." required />
+          <button id="btn-fs-revise" type="submit" class="mini-ctrl-btn warranty-btn">🛠 Chưa OK — AI Agent sửa lại</button>
+        </form>
+
+        <div class="fs-action-row">
+          <span id="fs-footer-status" class="fs-footer-status">Kiểm tra giao diện khi build rồi chọn duyệt hoặc yêu cầu AI sửa.</span>
+          <div class="fs-action-btns">
+            <button type="button" id="btn-fs-focus-coderoom" class="mini-ctrl-btn" title="Đưa camera 3D tới Phòng Code">👁 Xem Phòng Code 3D</button>
+            <button type="button" id="btn-fs-copy-prompt" class="mini-ctrl-btn">📋 Copy Prompt</button>
+            <button type="button" id="btn-fs-antigravity" class="mini-ctrl-btn send-btn">🚀 Tiếp tục Code trên Antigravity</button>
+            <button type="button" id="btn-fs-approve" class="primary-btn fs-approve-btn">✓ Đạt yêu cầu → Leader tổng hợp vào Phòng Code</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Full-Screen Live HD Screen Zoom Modal -->
+    <section id="screen-zoom-modal" class="screen-zoom-modal hidden" role="dialog" aria-modal="true" aria-label="Phóng to màn hình xem chi tiết">
+      <div class="zoom-card glass-panel">
+        <div class="zoom-header">
+          <div class="zoom-title-group">
+            <span class="zoom-badge">🔍 HD ZOOM</span>
+            <div>
+              <h2 id="zoom-title">Màn hình chi tiết</h2>
+              <p id="zoom-subtitle" class="zoom-subtitle">1920×675px</p>
+            </div>
+          </div>
+          <div id="zoom-switcher" class="zoom-switcher"></div>
+          <div class="zoom-toolbar">
+            <button id="btn-zoom-out" type="button" class="mini-ctrl-btn" title="Thu nhỏ">−</button>
+            <span id="zoom-level-label" class="zoom-level-pill">100%</span>
+            <button id="btn-zoom-in" type="button" class="mini-ctrl-btn" title="Phóng to">+</button>
+            <button id="btn-zoom-fit" type="button" class="mini-ctrl-btn" title="Đưa về vừa khung (100%)">Vừa khung</button>
+            <button id="btn-zoom-200" type="button" class="mini-ctrl-btn" title="Phóng to 200%">200%</button>
+            <button id="btn-zoom-snapshot" type="button" class="mini-ctrl-btn send-btn" title="Tải ảnh chụp HD">📷 Lưu ảnh</button>
+            <button id="btn-zoom-close" type="button" class="icon-btn" title="Đóng (ESC)" aria-label="Đóng">✕</button>
+          </div>
+        </div>
+        <div id="zoom-stage" class="zoom-stage">
+          <canvas id="zoom-canvas"></canvas>
+        </div>
+        <div class="zoom-footer-hint">
+          Cuộn chuột để phóng to / thu nhỏ (75%–350%) • Kéo chuột để di chuyển vùng xem • Nhấn đúp để bật/tắt 200% • Nhấn ESC để đóng
+        </div>
+      </div>
+    </section>
+
+  </body>
+</html>
