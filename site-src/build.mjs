@@ -93,8 +93,8 @@ page({
   body: `
 <section class="hero"><div class="wrap hero-grid">
 <div><span class="eyebrow">Nguyễn Thanh · MRT SYSTEM</span>
-<h1>Mình xây <span class="grad">trợ lý AI</span> và hệ thống đa tác tử biến ý tưởng thành phần mềm chạy được.</h1>
-<p class="lead">Từ trợ lý giọng nói điều khiển Windows, văn phòng AI 3D tự viết code đến tiện ích Android và PC — các sản phẩm đã vận hành thực tế, sẵn sàng làm may đo cho bạn.</p>
+<h1>Cung cấp giải pháp <span class="grad">AI</span> và phần mềm cho công việc của bạn.</h1>
+<p class="lead">Mình làm ra các công cụ dùng được ngay: <b>trợ lý nói tiếng Việt để điều khiển máy tính Windows</b>, <b>nhóm AI tự viết ứng dụng theo yêu cầu</b>, và <b>tiện ích nối điện thoại Android với máy tính</b>. Có bản làm sẵn, cũng nhận làm riêng theo nhu cầu của bạn.</p>
 <div class="actions"><a class="btn primary" href="projects.html">Khám phá Dự án AI →</a><a class="btn" href="ai-hub.html#ranking">Bảng xếp hạng AI</a></div>
 <div class="trust"><span><b>10+</b>năm CNTT &amp; hệ thống</span><span><b>35+</b>dự án AI &amp; số hóa</span><span><b>3</b>sản phẩm mũi nhọn</span></div></div>
 <div class="holo glass"><div class="screen"><canvas id="holo" aria-label="Mô hình hologram 3D xoay"></canvas><span class="tag">J.A.R.V.I.S. · hologram preview</span></div>
