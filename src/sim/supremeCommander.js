@@ -197,7 +197,7 @@ export function executeSupremePrompt(rawPrompt, actions) {
       if (lower.includes('synthwave')) presetOrUrl = '4xDzrJKXOOY';
       else if (lower.includes('piano')) presetOrUrl = 'lCOF9LN_Zxs';
       else if (lower.includes('thiên nhiên') || lower.includes('nature')) presetOrUrl = 'BHACKCNDMW8';
-      else presetOrUrl = 'jfKfPfyJRdk';
+      else presetOrUrl = '7NOSDKb0HlU';
     }
     actions.openYoutube?.(presetOrUrl);
     executedSteps.push(tr('Mở trình phát giải trí YouTube Mini', 'Opened YouTube Mini player'));

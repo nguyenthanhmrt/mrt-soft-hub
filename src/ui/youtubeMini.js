@@ -1,5 +1,5 @@
 export const YOUTUBE_PRESETS = [
-  { id: 'jfKfPfyJRdk', label: 'Lofi Coding Chill' },
+  { id: '7NOSDKb0HlU', label: 'Lofi Coding Chill' },
   { id: '4xDzrJKXOOY', label: 'Synthwave Radio' },
   { id: 'lCOF9LN_Zxs', label: 'Piano Thư Giãn' },
   { id: 'BHACKCNDMW8', label: 'Thiên nhiên 4K' },
