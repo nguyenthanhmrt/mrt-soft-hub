@@ -1,0 +1,304 @@
+// Node unit tests cho các sửa lỗi demo MRT SOFT HUB (03/12/2026).
+// Chạy: node tests/factory-fixes.test.mjs
+// Không cần test runner, không cần trình duyệt: fetch + localStorage được mock.
+import assert from 'node:assert/strict';
+import { register } from 'node:module';
+
+// i18n thật dùng import.meta.glob (Vite-only) -> stub nó trong Node thuần.
+register(new URL('./hooks.mjs', import.meta.url));
+
+// ---- Stub browser globals TRƯỚC khi import module UI ----
+const store = new Map();
+globalThis.localStorage = {
+  getItem: (k) => (store.has(k) ? store.get(k) : null),
+  setItem: (k, v) => store.set(String(k), String(v)),
+  removeItem: (k) => store.delete(k),
+  clear: () => store.clear(),
+};
+let fetchHandler = null;
+globalThis.fetch = async (...args) => {
+  if (!fetchHandler) throw new Error(`fetch chưa được mock cho URL: ${args[0]}`);
+  return fetchHandler(...args);
+};
+const jsonRes = (status, data) => ({ status, ok: status >= 200 && status < 300, json: async () => data });
+
+const {
+  generateAiWebApp,
+  buildCodePrompt,
+  checkAiWebAppHtml,
+  extractHtml,
+  sanitizeGeneratedHtml,
+  injectPreviewErrorCollector,
+  recordFactoryQuota,
+  readFactoryQuota,
+  FACTORY_WORKER_MODEL,
+} = await import('../src/ui/aiCodeGen.js');
+const { buildProjectReadme } = await import('../src/ui/projectReadme.js');
+const { hasRealBinary, describeBuildResult } = await import('../src/ui/buildSummary.js');
+const { formatHeaderProjectName } = await import('../src/ui/titleUtils.js');
+const { analyzeRequirementSpec } = await import('../server/appGenerators.js');
+const { analyzeProjectRequirement } = await import('../server/factoryEngine.js');
+
+function sampleHtml() {
+  const pad = 'x'.repeat(600);
+  return `<!doctype html><html><head><title>SmartPOS</title></head><body><h1>SmartPOS</h1><form><input id="pname" placeholder="Tên sản phẩm"><input id="pprice" type="number" placeholder="Giá"><button type="button" id="addBtn">Thêm sản phẩm</button></form><div id="total">0</div><p>${pad}</p><script>let total=0;const cart=[];function addProduct(){const n=document.getElementById('pname').value;const p=Number(document.getElementById('pprice').value||0);if(!n)return;cart.push({name:n,price:p});total+=p;document.getElementById('total').textContent=String(total);}</script></body></html>`;
+}
+
+const WORKER_PREVIEW = 'https://mrt-factory-api.tiktoknguyenthanh952.workers.dev/preview/abc123/';
+const GEN_ARGS = { name: 'SmartPOS Bán Hàng', description: 'SmartPOS bán hàng đa chi nhánh', blueprint: { revisionNumber: 1 } };
+
+let passed = 0;
+let failed = 0;
+async function test(name, fn) {
+  store.clear();
+  fetchHandler = null;
+  try {
+    await fn();
+    passed++;
+    console.log(`ok - ${name}`);
+  } catch (e) {
+    failed++;
+    console.error(`FAIL - ${name}\n  ${e instanceof Error ? e.stack : e}`);
+  }
+}
+
+// ---------- #3: prompt sinh code yêu cầu nút bấm thật, không alert() ----------
+await test('buildCodePrompt yêu cầu form thêm mới + phản hồi trong trang, cấm alert()', () => {
+  const p = buildCodePrompt({ name: 'SmartPOS', description: 'POS bán hàng', blueprint: {} });
+  assert.match(p, /THÊM MỚI một bản ghi từ các ô nhập/);
+  assert.match(p, /KHÔNG dùng alert\(\)/);
+  assert.match(p, /cập nhật tổng tiền ngay/);
+});
+
+// ---------- #1: Worker-first, quota + preview link ----------
+await test('Worker sinh mới: trả quota + previewUrl thật, ghi cache kèm metadata', async () => {
+  fetchHandler = async (url) => {
+    assert.match(String(url), /mrt-factory-api/);
+    return jsonRes(200, { html: sampleHtml(), cached: false, quotaUsed: 2, quotaLimit: 5, previewUrl: WORKER_PREVIEW, slug: 'abc123' });
+  };
+  const res = await generateAiWebApp(GEN_ARGS);
+  assert.equal(res.ok, true);
+  assert.equal(res.source, 'worker');
+  assert.equal(res.model, FACTORY_WORKER_MODEL);
+  assert.equal(res.quotaUsed, 2);
+  assert.equal(res.quotaLimit, 5);
+  assert.equal(res.previewUrl, WORKER_PREVIEW);
+  assert.equal(res.slug, 'abc123');
+  assert.equal(res.quotaFromCache, false);
+  const cache = JSON.parse(store.get('mrt_ai_codegen_cache_v1'));
+  const entry = Object.values(cache)[0];
+  assert.equal(entry.previewUrl, WORKER_PREVIEW);
+  assert.equal(entry.quotaUsed, 2);
+});
+
+await test('Trúng cache local: giữ nguyên quota + previewUrl, không gọi Worker lại', async () => {
+  fetchHandler = async () => jsonRes(200, { html: sampleHtml(), cached: false, quotaUsed: 2, quotaLimit: 5, previewUrl: WORKER_PREVIEW, slug: 'abc123' });
+  const first = await generateAiWebApp(GEN_ARGS);
+  assert.equal(first.ok, true);
+  let fetchCalls = 0;
+  fetchHandler = async () => { fetchCalls++; throw new Error('không được gọi Worker khi trúng cache local'); };
+  const second = await generateAiWebApp(GEN_ARGS);
+  assert.equal(fetchCalls, 0);
+  assert.equal(second.ok, true);
+  assert.equal(second.cached, true);
+  assert.equal(second.quotaUsed, 2);
+  assert.equal(second.previewUrl, WORKER_PREVIEW);
+  assert.equal(second.slug, 'abc123');
+});
+
+await test('Worker trúng cache server (quotaUsed null): dùng số lượt đã biết trong ngày', async () => {
+  fetchHandler = async () => jsonRes(200, { html: sampleHtml(), cached: false, quotaUsed: 3, quotaLimit: 5, previewUrl: WORKER_PREVIEW, slug: 'abc123' });
+  const first = await generateAiWebApp(GEN_ARGS);
+  assert.equal(first.quotaUsed, 3);
+  // Xóa cache local nhưng giữ bản ghi quota -> lần sau Worker trả cache hit.
+  store.delete('mrt_ai_codegen_cache_v1');
+  fetchHandler = async () => jsonRes(200, { html: sampleHtml(), cached: true, quotaUsed: null, previewUrl: WORKER_PREVIEW, slug: 'abc123' });
+  const second = await generateAiWebApp(GEN_ARGS);
+  assert.equal(second.ok, true);
+  assert.equal(second.cached, true);
+  assert.equal(second.quotaUsed, 3);
+  assert.equal(second.quotaFromCache, true);
+  assert.equal(second.previewUrl, WORKER_PREVIEW);
+});
+
+await test('Mục cache cũ thiếu previewUrl: hỏi lại Worker (cache hit, không tốn lượt) để lấy link thật', async () => {
+  // Gieo mục cache kiểu cũ: chỉ có html/model/provider/at.
+  fetchHandler = async () => jsonRes(200, { html: sampleHtml(), cached: false, quotaUsed: 1, quotaLimit: 5, previewUrl: WORKER_PREVIEW, slug: 'abc123' });
+  const first = await generateAiWebApp(GEN_ARGS);
+  assert.equal(first.ok, true);
+  const cache = JSON.parse(store.get('mrt_ai_codegen_cache_v1'));
+  const key = Object.keys(cache)[0];
+  cache[key] = { html: cache[key].html, model: cache[key].model, provider: cache[key].provider, at: cache[key].at };
+  store.set('mrt_ai_codegen_cache_v1', JSON.stringify(cache));
+  let workerCalls = 0;
+  fetchHandler = async () => {
+    workerCalls++;
+    return jsonRes(200, { html: sampleHtml(), cached: true, quotaUsed: null, previewUrl: WORKER_PREVIEW, slug: 'abc123' });
+  };
+  const second = await generateAiWebApp(GEN_ARGS);
+  assert.equal(workerCalls, 1);
+  assert.equal(second.ok, true);
+  assert.equal(second.previewUrl, WORKER_PREVIEW);
+  assert.equal(second.slug, 'abc123');
+});
+
+// ---------- #1: fallback paths ----------
+await test('Worker hết quota (429) + không có key: lỗi quota, không sinh', async () => {
+  fetchHandler = async () => jsonRes(429, { error: 'Đã hết 5 lượt sinh code miễn phí của MRT Factory hôm nay.' });
+  const res = await generateAiWebApp(GEN_ARGS);
+  assert.equal(res.ok, false);
+  assert.equal(res.errorCode, 'quota');
+  assert.match(res.error, /hết 5 lượt/);
+});
+
+await test('Worker lỗi mạng + không có key: lỗi api, giữ giao diện mẫu', async () => {
+  fetchHandler = async () => { throw new Error('network down'); };
+  const res = await generateAiWebApp(GEN_ARGS);
+  assert.equal(res.ok, false);
+  assert.equal(res.errorCode, 'api');
+  assert.match(res.error, /MRT Factory/);
+});
+
+await test('Worker lỗi mạng + có key Gemini: fallback key riêng sinh được', async () => {
+  store.set('mrt_ai_providers_v1', JSON.stringify({
+    activeProvider: 'gemini',
+    models: { gemini: 'gemini-3.5-flash-lite' },
+    keys: { gemini: 'test-key-123' },
+    baseUrls: {},
+  }));
+  fetchHandler = async (url) => {
+    if (String(url).includes('mrt-factory-api')) throw new Error('network down');
+    if (String(url).includes('generativelanguage.googleapis.com')) {
+      return jsonRes(200, { candidates: [{ content: { parts: [{ text: sampleHtml() }] } }] });
+    }
+    throw new Error(`URL lạ: ${url}`);
+  };
+  const res = await generateAiWebApp(GEN_ARGS);
+  assert.equal(res.ok, true);
+  assert.equal(res.source, 'own-key');
+  assert.equal(res.previewUrl, '');
+  assert.equal(res.quotaUsed, null);
+  assert.match(res.note || '', /key của bạn/);
+});
+
+// ---------- Quota record hết ngày ----------
+await test('Bản ghi quota hôm qua không dùng cho hôm nay', () => {
+  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  const all = { k1: { date: yesterday, used: 4, previewUrl: WORKER_PREVIEW, slug: 'abc123', at: Date.now() } };
+  store.set('mrt_factory_quota_v1', JSON.stringify(all));
+  assert.equal(readFactoryQuota('k1'), null);
+  const rec = recordFactoryQuota('k1', { used: 2, previewUrl: WORKER_PREVIEW, slug: 'abc123' });
+  assert.equal(readFactoryQuota('k1').used, 2);
+  assert.equal(rec.date, new Date().toISOString().slice(0, 10));
+});
+
+// ---------- #1: README ----------
+await test('README có link xem trước + dòng quota khi sinh bằng Worker', () => {
+  const readme = buildProjectReadme({
+    name: 'SmartPOS Bán Hàng',
+    description: 'POS đa chi nhánh',
+    platforms: ['android', 'windows'],
+    warrantyMonths: 24,
+    workerPreviewUrl: WORKER_PREVIEW,
+    qa: { files: 1, bytes: 12736, syntaxOk: true, syntaxErrors: [], consoleMeasured: true, consoleErrors: [], aiGenerated: true, model: FACTORY_WORKER_MODEL },
+    factoryQuota: { used: 2, limit: 5, fromCache: false },
+  });
+  assert.match(readme, new RegExp(`Bản xem trước công khai: ${WORKER_PREVIEW.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
+  assert.match(readme, /Quota MRT Factory hôm nay: 2\/5/);
+  assert.match(readme, /AI thật \(Qwen2\.5-Coder 32B \(Cloudflare\)\)/);
+  assert.match(readme, /12\.4 KB/);
+});
+
+await test('README trúng cache: dòng quota ghi rõ là số lượt cuối đã biết', () => {
+  const readme = buildProjectReadme({
+    name: 'SmartPOS',
+    workerPreviewUrl: WORKER_PREVIEW,
+    qa: null,
+    factoryQuota: { used: 2, limit: 5, fromCache: true },
+  });
+  assert.match(readme, /Quota MRT Factory hôm nay: 2\/5 \(số lượt cuối đã biết trong ngày/);
+  assert.match(readme, /Chưa có kết quả kiểm thử/);
+});
+
+await test('README không có preview/quota: không ghi dòng trống gây hiểu lầm', () => {
+  const readme = buildProjectReadme({ name: 'SmartPOS', platforms: ['web'] });
+  assert.doesNotMatch(readme, /Bản xem trước công khai/);
+  assert.doesNotMatch(readme, /Quota MRT Factory/);
+});
+
+// ---------- #6: toast build nói đúng ----------
+await test('hasRealBinary phân biệt nhị phân thật với SOURCE_READY / bản Web', () => {
+  assert.equal(hasRealBinary([
+    { platform: 'android', status: 'SOURCE_READY', isBrowserBuilt: true },
+    { platform: 'windows', status: 'SOURCE_READY', isBrowserBuilt: true },
+    { platform: 'web', status: 'BUILT (WEB)', isBrowserBuilt: true },
+  ]), false);
+  assert.equal(hasRealBinary([{ platform: 'android', status: 'BUILT' }]), true);
+  assert.equal(hasRealBinary([{ platform: 'web', status: 'BUILT' }]), false);
+  assert.equal(hasRealBinary([]), false);
+});
+
+await test('describeBuildResult: chỉ mã nguồn + Web thì KHÔNG ghi BUILD HOÀN TẤT', () => {
+  const d = describeBuildResult({
+    ok: true,
+    slug: 'smartpos',
+    projectDir: '/projects/smartpos',
+    outputs: [
+      { platform: 'android', status: 'SOURCE_READY', isBrowserBuilt: true },
+      { platform: 'web', status: 'BUILT (WEB)', isBrowserBuilt: true },
+    ],
+  }, 'SmartPOS');
+  assert.equal(d.binaryBuilt, false);
+  assert.equal(d.badge, '📦 MÃ NGUỒN & BẢN WEB SẴN SÀNG');
+  assert.doesNotMatch(d.badge, /BUILD HOÀN TẤT/);
+  assert.match(d.summary, /CHƯA có file \.APK\/\.EXE/);
+});
+
+await test('describeBuildResult: có nhị phân thật thì BUILD HOÀN TẤT; lỗi thì báo lỗi', () => {
+  const ok = describeBuildResult({ ok: true, slug: 'x', projectDir: '/p', outputs: [{ platform: 'android', status: 'BUILT', file: 'app.apk' }] }, 'X');
+  assert.equal(ok.badge, '✅ BUILD HOÀN TẤT');
+  assert.equal(ok.binaryBuilt, true);
+  const err = describeBuildResult({ ok: false, slug: 'x', outputs: [], error: 'gradle lỗi' }, 'X');
+  assert.equal(err.badge, '⚠ BUILD CÓ LỖI');
+  assert.equal(err.summary, 'gradle lỗi');
+});
+
+// ---------- #5: dedupe tiêu đề ----------
+await test('formatHeaderProjectName không lặp hậu tố nền tảng', () => {
+  assert.equal(formatHeaderProjectName('SmartPOS Bán Hàng (Android + Windows)', ['Android', 'Windows']), 'SmartPOS Bán Hàng (Android + Windows)');
+  assert.equal(formatHeaderProjectName('SmartPOS Bán Hàng', ['Android', 'Windows']), 'SmartPOS Bán Hàng (Android + Windows)');
+  assert.equal(formatHeaderProjectName('SmartPOS Bán Hàng', []), 'SmartPOS Bán Hàng');
+  assert.equal(formatHeaderProjectName('App (Web)', ['Android', 'Windows']), 'App (Web) (Android + Windows)');
+});
+
+// ---------- #2: phân tích ghi đúng nguồn ----------
+await test('analyzeRequirementSpec không key: rule-based, không ghi tên model', async () => {
+  const bp = await analyzeRequirementSpec({ name: 'SmartPOS Bán Hàng', description: 'POS đa chi nhánh', platforms: ['android', 'windows'] });
+  assert.equal(bp.analysisSource, 'rule-based');
+  assert.equal(bp.analysisModel, '');
+  assert.ok((bp.programmingDirection || []).length > 0);
+});
+
+await test('analyzeProjectRequirement truyền đúng analysisSource ra ngoài', async () => {
+  const res = await analyzeProjectRequirement({ name: 'SmartPOS Bán Hàng', description: 'POS đa chi nhánh', platforms: ['android', 'windows'] });
+  assert.equal(res.ok, true);
+  assert.equal(res.analysisSource, 'rule-based');
+  assert.equal(res.analysisModel, '');
+});
+
+// ---------- Hàm phụ HTML ----------
+await test('extractHtml / sanitizeGeneratedHtml / checkAiWebAppHtml / injectPreviewErrorCollector', () => {
+  assert.equal(extractHtml('```html\n' + sampleHtml() + '\n```').startsWith('<!doctype html>'), true);
+  const dirty = '<html><head><script src="https://cdn.example.com/x.js"></script></head><body>hi</body></html>';
+  assert.doesNotMatch(sanitizeGeneratedHtml(dirty), /cdn\.example\.com/);
+  const check = checkAiWebAppHtml(sampleHtml());
+  assert.equal(check.ok, true);
+  assert.equal(check.syntaxErrors.length, 0);
+  assert.ok(check.bytes > 500);
+  const once = injectPreviewErrorCollector(sampleHtml());
+  assert.equal(injectPreviewErrorCollector(once), once);
+  assert.match(once, /mrt-preview-error/);
+});
+
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

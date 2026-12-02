@@ -14,6 +14,7 @@ import {
   saveAiWebAppHtml,
 } from './factoryClient.js';
 import { generateAiWebApp, checkAiWebAppHtml } from './aiCodeGen.js';
+import { buildProjectReadme } from './projectReadme.js';
 import { triggerCloudBuild } from './cloudBuilder.js';
 import { getAgentVoice, getVoicesForAgent, setAgentVoice, listVoices, speakSegments, stopSpeaking } from './agentVoices.js';
 import { renderEnergyBarHtml, probeApiKeyEnergy, hasAnyExhaustedModel, markModelQuotaExhausted, onEnergyChange, autoSwitchOnQuotaExhausted, consumeModelEnergy } from './modelEnergy.js';
@@ -51,28 +52,28 @@ const SYNC_DESIGN_TOKEN = '__SYNC_DESIGN__';
 const AGENTS = [
   { id: 'AGENT-BA-02', name: 'Minh Thư', role: 'Business Analyst', short: 'MT', color: '#38bdf8', station: 1,
     ph: 'Bổ sung hoặc siết yêu cầu nghiệp vụ…',
-    chips: ['Thêm yêu cầu: lưu danh bạ theo nhóm', 'Tiêu chí nghiệm thu: mọi nút phản hồi dưới 100ms', 'Ca sử dụng: gọi lại số gần nhất 1 chạm'] },
+    chips: ['Thêm yêu cầu: lưu dữ liệu theo nhóm/phân loại', 'Tiêu chí nghiệm thu: mọi nút phản hồi dưới 100ms', 'Ca sử dụng: thao tác 1 chạm cho tác vụ hay dùng'] },
   { id: 'AGENT-ARC-04', name: 'Huy Hoàng', role: 'Solution Architect', short: 'HH', color: '#818cf8', station: 3,
     ph: 'Yêu cầu về kiến trúc, module, lưu trữ…',
-    chips: ['Tách Contacts và Theme thành module riêng', 'Lưu dữ liệu JSON, có phiên bản schema'] },
+    chips: ['Tách dữ liệu và giao diện thành module riêng', 'Lưu dữ liệu JSON, có phiên bản schema'] },
   { id: 'AGENT-UX-03', name: 'Quốc Anh', role: 'UX/UI Designer', short: 'QA', color: '#a78bfa', station: 2, ux: true,
     ph: 'Chỉnh giao diện: màu, bo góc, cỡ chữ, bố cục…',
     chips: ['đổi màu tím, bo góc tròn hơn', 'nền sáng, chữ phím to hơn', 'bố cục gọn gàng hơn'] },
   { id: 'AGENT-TL-05', name: 'Tuấn Kiệt', role: 'Tech Lead', short: 'TK', color: '#60a5fa', station: 4,
     ph: 'Phân công, thứ tự ưu tiên, chuẩn code…',
-    chips: ['Ưu tiên làm màn Gọi điện trước, sau đó Danh bạ', 'Mỗi module phải có kiểm thử đơn vị'] },
+    chips: ['Ưu tiên làm màn chính trước, sau đó báo cáo', 'Mỗi module phải có kiểm thử đơn vị'] },
   { id: 'AGENT-AND-10', name: 'Phúc Thịnh', role: 'Android Lead', short: 'PT', color: '#34d399', station: 9, platform: 'android',
     ph: 'Yêu cầu riêng cho bản Android…',
-    chips: ['Dùng Intent ACTION_DIAL, không xin quyền CALL_PHONE', 'Rung nhẹ khi bấm phím'] },
+    chips: ['Dùng Intent hệ thống chuẩn, không xin quyền thừa', 'Rung nhẹ khi bấm phím'] },
   { id: 'AGENT-WIN-11', name: 'Bảo Long', role: 'Windows Lead', short: 'BL', color: '#22d3ee', station: 10, platform: 'windows',
     ph: 'Yêu cầu riêng cho bản Windows…',
-    chips: ['Hỗ trợ phím tắt bàn phím cho máy tính (0-9, Enter)', 'Nhớ vị trí và kích thước cửa sổ'] },
+    chips: ['Hỗ trợ phím tắt bàn phím (Ctrl+S lưu, Esc đóng)', 'Nhớ vị trí và kích thước cửa sổ'] },
   { id: 'AGENT-BE-12', name: 'Linh Trần', role: 'Backend / Core', short: 'LT', color: '#fbbf24', station: 11,
     ph: 'Yêu cầu về dữ liệu, lưu trữ, logic lõi…',
     chips: ['Giới hạn lịch sử tối đa 100 mục', 'Cho phép xuất lịch sử ra CSV'] },
   { id: 'AGENT-QA-13', name: 'Khang Đỗ', role: 'QA Lead', short: 'KĐ', color: '#fb7185', station: 12,
     ph: 'Yêu cầu kiểm thử, tiêu chí chất lượng…',
-    chips: ['Kiểm thử chia cho 0, số rất dài, gọi số rỗng', 'Kiểm tra độ tương phản chữ ở nền sáng'] },
+    chips: ['Kiểm thử chia cho 0, số rất dài, nhập dữ liệu trống', 'Kiểm tra độ tương phản chữ ở nền sáng'] },
 ];
 
 export function createFactoryWorkflowController({
@@ -180,6 +181,12 @@ export function createFactoryWorkflowController({
     aiHtml: '',
     qaReport: null,
     previewErrors: [],
+    // Promise của lượt sinh code AI đang chạy nền (nếu có) — approve phải chờ
+    // nó xong thì Phòng Code mới nhận đúng bản AI thay vì giao diện mẫu.
+    codegenPromise: null,
+    // Quota MRT Factory + link xem trước công khai của lượt sinh mới nhất
+    workerPreviewUrl: '',
+    factoryQuota: null,
   };
 
   // Thu lỗi console/runtime thật từ iframe xem trước (bộ thu lỗi được chèn vào HTML AI).
@@ -205,10 +212,26 @@ export function createFactoryWorkflowController({
     if (!winEl) return;
     winEl.classList.remove('hidden', 'minimized');
     if (btnMin) btnMin.textContent = '–';
+    // Ẩn nút mic giọng nói + thanh AI COMMS trong lúc Xưởng mở, để chúng
+    // không che các nút ở chân cửa sổ (Tải ZIP, Phòng Code, Chưa OK).
+    try { document.body.classList.add('factory-open'); } catch { /* ignore */ }
   }
 
   function closeWindow() {
     winEl?.classList.add('hidden');
+    try { document.body.classList.remove('factory-open'); } catch { /* ignore */ }
+  }
+
+  // Mở (hoặc đưa lên trước) cửa sổ Xưởng Thật và nhấp nháy nhẹ để sếp thấy
+  // rõ nút vừa bấm có tác dụng — dùng cho nút "Giao diện & Nghiệm thu".
+  function revealWindow() {
+    openWindow();
+    if (!winEl) return;
+    try { winEl.scrollIntoView({ block: 'nearest' }); } catch { /* ignore */ }
+    winEl.classList.remove('fs-flash');
+    void winEl.offsetWidth;
+    winEl.classList.add('fs-flash');
+    setTimeout(() => winEl.classList.remove('fs-flash'), 750);
   }
 
   function switchLeftTab(tab) {
@@ -397,7 +420,7 @@ export function createFactoryWorkflowController({
           ${escapeHtml(qa.label || '')}<br>
           📄 ${qa.files} file • ${(qa.bytes / 1024).toFixed(1)} KB • 🧩 Cú pháp JS: <strong>${qa.syntaxOk ? 'OK' : 'LỖI'}</strong>${qa.syntaxErrors?.length ? ` (${escapeHtml(qa.syntaxErrors[0])})` : ''}<br>
           🖥 Lỗi console khi chạy preview: <strong>${qa.consoleMeasured ? `${qa.consoleErrors.length} lỗi` : 'chưa đo được'}</strong>${qa.consoleMeasured && qa.consoleErrors.length ? ` — ${escapeHtml(qa.consoleErrors[0])}` : ''}<br>
-          Nguồn code: <strong>${qa.aiGenerated ? `AI thật (${escapeHtml(qa.model || '')})` : 'Giao diện mẫu (chưa có key AI)'}</strong>
+          Nguồn code: <strong>${qa.aiGenerated ? `AI thật (${escapeHtml(qa.model || '')})` : 'Giao diện mẫu (chưa có key AI)'}</strong>${state.workerPreviewUrl ? `<br>🔗 Xem trước công khai: <a href="${escapeHtml(state.workerPreviewUrl)}" target="_blank" rel="noopener">${escapeHtml(state.workerPreviewUrl)}</a>` : ''}${state.factoryQuota && typeof state.factoryQuota.used === 'number' ? `<br>📊 Quota MRT Factory hôm nay: <strong>${state.factoryQuota.used}/${state.factoryQuota.limit || 5}</strong>${state.factoryQuota.fromCache ? ' (số lượt cuối đã biết trong ngày)' : ''}` : ''}
         </p>
       </div>`
       : '';
@@ -583,7 +606,8 @@ export function createFactoryWorkflowController({
    *  key; hết quota hoặc Worker lỗi thì fallback sang key AI cá nhân. Không sinh được
    *  thì giữ giao diện mẫu. */
   async function runAiCodegen({ feedback = '' } = {}) {
-    if (!state.slug || aiGenRunning) return null;
+    if (!state.slug) return null;
+    if (aiGenRunning) return state.codegenPromise || null;
     aiGenRunning = true;
     try {
       if (footerStatusEl) footerStatusEl.textContent = '☁️ MRT Factory (Cloudflare) đang sinh code Web thật...';
@@ -605,6 +629,11 @@ export function createFactoryWorkflowController({
       state.aiGenerated = true;
       state.aiGenMeta = { model: res.model, provider: res.provider, cached: res.cached, bytes: res.bytes, previewUrl: res.previewUrl || '', source: res.source || '' };
       state.workerPreviewUrl = res.previewUrl || '';
+      // Quota thật từ Worker (trúng cache thì là số lượt cuối đã biết trong
+      // ngày) — để hộp kiểm thử + README hiện đúng, không để trống.
+      state.factoryQuota = typeof res.quotaUsed === 'number'
+        ? { used: res.quotaUsed, limit: res.quotaLimit || 5, fromCache: Boolean(res.quotaFromCache) }
+        : null;
       state.aiHtml = res.html;
       state.previewErrors = [];
       if (saved.stored === 'local') {
@@ -617,8 +646,10 @@ export function createFactoryWorkflowController({
         await refreshCodeBundle(state.slug);
       }
       const qa = runRealQa(res.html, `${state.projectCfg?.name || state.slug} — code Web do AI sinh`);
+      // Quota hiện cả khi trúng cache (số lượt cuối đã biết trong ngày) — chỉ
+      // ẩn khi thật sự không biết (sinh bằng key riêng, không qua Worker).
       const quotaNote = res.source === 'worker' && typeof res.quotaUsed === 'number'
-        ? ` • quota MRT Factory hôm nay: ${res.quotaUsed}/${res.quotaLimit}`
+        ? ` • quota MRT Factory hôm nay: ${res.quotaUsed}/${res.quotaLimit}${res.quotaFromCache ? ' (lượt cuối đã biết trong ngày)' : ''}`
         : '';
       appendFactoryLog(
         `[AI-CODEGEN] ✅ Đã sinh code Web thật (${(res.bytes / 1024).toFixed(1)} KB, ${res.model}${res.cached ? ' • từ bộ nhớ đệm' : ''}${quotaNote}) — cú pháp JS: ${qa.syntaxOk ? 'OK' : 'LỖI'}. Xem trước đã chuyển sang bản AI.${res.previewUrl ? ` Xem trước công khai: ${res.previewUrl}` : ''}${res.note ? ` (${res.note})` : ''}`
@@ -629,6 +660,7 @@ export function createFactoryWorkflowController({
       return null;
     } finally {
       aiGenRunning = false;
+      state.codegenPromise = null;
     }
   }
 
@@ -658,26 +690,15 @@ export function createFactoryWorkflowController({
         included++;
       }
       const qa = state.qaReport;
-      const readme = [
-        `# ${state.projectCfg?.name || state.slug} — MRT SOFT HUB`,
-        '',
-        `Mô tả: ${state.projectCfg?.description || state.projectCfg?.name || ''}`,
-        `Nền tảng: ${(state.projectCfg?.platforms || []).join(', ') || 'web'}`,
-        `Bảo hành SLA: ${state.projectCfg?.warrantyMonths || 24} tháng`,
-        '',
-        '## Cách chạy bản Web',
-        '- Mở file index.html bằng trình duyệt (chạy offline được).',
-        state.workerPreviewUrl ? `- Bản xem trước công khai: ${state.workerPreviewUrl}` : '',
-        '',
-        '## Kiểm thử thật (đo được lúc build)',
-        qa
-          ? `- ${qa.files} file • ${(qa.bytes / 1024).toFixed(1)} KB • Cú pháp JS: ${qa.syntaxOk ? 'OK' : 'LỖI'} • Lỗi console khi chạy preview: ${qa.consoleMeasured ? `${qa.consoleErrors.length} lỗi` : 'chưa đo được'} • Nguồn code: ${qa.aiGenerated ? `AI thật (${qa.model})` : 'Giao diện mẫu'}`
-          : '- Chưa có kết quả kiểm thử.',
-        '',
-        '## Lưu ý',
-        '- File .APK/.EXE thật cần build qua Cloud Build (GitHub Actions) hoặc chạy hub trên máy Windows — bản Web này không tự biên dịch nhị phân.',
-        '',
-      ].join('\n');
+      const readme = buildProjectReadme({
+        name: state.projectCfg?.name || state.slug,
+        description: state.projectCfg?.description || state.projectCfg?.name || '',
+        platforms: state.projectCfg?.platforms || [],
+        warrantyMonths: state.projectCfg?.warrantyMonths || 24,
+        workerPreviewUrl: state.workerPreviewUrl || '',
+        qa,
+        factoryQuota: state.factoryQuota,
+      });
       zip.file('README.md', readme);
       const blob = await zip.generateAsync({ type: 'blob' });
       const url = URL.createObjectURL(blob);
@@ -803,13 +824,15 @@ export function createFactoryWorkflowController({
       : citVoice.getState?.()?.config?.geminiApiKey || '';
 
     try {
-      // GATE 1: AI Analyst Phân tích yêu cầu & đưa hướng lập trình cụ thể
-      setStatus('analyzing', '🧠 BƯỚC 1/5: AI PHÂN TÍCH', `Minh Thư & Huy Hoàng đang phân tích bằng ${activeApi.providerLabel} (${activeApi.model})...`);
+      // GATE 1: AI Analyst Phân tích yêu cầu & đưa hướng lập trình cụ thể.
+      // KHÔNG ghi tên model ở đây: model thật (hay chỉ mẫu cục bộ) chỉ biết
+      // sau khi analyzeRealRequirement trả về — ghi sai sẽ mâu thuẫn hộp kiểm thử.
+      setStatus('analyzing', '🧠 BƯỚC 1/5: AI PHÂN TÍCH', 'Minh Thư & Huy Hoàng đang phân tích yêu cầu...');
       sim.jumpToStage(0);
       if (leaderMrt.isAutoWalkEnabled()) leaderMrt.walkToDepartment(0);
-      agentNet.postExternalAgentUpdate?.(1, `Đang phân tích yêu cầu "${cfg.name}"`, `${activeApi.providerLabel} • ${activeApi.model}`);
+      agentNet.postExternalAgentUpdate?.(1, `Đang phân tích yêu cầu "${cfg.name}"`, 'Chốt hướng lập trình & màn hình UI');
       agentNet.postExternalAgentUpdate?.(3, `Đang thiết kế kiến trúc "${cfg.name}"`, `Chốt stack & module đa nền tảng`);
-      appendFactoryLog(`[AI-ANALYST] Phân tích & thiết kế dùng ${activeApi.providerLabel} (${activeApi.model})${activeApi.autoSwitched ? ' [Tự chuyển đổi]' : ''}...`);
+      appendFactoryLog(`[AI-ANALYST] Đang phân tích yêu cầu "${cfg.name}"...`);
 
       const analysisRes = await analyzeRealRequirement({ ...cfg, geminiApiKey, providerConfig: activeApi });
       if (analysisRes.blueprint?.aiQuotaEvent?.switchedTo) {
@@ -830,6 +853,13 @@ export function createFactoryWorkflowController({
       sim.applyBlueprint?.(state.blueprint);
       agentNet.resetForProject?.(sim.getState());
       appendFactoryLog(analysisRes.logs || []);
+      // Ghi đúng phương pháp phân tích vừa dùng (model AI thật hay mẫu cục bộ),
+      // để Terminal khớp với hộp kiểm thử thay vì ghi sẵn tên model chưa gọi.
+      if (analysisRes.analysisSource === 'ai') {
+        appendFactoryLog(`[AI-ANALYST] ✅ Phân tích bằng model AI thật: ${analysisRes.analysisModel || analysisRes.analysisProvider || ''}.`);
+      } else {
+        appendFactoryLog('[AI-ANALYST] Phân tích bằng mẫu cục bộ trong trình duyệt (không gọi model AI ngoài — chưa cấu hình key AI cho bước phân tích).');
+      }
       renderHeader();
       renderAnalysisPane();
 
@@ -878,7 +908,9 @@ export function createFactoryWorkflowController({
       await pauseBeat(450);
 
       // Giai đoạn 1: sinh code Web thật bằng AI (chạy nền — sếp vẫn xem demo mẫu trong lúc chờ).
-      runAiCodegen().catch(() => {});
+      // Giữ lại promise để nút "Đạt yêu cầu" chờ nó xong rồi mới tổng hợp Phòng Code.
+      state.codegenPromise = runAiCodegen();
+      state.codegenPromise?.catch(() => {});
 
       state.stepState[1] = 'done';
       state.stepState[2] = 'active';
@@ -1038,7 +1070,8 @@ export function createFactoryWorkflowController({
 
       // Nếu dự án đang dùng code AI thật, sinh lại bản Web theo góp ý mới.
       if (state.aiGenerated && clean !== SYNC_DESIGN_TOKEN) {
-        runAiCodegen({ feedback: clean }).catch(() => {});
+        state.codegenPromise = runAiCodegen({ feedback: clean });
+        state.codegenPromise?.catch(() => {});
       }
 
       recordHandoff(
@@ -1065,6 +1098,14 @@ export function createFactoryWorkflowController({
     if (!state.slug) return;
     try {
       recordHandoff('Sếp', 'Đội Xây dựng & Leader MRT', 'Xác nhận ĐẠT YÊU CẦU — Bắt đầu thực thi Build & tổng hợp vào Phòng Code', 'APPROVED');
+
+      // Chờ lượt sinh code AI đang chạy nền xong rồi mới build/tổng hợp — nếu
+      // không, Phòng Code sẽ nhận giao diện mẫu thay vì bản AI thật.
+      if (state.codegenPromise) {
+        setStatus('building', '⏳ ĐANG CHỜ AI SINH CODE XONG', 'MRT Factory đang sinh xong code Web thật — chờ một lát để Phòng Code nhận đúng bản AI...');
+        appendFactoryLog('[PHÒNG CODE] Đang chờ MRT Factory sinh xong code Web thật rồi mới tổng hợp...');
+        await state.codegenPromise.catch(() => {});
+      }
 
       // Chỉ thực thi Build Thật sau khi Sếp đã bấm "Đạt yêu cầu"
       if (!state.buildResult) {
@@ -1100,6 +1141,16 @@ export function createFactoryWorkflowController({
       }
 
       setStatus('consolidating', '📦 LEADER ĐANG TỔNG HỢP', 'Leader MRT đang tổng hợp giao diện & code đã build đưa vào Phòng Code...');
+
+      // Tự chữa lần cuối trước khi tổng hợp: nếu file giao diện trong bundle
+      // vẫn là bản mẫu trong khi bản AI đã về, ghi đè lại rồi tải lại bundle.
+      const uiPreviewFile = (state.files || []).find((f) => f.path === 'ui-preview/index.html');
+      const aiLineCount = state.aiHtml ? state.aiHtml.split('\n').length : 0;
+      if (state.aiHtml && uiPreviewFile && uiPreviewFile.lineCount && Math.abs(uiPreviewFile.lineCount - aiLineCount) > 2) {
+        appendFactoryLog(`[PHÒNG CODE] File giao diện trong bundle (${uiPreviewFile.lineCount} dòng) chưa khớp bản AI (${aiLineCount} dòng) — đang đồng bộ lại trước khi tổng hợp...`);
+        await saveAiWebAppHtml({ slug: state.slug, html: state.aiHtml, source: 'ai' });
+        await refreshCodeBundle(state.slug);
+      }
 
       const res = await consolidateRealProject({
         slug: state.slug,
@@ -1249,7 +1300,19 @@ export function createFactoryWorkflowController({
   modeDesktopBtn?.addEventListener('click', () => setPreviewDevice('desktop'));
   reloadPreviewBtn?.addEventListener('click', () => loadPreviewFrame(true));
   openTabBtn?.addEventListener('click', () => {
-    if (state.previewUrl) window.open(resolveFactoryAssetUrl(state.previewUrl), '_blank', 'noopener');
+    if (state.previewUrl) {
+      window.open(resolveFactoryAssetUrl(state.previewUrl), '_blank', 'noopener');
+      return;
+    }
+    // Chế độ Web Engine không có previewUrl: mở bản HTML đang xem bằng blob URL.
+    const html = state.aiHtml || state.previewHtmlFallback;
+    if (html) {
+      const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+      window.open(URL.createObjectURL(blob), '_blank', 'noopener');
+      return;
+    }
+    if (footerStatusEl) footerStatusEl.textContent = 'Chưa có giao diện để mở — hãy chạy Xưởng Thật trước.';
+    appendFactoryLog('[XEM TRƯỚC] Chưa có giao diện để mở trên tab mới.');
   });
 
   for (const chip of revisionChips) {
@@ -1574,7 +1637,7 @@ export function createFactoryWorkflowController({
     if (!ov) {
       ov = document.createElement('div');
       ov.id = 'studio-overlay';
-      ov.innerHTML = '<div class="so-bar"><b>🎨 Studio Thiết kế Toàn Trang (Demo cuối cùng → Chỉnh sửa & Áp dụng)</b><span class="so-sp"></span><button class="so-btn" id="so-apply" type="button" style="background:linear-gradient(135deg,#10b981,#06b6d4);color:#04121f;font-weight:700">✅ Áp dụng &amp; Cập nhật Demo</button><a class="so-btn" id="so-tab" target="_blank" rel="noopener">↗ Tab mới</a><button class="so-btn" id="so-close" type="button">✕ Đóng</button></div><iframe id="so-frame" title="Studio Thiết kế"></iframe>';
+      ov.innerHTML = '<div class="so-bar"><b>🎨 Studio Thiết kế Toàn Trang (Demo cuối cùng → Chỉnh sửa & Áp dụng)</b><span class="so-loading" id="so-loading">⏳ Đang tải Studio…</span><span class="so-sp"></span><button class="so-btn" id="so-apply" type="button" style="background:linear-gradient(135deg,#10b981,#06b6d4);color:#04121f;font-weight:700">✅ Áp dụng &amp; Cập nhật Demo</button><a class="so-btn" id="so-tab" target="_blank" rel="noopener">↗ Tab mới</a><button class="so-btn" id="so-close" type="button">✕ Đóng</button></div><iframe id="so-frame" title="Studio Thiết kế"></iframe>';
       document.body.appendChild(ov);
       const closeOverlay = async (syncPreview = false) => {
         ov.classList.remove('open');
@@ -1600,6 +1663,7 @@ export function createFactoryWorkflowController({
     }
     const frame = ov.querySelector('#so-frame');
     frame.onload = () => {
+      ov.querySelector('#so-loading')?.remove();
       try {
         frame.contentWindow?.postMessage(
           { type: 'mrt-demo-snapshot', slug: state.slug, html: state.previewHtmlFallback || '' },
@@ -1612,6 +1676,11 @@ export function createFactoryWorkflowController({
     ov.classList.add('open');
   }
   const launchFullStudio = () => {
+    if (!state.slug && !state.previewHtmlFallback) {
+      appendFactoryLog('[STUDIO] Chưa có giao diện demo để đưa qua Studio — hãy chạy Xưởng Thật trước.');
+      if (footerStatusEl) footerStatusEl.textContent = 'Chưa có giao diện demo — hãy chạy Xưởng Thật trước.';
+      return;
+    }
     const q = state.slug ? `?slug=${encodeURIComponent(state.slug)}&from=demo` : '?from=demo';
     openStudioInPage(resolveFactoryAssetUrl(`/studio.html${q}`));
   };
@@ -1660,6 +1729,7 @@ export function createFactoryWorkflowController({
     loadExistingProject,
     openWindow,
     closeWindow,
+    revealWindow,
     refreshLanguage,
     // True while the factory waits for the boss: the 3D company must NOT auto-advance
     // to testing/release/warranty before "Đạt yêu cầu" is pressed.

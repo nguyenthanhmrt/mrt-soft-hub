@@ -9,20 +9,20 @@ const AGENTS = [
   { id: 'AGENT-UX-03', name: 'Quốc Anh', role: 'UX/UI Designer', live: true, ph: 'VD: đổi màu tím, bo góc tròn hơn, chữ phím to hơn',
     chips: ['đổi màu tím, bo góc tròn hơn', 'nền sáng, chữ phím to hơn', 'màu xanh lá, bố cục gọn gàng', 'nền tối, màu hồng, góc vuông', 'màu xanh dương, bo vừa, cỡ chữ 18px'] },
   { id: 'AGENT-BA-02', name: 'Minh Thư', role: 'Business Analyst', ph: 'Bổ sung hoặc siết yêu cầu nghiệp vụ…',
-    chips: ['Thêm yêu cầu: lưu danh bạ theo nhóm', 'Tiêu chí nghiệm thu: mọi nút phản hồi dưới 100ms'] },
+    chips: ['Thêm yêu cầu: lưu dữ liệu theo nhóm/phân loại', 'Tiêu chí nghiệm thu: mọi nút phản hồi dưới 100ms'] },
   { id: 'AGENT-ARC-04', name: 'Huy Hoàng', role: 'Solution Architect', ph: 'Yêu cầu kiến trúc, module, lưu trữ…',
-    chips: ['Tách Contacts và Theme thành module riêng', 'Lưu dữ liệu JSON có phiên bản schema'] },
-  { id: 'AGENT-TL-05', name: 'Tuấn Kiệt', role: 'Tech Lead', ph: 'Phân công, ưu tiên, chuẩn code…', chips: ['Ưu tiên màn Gọi điện trước, sau đó Danh bạ'] },
-  { id: 'AGENT-AND-10', name: 'Phúc Thịnh', role: 'Android Lead', ph: 'Yêu cầu riêng cho bản Android…', chips: ['Dùng Intent ACTION_DIAL, không xin quyền CALL_PHONE', 'Rung nhẹ khi bấm phím'] },
-  { id: 'AGENT-WIN-11', name: 'Bảo Long', role: 'Windows Lead', ph: 'Yêu cầu riêng cho bản Windows…', chips: ['Hỗ trợ phím tắt bàn phím cho máy tính', 'Nhớ vị trí và kích thước cửa sổ'] },
+    chips: ['Tách dữ liệu và giao diện thành module riêng', 'Lưu dữ liệu JSON có phiên bản schema'] },
+  { id: 'AGENT-TL-05', name: 'Tuấn Kiệt', role: 'Tech Lead', ph: 'Phân công, ưu tiên, chuẩn code…', chips: ['Ưu tiên màn chính trước, sau đó báo cáo'] },
+  { id: 'AGENT-AND-10', name: 'Phúc Thịnh', role: 'Android Lead', ph: 'Yêu cầu riêng cho bản Android…', chips: ['Dùng Intent hệ thống chuẩn, không xin quyền thừa', 'Rung nhẹ khi bấm phím'] },
+  { id: 'AGENT-WIN-11', name: 'Bảo Long', role: 'Windows Lead', ph: 'Yêu cầu riêng cho bản Windows…', chips: ['Hỗ trợ phím tắt bàn phím (Ctrl+S lưu, Esc đóng)', 'Nhớ vị trí và kích thước cửa sổ'] },
   { id: 'AGENT-BE-12', name: 'Linh Trần', role: 'Backend / Core', ph: 'Yêu cầu dữ liệu, logic lõi…', chips: ['Giới hạn lịch sử tối đa 100 mục', 'Cho phép xuất lịch sử ra CSV'] },
-  { id: 'AGENT-QA-13', name: 'Khang Đỗ', role: 'QA Lead', ph: 'Yêu cầu kiểm thử, tiêu chí chất lượng…', chips: ['Kiểm thử chia cho 0, số rất dài, gọi số rỗng'] },
+  { id: 'AGENT-QA-13', name: 'Khang Đỗ', role: 'QA Lead', ph: 'Yêu cầu kiểm thử, tiêu chí chất lượng…', chips: ['Kiểm thử chia cho 0, số rất dài, nhập dữ liệu trống'] },
 ];
 
 const GUIDE_PROMPT = `Bạn là chuyên gia thiết kế sản phẩm. Hãy viết MỘT prompt tiếng Việt để tôi dán vào MRT Studio, mô tả ứng dụng cần xây dựng, theo cấu trúc:
 1) Dòng đầu tiên: tên ứng dụng
 2) Nền tảng: Android / Windows / Web
-3) Chức năng chính: gạch đầu dòng, mỗi dòng một chức năng cụ thể (ví dụ: máy tính cơ bản, bàn phím quay số, danh bạ, giao diện tùy chỉnh)
+3) Chức năng chính: gạch đầu dòng, mỗi dòng một chức năng cụ thể (ví dụ: quản lý sản phẩm, giỏ hàng, báo cáo bán hàng, giao diện tùy chỉnh)
 4) Giao diện: nền sáng hay tối, màu nhấn (mã #rrggbb), bo góc (tròn / vuông), cỡ chữ phím, bố cục (gọn / rộng)
 5) Các màn hình cần có và hành vi khi bấm
 Chỉ trả về prompt, không giải thích thêm.

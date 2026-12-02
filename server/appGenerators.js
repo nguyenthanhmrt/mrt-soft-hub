@@ -1112,9 +1112,24 @@ export async function analyzeRequirementSpec({
   const problemSummary =
     (typeof aiEnriched?.problemSummary === 'string' && aiEnriched.problemSummary.trim()) || defaults.problemSummary;
 
+  // Ghi rõ bước phân tích này dùng model AI thật hay chỉ mẫu cục bộ (rule-based),
+  // để Terminal/log không ghi sai tên model khi chưa có key AI.
+  const analysisModel = aiEnriched
+    ? provModel ||
+      (prov === 'gemini'
+        ? 'gemini-2.5-flash'
+        : prov === 'anthropic'
+          ? 'claude-sonnet-4-5-20250929'
+          : prov === 'openai'
+            ? 'gpt-5-mini'
+            : 'deepseek-v4.1-flash')
+    : '';
   return {
     analyzedAt: nowIso,
     aiQuotaEvent,
+    analysisSource: aiEnriched ? 'ai' : 'rule-based',
+    analysisProvider: aiEnriched ? prov : '',
+    analysisModel,
     analystAgent: {
       code: 'AGENT-BA-02',
       name: 'Minh Thư',

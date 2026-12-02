@@ -431,6 +431,11 @@ function buildClientFallbackBlueprint(payload = {}) {
   }));
   return {
     analyzedAt: new Date().toISOString(),
+    // Mẫu cục bộ trong trình duyệt: KHÔNG gọi model AI ngoài. Ghi rõ để
+    // Terminal không ghi sai tên model khi bước phân tích chạy offline.
+    analysisSource: 'client-fallback',
+    analysisProvider: '',
+    analysisModel: '',
     analystAgent: { code: 'AGENT-BA-02', name: 'Minh Thư', role: 'Business Analyst AI' },
     architectAgent: { code: 'AGENT-ARC-04', name: 'Huy Hoàng', role: 'Solution Architect AI' },
     uxAgent: { code: 'AGENT-UX-03', name: 'Quốc Anh', role: 'UX/UI Designer AI' },
@@ -465,18 +470,24 @@ export async function analyzeRealRequirement(payload) {
   const cfg = getFactoryConfig();
   if (cfg.mode === 'browser' || activeEngineCache === 'browser') {
     const bp = buildClientFallbackBlueprint(payload);
-    return { ok: true, slug: toBrowserSlug(payload.name), blueprint: bp, analyzedAt: bp.analyzedAt, logs: [`[AI-ANALYST] Đã phân tích "${payload.name}" (Browser Mode)`] };
+    return { ok: true, slug: toBrowserSlug(payload.name), blueprint: bp, analyzedAt: bp.analyzedAt, analysisSource: 'client-fallback', analysisProvider: '', analysisModel: '', logs: [`[AI-ANALYST] Đã phân tích "${payload.name}" (Browser Mode)`] };
   }
   try {
-    return await apiRequest('/api/factory/analyze', {
+    const res = await apiRequest('/api/factory/analyze', {
       method: 'POST',
       body: JSON.stringify(payload),
       timeoutMs: 12000,
     });
+    return {
+      ...res,
+      analysisSource: res.analysisSource || res.blueprint?.analysisSource || 'rule-based',
+      analysisProvider: res.analysisProvider || res.blueprint?.analysisProvider || '',
+      analysisModel: res.analysisModel || res.blueprint?.analysisModel || '',
+    };
   } catch (err) {
     if (cfg.mode === 'remote') throw err;
     const bp = buildClientFallbackBlueprint(payload);
-    return { ok: true, slug: toBrowserSlug(payload.name), blueprint: bp, analyzedAt: bp.analyzedAt, logs: [`[AI-ANALYST] Phân tích dự phòng: ${err.message}`] };
+    return { ok: true, slug: toBrowserSlug(payload.name), blueprint: bp, analyzedAt: bp.analyzedAt, analysisSource: 'client-fallback', analysisProvider: '', analysisModel: '', logs: [`[AI-ANALYST] Phân tích dự phòng: ${err.message}`] };
   }
 }
 

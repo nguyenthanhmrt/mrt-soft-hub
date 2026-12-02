@@ -274,6 +274,9 @@ export async function analyzeProjectRequirement({
     slug,
     blueprint,
     analyzedAt: blueprint.analyzedAt,
+    analysisSource: blueprint.analysisSource || 'rule-based',
+    analysisProvider: blueprint.analysisProvider || '',
+    analysisModel: blueprint.analysisModel || '',
     logs: [
       `[AI-ANALYST] ${blueprint.analystAgent.name} (${blueprint.analystAgent.code}) đã phân loại domain: ${blueprint.domainLabel}`,
       `[AI-PLAN] Đề xuất ${blueprint.programmingDirection.length} hướng lập trình & ${blueprint.uiSpec.screens.length} màn hình UI (v${blueprint.revisionNumber}).`,

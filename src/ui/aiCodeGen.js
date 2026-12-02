@@ -8,6 +8,11 @@ import { getActiveApiConfig } from './apiProviders.js';
 
 const QUOTA_KEY = 'mrt_ai_codegen_quota_v1';
 const CACHE_KEY = 'mrt_ai_codegen_cache_v1';
+// Lượt sinh MRT Factory mới nhất cho từng prompt (khóa = cacheKey): số lượt đã
+// dùng trong ngày + link xem trước công khai + slug. Worker không trả số lượt
+// khi trúng cache server (quotaUsed: null), nên lần trúng cache sau dùng lại
+// bản ghi này để vẫn hiện đúng số lượt/link thật thay vì để trống.
+const FACTORY_QUOTA_KEY = 'mrt_factory_quota_v1';
 
 export const AI_CODEGEN_MAX_PER_DAY = 5;
 export const AI_CODEGEN_MAX_HTML_CHARS = 150000;
@@ -40,6 +45,28 @@ function writeJson(key, value) {
 
 function todayStr() {
   return new Date().toISOString().slice(0, 10);
+}
+
+/** Ghi lại lượt sinh mới nhất của MRT Factory cho đúng prompt (khóa = cacheKey). */
+export function recordFactoryQuota(cacheKey, { used, previewUrl = '', slug = '' } = {}) {
+  const all = readJson(FACTORY_QUOTA_KEY, {});
+  all[cacheKey] = {
+    date: todayStr(),
+    used: Number(used) || 0,
+    previewUrl: String(previewUrl || ''),
+    slug: String(slug || ''),
+    at: Date.now(),
+  };
+  writeJson(FACTORY_QUOTA_KEY, all);
+  return all[cacheKey];
+}
+
+/** Đọc bản ghi quota/lượt sinh MRT Factory hôm nay của đúng prompt; hết ngày thì null. */
+export function readFactoryQuota(cacheKey) {
+  const all = readJson(FACTORY_QUOTA_KEY, {});
+  const rec = all[cacheKey];
+  if (!rec || rec.date !== todayStr()) return null;
+  return rec;
 }
 
 function hashKey(str) {
@@ -115,7 +142,21 @@ async function tryWorkerGenerate(prompt, cacheKey) {
     if (check.syntaxErrors.length > 0) {
       return { outcome: 'fallback', reason: `Code MRT Factory sinh ra lỗi cú pháp JS (${check.syntaxErrors[0]}).` };
     }
-    writeCache(cacheKey, { html, model: FACTORY_WORKER_MODEL, provider: 'MRT Factory', at: Date.now() });
+    // Worker không trả số lượt khi trúng cache server (quotaUsed: null): dùng
+    // lại số lượt đã biết trong ngày của đúng prompt này (đã ghi lúc sinh mới).
+    const stored = data.cached ? readFactoryQuota(cacheKey) : null;
+    let quotaUsed = typeof data.quotaUsed === 'number' ? data.quotaUsed : null;
+    let quotaFromCache = false;
+    if (quotaUsed === null && stored) {
+      quotaUsed = stored.used;
+      quotaFromCache = true;
+    }
+    const previewUrl = data.previewUrl || stored?.previewUrl || '';
+    const slug = data.slug || stored?.slug || '';
+    if (typeof data.quotaUsed === 'number') {
+      recordFactoryQuota(cacheKey, { used: data.quotaUsed, previewUrl, slug });
+    }
+    writeCache(cacheKey, { html, model: FACTORY_WORKER_MODEL, provider: 'MRT Factory', at: Date.now(), previewUrl, slug, quotaUsed, quotaFromCache });
     return {
       outcome: 'ok',
       result: {
@@ -126,10 +167,11 @@ async function tryWorkerGenerate(prompt, cacheKey) {
         cached: Boolean(data.cached),
         bytes: check.bytes,
         syntaxErrors: [],
-        previewUrl: data.previewUrl || '',
-        slug: data.slug || '',
-        quotaUsed: typeof data.quotaUsed === 'number' ? data.quotaUsed : null,
+        previewUrl,
+        slug,
+        quotaUsed,
         quotaLimit: data.quotaLimit || AI_CODEGEN_MAX_PER_DAY,
+        quotaFromCache,
         source: 'worker',
       },
     };
@@ -169,7 +211,7 @@ async function generateWithOwnKey({ prompt, cacheKey }) {
     return { ok: false, error: `Code AI sinh ra lỗi cú pháp JS (${check.syntaxErrors[0]}) — giữ nguyên giao diện mẫu.`, errorCode: 'invalid', syntaxErrors: check.syntaxErrors };
   }
   consumeQuota();
-  writeCache(cacheKey, { html, model: cfg.model, provider: cfg.provider, at: Date.now() });
+  writeCache(cacheKey, { html, model: cfg.model, provider: cfg.provider, at: Date.now(), previewUrl: '', slug: '', quotaUsed: null, quotaFromCache: false });
   return {
     ok: true,
     html,
@@ -182,6 +224,7 @@ async function generateWithOwnKey({ prompt, cacheKey }) {
     slug: '',
     quotaUsed: null,
     quotaLimit: AI_CODEGEN_MAX_PER_DAY,
+    quotaFromCache: false,
     source: 'own-key',
   };
 }
@@ -216,7 +259,8 @@ function writeCache(cacheKey, entry) {
   writeJson(CACHE_KEY, cache);
 }
 
-function buildCodePrompt({ name, description, blueprint, feedback }) {
+/** Prompt sinh code Web: yêu cầu mọi nút bấm phải có tác dụng thật, có form thêm mới. */
+export function buildCodePrompt({ name, description, blueprint, feedback }) {
   const bp = blueprint || {};
   const screens = (bp.uiSpec?.screens || []).slice(0, 8);
   const features = (bp.programmingDirection || []).slice(0, 8);
@@ -236,6 +280,8 @@ function buildCodePrompt({ name, description, blueprint, feedback }) {
     '- Chỉ dùng HTML/CSS/JS thuần trong file. KHÔNG dùng thư viện ngoài, KHÔNG dùng CDN, KHÔNG dùng ảnh/video/link ngoài.',
     '- Dữ liệu mẫu phải bám sát mô tả yêu cầu, có sẵn vài bản ghi mẫu thật.',
     '- Có chức năng thêm/sửa/xóa/tìm kiếm hoạt động thật, lưu bằng localStorage (bọc mọi truy cập localStorage trong try/catch).',
+    '- Mọi nút bấm phải có tác dụng thật ngay trong trang: nút "Thêm" phải THÊM MỚI một bản ghi từ các ô nhập (tên + giá/số lượng) vào danh sách và cập nhật tổng tiền ngay lập tức, KHÔNG chỉ tìm trong dữ liệu mẫu; nút xuất hóa đơn/in phải tạo được hóa đơn từ giỏ hàng hiện tại.',
+    '- Phản hồi ngay trong trang (cập nhật DOM, hiện thông báo trong trang), KHÔNG dùng alert(), confirm() hay prompt().',
     '- Bố cục responsive, hiện đại, có khu vực thống kê tổng quan.',
     '- CHỈ trả về mã HTML thuần, không giải thích, không bọc trong ```.',
   ];
@@ -380,10 +426,19 @@ export async function generateAiWebApp({ name, description, blueprint, feedback 
   const cleanDesc = String(description || cleanName).trim();
   const rev = Number(blueprint?.revisionNumber) || 1;
   const cacheKey = hashKey([cleanName, cleanDesc, rev, String(feedback || '')].join('\n'));
+  const prompt = buildCodePrompt({ name: cleanName, description: cleanDesc, blueprint, feedback });
 
   const cached = readCache(cacheKey);
   if (cached) {
     const check = checkAiWebAppHtml(cached.html);
+    const stored = readFactoryQuota(cacheKey);
+    // Mục cache cũ (trước bản sửa này) thiếu link xem trước: hỏi lại Worker
+    // một lần — trúng cache server nên không tốn lượt — để lấy link + slug thật.
+    if (cached.provider === 'MRT Factory' && !cached.previewUrl) {
+      const worker = await tryWorkerGenerate(prompt, cacheKey);
+      if (worker.outcome === 'ok') return worker.result;
+    }
+    const quotaUsed = typeof cached.quotaUsed === 'number' ? cached.quotaUsed : (stored?.used ?? null);
     return {
       ok: true,
       html: cached.html,
@@ -392,15 +447,14 @@ export async function generateAiWebApp({ name, description, blueprint, feedback 
       cached: true,
       bytes: check.bytes,
       syntaxErrors: check.syntaxErrors,
-      previewUrl: '',
-      slug: '',
-      quotaUsed: null,
+      previewUrl: cached.previewUrl || stored?.previewUrl || '',
+      slug: cached.slug || stored?.slug || '',
+      quotaUsed,
       quotaLimit: AI_CODEGEN_MAX_PER_DAY,
+      quotaFromCache: typeof cached.quotaUsed !== 'number' && stored != null,
       source: cached.provider === 'MRT Factory' ? 'worker' : 'own-key',
     };
   }
-
-  const prompt = buildCodePrompt({ name: cleanName, description: cleanDesc, blueprint, feedback });
 
   // 1) MRT Factory trước — không cần key cá nhân.
   const worker = await tryWorkerGenerate(prompt, cacheKey);

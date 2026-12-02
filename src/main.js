@@ -58,6 +58,8 @@ import {
   dispatchCloudViaLocalBridge,
 } from './ui/factoryClient.js';
 import { createFactoryWorkflowController } from './ui/factoryWorkflow.js';
+import { describeBuildResult } from './ui/buildSummary.js';
+import { formatHeaderProjectName } from './ui/titleUtils.js';
 import {
   openBrowserOutputPreview,
   downloadBrowserOutput,
@@ -922,7 +924,7 @@ function syncAgentFeedDom(force = false) {
 
 function syncPipelineDom(forceFull = false) {
   const st = sim.getState();
-  setHeaderProjectName(`${st.project.name} (${st.project.platformLabels.join(' + ')})`);
+  setHeaderProjectName(formatHeaderProjectName(st.project.name, st.project.platformLabels));
   headerVersionEl.textContent = st.version;
 
   DEPARTMENTS.forEach((_, idx) => {
@@ -1192,18 +1194,20 @@ function showBuildCompleteToast(buildResult, projectName) {
   const ok = Boolean(buildResult.ok);
   const slug = buildResult.slug || '';
   lastToastSlug = slug;
+  // Badge/summary nói đúng những gì build ra: chỉ ghi "BUILD HOÀN TẤT" khi
+  // thật sự có file nhị phân (.APK/.EXE); nếu chỉ có mã nguồn + bản Web thì
+  // ghi rõ như vậy, không được ngụ ý đã có file nhị phân.
+  const desc = describeBuildResult(buildResult, projectName);
 
   buildToastEl.classList.toggle('toast-err', !ok);
   if (buildToastBadgeEl) {
-    buildToastBadgeEl.textContent = ok ? '✅ BUILD HOÀN TẤT' : '⚠ BUILD CÓ LỖI';
+    buildToastBadgeEl.textContent = desc.badge;
   }
   if (buildToastTitleEl) {
     buildToastTitleEl.textContent = projectName || buildResult.meta?.name || slug;
   }
   if (buildToastSummaryEl) {
-    buildToastSummaryEl.textContent = ok
-      ? `Đã đóng gói xong tại ${buildResult.projectDir}. Chọn nền tảng bên dưới để chạy test hoặc copy đường dẫn:`
-      : buildResult.error || 'Quá trình build gặp cảnh báo/lỗi. Mở Xưởng Thật để xem chi tiết log.';
+    buildToastSummaryEl.textContent = desc.summary;
   }
 
   const outputs = buildResult.outputs || [];
@@ -1218,11 +1222,7 @@ function showBuildCompleteToast(buildResult, projectName) {
   buildToastEl.classList.remove('hidden');
 
   if (ok && citVoice.getState().ready) {
-    const platSummary = outputs.map((o) => o.platform).join(' và ');
-    citVoice.speakAsLeader(
-      `Đã build hoàn tất phần mềm ${projectName || slug} cho ${platSummary}. Sếp có thể bấm chạy test hoặc mở đường dẫn ngay trên màn hình.`,
-      false
-    );
+    citVoice.speakAsLeader(desc.voice, false);
   }
 }
 
@@ -1686,6 +1686,8 @@ btnOpenFactoryStage?.addEventListener('click', () => {
   } else {
     factoryWorkflow.openWindow();
   }
+  // Dù cửa sổ đã mở sẵn, vẫn đưa lên trước + nhấp nháy để sếp thấy nút có tác dụng.
+  factoryWorkflow.revealWindow();
 });
 
 document.getElementById('btn-open-studio-page')?.addEventListener('click', () => {

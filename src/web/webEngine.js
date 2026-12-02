@@ -108,8 +108,16 @@ async function handleInner(method, url, bodyText) {
       try { r = await eng.buildProject(body); } catch (e) {
         r = { ok: false, slug: body.slug, logs: [`[BUILD] Bản web không biên dịch .EXE/.APK được: ${e.message}`], outputs: [] };
       }
-      r.ok = true;
-      r.logs = [...(r.logs || []), '[WEB] Chạy trong trình duyệt: giao diện & mã nguồn đã sẵn sàng; build .EXE/.APK thật cần chạy hub trên máy bạn.'];
+      // Trình duyệt không có dotnet/gradle nên không thể có file nhị phân thật.
+      // ok ở đây chỉ nghĩa là "đã có mã nguồn + bản Web để xem/chạy thử" —
+      // binaryBuilt mới cho biết có .APK/.EXE thật không, để toast không ghi
+      // "BUILD HOÀN TẤT" khi thực ra chưa biên dịch được nhị phân nào.
+      const outputs = r.outputs || [];
+      r.binaryBuilt = outputs.some((o) => o.status === 'BUILT' && !o.isBrowserBuilt && o.platform !== 'web');
+      r.ok = outputs.length > 0;
+      r.logs = [...(r.logs || []), r.binaryBuilt
+        ? '[WEB] Đã biên dịch được file nhị phân thật.'
+        : '[WEB] Chạy trong trình duyệt: giao diện & mã nguồn đã sẵn sàng; build .EXE/.APK thật cần chạy hub trên máy bạn hoặc Cloud Build (GitHub).'];
       return json(await withPreview(fsMem, r, body.slug));
     }
     case '/api/factory/revise': return json(await withPreview(fsMem, await eng.reviseProject(body), body.slug));

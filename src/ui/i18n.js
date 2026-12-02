@@ -71,7 +71,7 @@ const TEXT_MAP = {
   '#ds-chips button:nth-child(4)': { vi: '🌙 Tối + hồng + vuông', en: '🌙 Dark + Pink + Square' },
   '#ds-chips button:nth-child(5)': { vi: '↺ Mặc định', en: '↺ Default' },
   '.fs-rev-chips-row button:nth-child(2)': { vi: '☀ Giao diện sáng', en: '☀ Light Theme' },
-  '.fs-rev-chips-row button:nth-child(3)': { vi: '📞 Thêm nút gọi nhanh', en: '📞 Add Quick Call' },
+  '.fs-rev-chips-row button:nth-child(3)': { vi: '🔍 Tìm kiếm & lọc nhanh', en: '🔍 Quick Search & Filter' },
   '.fs-rev-chips-row button:nth-child(4)': { vi: '📊 Thêm thống kê & lịch sử', en: '📊 Add Stats & History' },
   '.fs-rev-chips-row button:nth-child(5)': { vi: '📱 Tối ưu Mobile gọn', en: '📱 Compact Mobile UI' },
 
