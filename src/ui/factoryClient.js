@@ -226,6 +226,47 @@ export async function fetchFactoryStatus({ allowAutoRecover = false } = {}) {
   };
 }
 
+const AI_WEBAPP_LS_KEY = 'mrt_ai_webapp_v1';
+
+/**
+ * Lưu file HTML Web do AI sinh ra thành ui-preview/index.html của dự án.
+ * Ưu tiên ghi qua Web Engine / máy chủ (để /preview/<slug>/ phục vụ bản thật);
+ * nếu không có máy chủ thì lưu vào localStorage của trình duyệt này.
+ */
+export async function saveAiWebAppHtml({ slug, html, source = 'ai' }) {
+  const cleanSlug = String(slug || '').toLowerCase();
+  if (!/^[a-z0-9][a-z0-9-_]{0,60}$/.test(cleanSlug)) {
+    throw new Error('Slug dự án không hợp lệ');
+  }
+  try {
+    const res = await apiRequest('/api/factory/ai-webapp', {
+      method: 'POST',
+      body: JSON.stringify({ slug: cleanSlug, html, source }),
+      timeoutMs: 8000,
+    });
+    return { ok: true, stored: 'project', bytes: res.bytes || 0 };
+  } catch (err) {
+    // Không có Web Engine / máy chủ: lưu local để vẫn xem trước được trong phiên này.
+    try {
+      const store = JSON.parse(localStorage.getItem(AI_WEBAPP_LS_KEY) || '{}');
+      store[cleanSlug] = { html, at: Date.now(), source };
+      localStorage.setItem(AI_WEBAPP_LS_KEY, JSON.stringify(store));
+      return { ok: true, stored: 'local', bytes: new TextEncoder().encode(html).length };
+    } catch {
+      throw err;
+    }
+  }
+}
+
+export function getAiWebAppHtmlLocal(slug) {
+  try {
+    const store = JSON.parse(localStorage.getItem(AI_WEBAPP_LS_KEY) || '{}');
+    return store[String(slug || '').toLowerCase()]?.html || '';
+  } catch {
+    return '';
+  }
+}
+
 export async function fetchFactoryProjects() {
   const cfg = getFactoryConfig();
   if (!LOCAL_ONLY && (activeEngineCache === 'cloud' || cfg.mode === 'cloud')) {

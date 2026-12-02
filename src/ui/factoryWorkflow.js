@@ -11,7 +11,9 @@ import {
   fetchRealProjectCodeBundle,
   sendAgentPrompt,
   dispatchCloudViaLocalBridge,
+  saveAiWebAppHtml,
 } from './factoryClient.js';
+import { generateAiWebApp, checkAiWebAppHtml, getAiCodegenStatus, AI_CODEGEN_MAX_PER_DAY } from './aiCodeGen.js';
 import { triggerCloudBuild } from './cloudBuilder.js';
 import { getAgentVoice, getVoicesForAgent, setAgentVoice, listVoices, speakSegments, stopSpeaking } from './agentVoices.js';
 import { renderEnergyBarHtml, probeApiKeyEnergy, hasAnyExhaustedModel, markModelQuotaExhausted, onEnergyChange, autoSwitchOnQuotaExhausted, consumeModelEnergy } from './modelEnergy.js';
@@ -140,6 +142,8 @@ export function createFactoryWorkflowController({
   const revisionInputEl = document.getElementById('fs-revision-input');
   const btnRevise = document.getElementById('btn-fs-revise');
   const btnApprove = document.getElementById('btn-fs-approve');
+  const btnAutoApprove = document.getElementById('btn-fs-auto-approve');
+  const btnDownloadZip = document.getElementById('btn-fs-download-zip');
   const btnOpenStudioGate = document.getElementById('btn-fs-open-studio-gate');
   const btnProceedCode = document.getElementById('btn-fs-proceed-code');
   const btnAntigravity = document.getElementById('btn-fs-antigravity');
@@ -170,7 +174,32 @@ export function createFactoryWorkflowController({
     codeRoomBundle: null,
     antigravityPrompt: '',
     lastMarkMs: 0,
+    // Code Web thật do AI sinh (giai đoạn 1) + kết quả kiểm thử thật đo được
+    aiGenerated: false,
+    aiGenMeta: null,
+    aiHtml: '',
+    qaReport: null,
+    previewErrors: [],
   };
+
+  // Thu lỗi console/runtime thật từ iframe xem trước (bộ thu lỗi được chèn vào HTML AI).
+  if (typeof window !== 'undefined' && !window.__mrtPreviewErrListener) {
+    window.__mrtPreviewErrListener = true;
+    window.addEventListener('message', (ev) => {
+      if (ev?.data?.type !== 'mrt-preview-error') return;
+      const msg = String(ev.data.message || 'Lỗi JS').slice(0, 300);
+      if (!state.previewErrors.some((e) => e.message === msg)) {
+        state.previewErrors.push({ message: msg, at: formatClock() });
+        if (state.previewErrors.length > 10) state.previewErrors.shift();
+        if (state.qaReport) {
+          state.qaReport.consoleErrors = state.previewErrors.map((e) => e.message);
+          state.qaReport.consoleMeasured = true;
+          renderAnalysisPane();
+          sim.setRealQaReport?.(state.qaReport);
+        }
+      }
+    });
+  }
 
   function openWindow() {
     if (!winEl) return;
@@ -281,12 +310,27 @@ export function createFactoryWorkflowController({
     if (btnCopyPrompt) btnCopyPrompt.disabled = !state.slug;
     if (buildBadgeEl) {
       buildBadgeEl.classList.toggle('hidden', !busy);
-      if (status === 'building') buildBadgeEl.textContent = '⚙ Đang biên dịch thật (.EXE / .APK)...';
+      // Nhãn phải đúng engine đang chạy: chỉ chế độ Cloud/Server mới build .EXE/.APK thật;
+      // chế độ Trình duyệt/Web Engine chỉ tạo bản Web thật.
+      const engine = getActiveFactoryEngine();
+      const buildingLabel =
+        engine === 'cloud'
+          ? '☁ Đang build .APK/.EXE thật trên Cloud...'
+          : engine === 'server'
+            ? '⚙ Đang biên dịch thật (.EXE / .APK)...'
+            : '🌐 Đang tạo bản Web thật (HTML/CSS/JS)...';
+      if (status === 'building') buildBadgeEl.textContent = buildingLabel;
       else if (status === 'revising') buildBadgeEl.textContent = '🛠 AI Agents đang chỉnh sửa giao diện & code...';
       else if (status === 'scaffolding') buildBadgeEl.textContent = '📐 Đang dựng khung & giao diện...';
       else if (status === 'analyzing') buildBadgeEl.textContent = '🧠 AI đang phân tích yêu cầu...';
       else if (status === 'consolidating') buildBadgeEl.textContent = '📦 Leader MRT đang tổng hợp vào Phòng Code...';
     }
+    if (btnAutoApprove) {
+      const gateOpen = status === 'awaiting_design' || status === 'awaiting_review';
+      btnAutoApprove.classList.toggle('hidden', !gateOpen || !state.slug);
+      btnAutoApprove.disabled = busy || !state.slug;
+    }
+    if (btnDownloadZip) btnDownloadZip.disabled = !state.slug;
   }
 
   function renderHeader() {
@@ -345,8 +389,21 @@ export function createFactoryWorkflowController({
       .map((r) => `<div class="fs-rev-row">✅ <strong>${escapeHtml(r.label)}</strong> → ${escapeHtml(r.screen)}</div>`)
       .join('');
     const originalReq = state.projectCfg?.description || '';
+    const qa = state.qaReport;
+    const qaBox = qa
+      ? `<div class="fs-box">
+        <div class="fs-box-title">🧪 ${tr('Kiểm thử thật (đo được, không phải số mẫu)', 'Real QA (measured, not sample numbers)')}</div>
+        <p class="fs-summary">
+          ${escapeHtml(qa.label || '')}<br>
+          📄 ${qa.files} file • ${(qa.bytes / 1024).toFixed(1)} KB • 🧩 Cú pháp JS: <strong>${qa.syntaxOk ? 'OK' : 'LỖI'}</strong>${qa.syntaxErrors?.length ? ` (${escapeHtml(qa.syntaxErrors[0])})` : ''}<br>
+          🖥 Lỗi console khi chạy preview: <strong>${qa.consoleMeasured ? `${qa.consoleErrors.length} lỗi` : 'chưa đo được'}</strong>${qa.consoleMeasured && qa.consoleErrors.length ? ` — ${escapeHtml(qa.consoleErrors[0])}` : ''}<br>
+          Nguồn code: <strong>${qa.aiGenerated ? `AI thật (${escapeHtml(qa.model || '')})` : 'Giao diện mẫu (chưa có key AI)'}</strong>
+        </p>
+      </div>`
+      : '';
 
     paneAnalysisEl.innerHTML = `
+      ${qaBox}
       <div class="fs-box">
         <div class="fs-box-title">${tr('📥 Yêu Cầu Đã Nhập (đối chiếu)', '📥 Submitted Requirements')}</div>
         <p class="fs-summary"><strong>${escapeHtml(state.projectCfg?.name || '')}</strong><br>${escapeHtml(originalReq)}</p>
@@ -496,6 +553,199 @@ export function createFactoryWorkflowController({
     }
   }
 
+  // ------------------------------------------------------------------
+  // Giai đoạn 1 — Sinh code Web THẬT bằng AI + kiểm thử thật đo được
+  // ------------------------------------------------------------------
+  let aiGenRunning = false;
+
+  /** Chạy kiểm thử thật tối thiểu trên HTML và lưu báo cáo đo được (không số mẫu). */
+  function runRealQa(html, label) {
+    const check = checkAiWebAppHtml(html);
+    const report = {
+      at: new Date().toISOString(),
+      label: label || state.projectCfg?.name || state.slug || '',
+      files: 1,
+      bytes: check.bytes,
+      syntaxOk: check.syntaxErrors.length === 0,
+      syntaxErrors: check.syntaxErrors,
+      consoleErrors: state.previewErrors.map((e) => e.message),
+      consoleMeasured: state.aiGenerated,
+      aiGenerated: state.aiGenerated,
+      model: state.aiGenMeta?.model || '',
+    };
+    state.qaReport = report;
+    sim.setRealQaReport?.(report);
+    renderAnalysisPane();
+    return report;
+  }
+
+  /** Sinh code Web thật bằng AI (chạy nền). Không có key/quota -> giữ giao diện mẫu. */
+  async function runAiCodegen({ feedback = '' } = {}) {
+    if (!state.slug || aiGenRunning) return null;
+    const status = getAiCodegenStatus();
+    if (!status.keyConfigured) {
+      appendFactoryLog(
+        `[AI-CODEGEN] Chưa có API Key AI — đang dùng giao diện mẫu. Dán key Gemini/OpenAI/DeepSeek ở cổng cấu hình AI để sinh code Web thật (tối đa ${AI_CODEGEN_MAX_PER_DAY} lượt/ngày/trình duyệt).`
+      );
+      return null;
+    }
+    if (status.remaining <= 0) {
+      appendFactoryLog(`[AI-CODEGEN] Đã hết ${AI_CODEGEN_MAX_PER_DAY} lượt sinh code AI hôm nay — giữ giao diện mẫu.`);
+      return null;
+    }
+    aiGenRunning = true;
+    try {
+      if (footerStatusEl) footerStatusEl.textContent = `🤖 AI (${status.providerLabel} ${status.model}) đang sinh code Web thật...`;
+      appendFactoryLog(
+        `[AI-CODEGEN] Đang sinh code Web thật bằng ${status.providerLabel} (${status.model})${feedback ? ' — áp dụng góp ý mới' : ''}...`
+      );
+      const res = await generateAiWebApp({
+        name: state.projectCfg?.name || state.slug,
+        description: state.projectCfg?.description || '',
+        blueprint: state.blueprint,
+        feedback,
+      });
+      if (!res.ok) {
+        appendFactoryLog(`[AI-CODEGEN] ⚠ ${res.error}`);
+        if (footerStatusEl) footerStatusEl.textContent = 'AI sinh code chưa thành công — vẫn dùng giao diện mẫu.';
+        return null;
+      }
+      const saved = await saveAiWebAppHtml({ slug: state.slug, html: res.html, source: res.cached ? 'ai-cache' : 'ai' });
+      state.aiGenerated = true;
+      state.aiGenMeta = { model: res.model, provider: res.provider, cached: res.cached, bytes: res.bytes };
+      state.aiHtml = res.html;
+      state.previewErrors = [];
+      if (saved.stored === 'local') {
+        const { injectPreviewErrorCollector } = await import('./aiCodeGen.js');
+        state.previewUrl = '';
+        state.previewHtmlFallback = injectPreviewErrorCollector(res.html);
+        loadPreviewFrame(true);
+      } else {
+        // Web Engine đã ghi đè ui-preview/index.html — tải lại bundle để preview/code dùng bản AI.
+        await refreshCodeBundle(state.slug);
+      }
+      const qa = runRealQa(res.html, `${state.projectCfg?.name || state.slug} — code Web do AI sinh`);
+      appendFactoryLog(
+        `[AI-CODEGEN] ✅ Đã sinh code Web thật (${(res.bytes / 1024).toFixed(1)} KB, ${res.model}${res.cached ? ' • từ bộ nhớ đệm' : ''}) — cú pháp JS: ${qa.syntaxOk ? 'OK' : 'LỖI'}. Xem trước đã chuyển sang bản AI.`
+      );
+      return res;
+    } catch (err) {
+      appendFactoryLog(`[AI-CODEGEN] ⚠ Lỗi: ${err?.message || err}`);
+      return null;
+    } finally {
+      aiGenRunning = false;
+    }
+  }
+
+  /** Tải toàn bộ project dạng .ZIP thật (code Web đầy đủ + README). */
+  async function downloadProjectZip() {
+    if (!state.slug) return;
+    if (btnDownloadZip) btnDownloadZip.disabled = true;
+    try {
+      if (!state.files.length) await refreshCodeBundle(state.slug);
+      const { default: JSZip } = await import('jszip');
+      const zip = new JSZip();
+      let included = 0;
+      for (const f of state.files) {
+        const content = String(f.content || '');
+        if (!content) continue;
+        if (f.path === 'ui-preview/index.html') {
+          zip.file('index.html', state.aiHtml || content);
+          included++;
+          continue;
+        }
+        if (content.includes('// ... (truncated for preview)')) continue; // không đưa file cắt ngắn vào ZIP
+        zip.file(f.path, content);
+        included++;
+      }
+      if (included === 0 && state.aiHtml) {
+        zip.file('index.html', state.aiHtml);
+        included++;
+      }
+      const qa = state.qaReport;
+      const readme = [
+        `# ${state.projectCfg?.name || state.slug} — MRT SOFT HUB`,
+        '',
+        `Mô tả: ${state.projectCfg?.description || state.projectCfg?.name || ''}`,
+        `Nền tảng: ${(state.projectCfg?.platforms || []).join(', ') || 'web'}`,
+        `Bảo hành SLA: ${state.projectCfg?.warrantyMonths || 24} tháng`,
+        '',
+        '## Cách chạy bản Web',
+        '- Mở file index.html bằng trình duyệt (chạy offline được).',
+        '',
+        '## Kiểm thử thật (đo được lúc build)',
+        qa
+          ? `- ${qa.files} file • ${(qa.bytes / 1024).toFixed(1)} KB • Cú pháp JS: ${qa.syntaxOk ? 'OK' : 'LỖI'} • Lỗi console khi chạy preview: ${qa.consoleMeasured ? `${qa.consoleErrors.length} lỗi` : 'chưa đo được'} • Nguồn code: ${qa.aiGenerated ? `AI thật (${qa.model})` : 'Giao diện mẫu'}`
+          : '- Chưa có kết quả kiểm thử.',
+        '',
+        '## Lưu ý',
+        '- File .APK/.EXE thật cần build qua Cloud Build (GitHub Actions) hoặc chạy hub trên máy Windows — bản Web này không tự biên dịch nhị phân.',
+        '',
+      ].join('\n');
+      zip.file('README.md', readme);
+      const blob = await zip.generateAsync({ type: 'blob' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${state.slug}-project.zip`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      appendFactoryLog(`[ZIP] ✅ Đã tải project (.ZIP): ${included} file + README.md${state.aiGenerated ? ' • gồm code Web thật do AI sinh' : ''}.`);
+    } catch (err) {
+      appendFactoryLog(`[ZIP] ⚠ Không tạo được file ZIP: ${err?.message || err}`);
+    } finally {
+      if (btnDownloadZip) btnDownloadZip.disabled = !state.slug;
+    }
+  }
+
+  /** Tự động duyệt hết các cổng chờ sếp (demo -> code -> Phòng Code). */
+  let autoApproveRunning = false;
+  async function autoApproveAll() {
+    if (autoApproveRunning || !state.slug) return;
+    autoApproveRunning = true;
+    if (btnAutoApprove) btnAutoApprove.disabled = true;
+    try {
+      const waitFor = (pred, timeoutMs) =>
+        new Promise((resolve, reject) => {
+          const t0 = Date.now();
+          const iv = setInterval(() => {
+            if (pred()) {
+              clearInterval(iv);
+              resolve(true);
+            } else if (Date.now() - t0 > timeoutMs) {
+              clearInterval(iv);
+              reject(new Error('Hết thời gian chờ cổng duyệt'));
+            }
+          }, 500);
+        });
+      if (state.status === 'awaiting_design') {
+        appendFactoryLog('[AUTO-DUYỆT] Tự động duyệt demo → sang phần Code...');
+        await proceedToCodePhase();
+      }
+      await waitFor(() => state.status === 'awaiting_review' || state.status === 'code_room_ready', 180000);
+      if (state.status === 'awaiting_review') {
+        appendFactoryLog('[AUTO-DUYỆT] Tự động nghiệm thu → tổng hợp vào Phòng Code...');
+        await approveAndConsolidate();
+      }
+      appendFactoryLog('[AUTO-DUYỆT] ✅ Đã tự động duyệt hết các cổng.');
+    } catch (err) {
+      appendFactoryLog(`[AUTO-DUYỆT] ⚠ ${err?.message || err}`);
+    } finally {
+      autoApproveRunning = false;
+      if (btnAutoApprove) btnAutoApprove.disabled = false;
+    }
+  }
+
+  /** Nhãn trạng thái build phải đúng engine đang chạy (Web / Cloud / Server). */
+  function buildRunningFooterText() {
+    const engine = getActiveFactoryEngine();
+    if (engine === 'cloud') return 'Đã đạt yêu cầu — đang build .APK/.EXE thật trên Cloud...';
+    if (engine === 'server') return 'Đã đạt yêu cầu — đang biên dịch mã nguồn thật (.EXE / .APK / Web)...';
+    return 'Đã đạt yêu cầu — đang tạo bản Web thật từ mã nguồn (HTML/CSS/JS)...';
+  }
+
   async function startWorkflow(cfg) {
     openWindow();
     switchLeftTab('analysis');
@@ -521,6 +771,11 @@ export function createFactoryWorkflowController({
     state.previewHtmlFallback = '';
     state.buildResult = null;
     state.selectedFilePath = '';
+    state.aiGenerated = false;
+    state.aiGenMeta = null;
+    state.aiHtml = '';
+    state.qaReport = null;
+    state.previewErrors = [];
     // Wipe any leftover UI from a previous project so old screens never show through
     {
       const blank =
@@ -626,6 +881,9 @@ export function createFactoryWorkflowController({
       loadPreviewFrame(true);
       await pauseBeat(450);
 
+      // Giai đoạn 1: sinh code Web thật bằng AI (chạy nền — sếp vẫn xem demo mẫu trong lúc chờ).
+      runAiCodegen().catch(() => {});
+
       state.stepState[1] = 'done';
       state.stepState[2] = 'active';
       state.stepTime[2] = formatClock();
@@ -669,7 +927,7 @@ export function createFactoryWorkflowController({
       renderStepper();
 
       // GATE 4: Biên dịch thật & tạo mã nguồn (Phần Code)
-      setStatus('building', '⚙ BƯỚC 4/5: PHẦN CODE & BIÊN DỊCH', 'Đã áp dụng thiết kế từ Demo/Studio — đang biên dịch mã nguồn thật trên máy...');
+      setStatus('building', '⚙ BƯỚC 4/5: PHẦN CODE & BIÊN DỊCH', buildRunningFooterText());
       sim.setPaused(false);
       sim.jumpToStage(2);
       if (leaderMrt.isAutoWalkEnabled()) leaderMrt.walkToDepartment(2);
@@ -782,6 +1040,11 @@ export function createFactoryWorkflowController({
       loadPreviewFrame(true);
       await refreshFactoryState();
 
+      // Nếu dự án đang dùng code AI thật, sinh lại bản Web theo góp ý mới.
+      if (state.aiGenerated && clean !== SYNC_DESIGN_TOKEN) {
+        runAiCodegen({ feedback: clean }).catch(() => {});
+      }
+
       recordHandoff(
         'Quốc Anh & Đội Xây dựng',
         'Sếp (Nghiệm Thu lại)',
@@ -814,7 +1077,7 @@ export function createFactoryWorkflowController({
         state.stepTime[3] = formatClock();
         renderStepper();
 
-        setStatus('building', '⚙ BƯỚC 4/5: ĐANG THỰC THI BUILD', 'Đã đạt yêu cầu — đang biên dịch mã nguồn thật (.EXE / .APK / Web)...');
+        setStatus('building', '⚙ BƯỚC 4/5: ĐANG THỰC THI BUILD', buildRunningFooterText());
         sim.setPaused(false);
         sim.jumpToStage(2);
         if (leaderMrt.isAutoWalkEnabled()) leaderMrt.walkToDepartment(2);
@@ -1007,6 +1270,8 @@ export function createFactoryWorkflowController({
   });
 
   btnApprove?.addEventListener('click', approveAndConsolidate);
+  btnAutoApprove?.addEventListener('click', autoApproveAll);
+  btnDownloadZip?.addEventListener('click', downloadProjectZip);
   btnAntigravity?.addEventListener('click', openInAntigravity);
   btnCopyPrompt?.addEventListener('click', async () => {
     const promptTxt =

@@ -113,6 +113,24 @@ async function handleInner(method, url, bodyText) {
       return json(await withPreview(fsMem, r, body.slug));
     }
     case '/api/factory/revise': return json(await withPreview(fsMem, await eng.reviseProject(body), body.slug));
+    case '/api/factory/ai-webapp': {
+      // Ghi file HTML Web do AI sinh ra thành ui-preview/index.html của dự án để
+      // /preview/<slug>/ phục vụ bản thật thay cho giao diện mẫu.
+      const slug = String(body.slug || '').toLowerCase();
+      const html = String(body.html || '');
+      if (!/^[a-z0-9][a-z0-9-_]{0,60}$/.test(slug)) {
+        return json({ ok: false, error: 'Slug dự án không hợp lệ' }, 400);
+      }
+      if (html.length < 500 || html.length > 200000 || !html.includes('<html') || !html.includes('</html>')) {
+        return json({ ok: false, error: 'HTML không hợp lệ (thiếu thẻ <html> hoặc quá dài)' }, 400);
+      }
+      const { injectPreviewErrorCollector } = await import('../ui/aiCodeGen.js');
+      const withCollector = injectPreviewErrorCollector(html);
+      const dir = `/projects/${slug}/ui-preview`;
+      await fsMem.mkdir(dir, { recursive: true });
+      await fsMem.writeFile(`${dir}/index.html`, withCollector, 'utf8');
+      return json({ ok: true, slug, bytes: new TextEncoder().encode(withCollector).length, source: body.source || 'ai' });
+    }
     case '/api/factory/consolidate': return json(await withPreview(fsMem, await eng.consolidateToCodeRoom(body), body.slug));
     case '/api/factory/studio-prompt': return json(await withPreview(fsMem, await eng.applyStudioPrompt(body), body.slug));
     case '/api/factory/agent-prompt': return json(await withPreview(fsMem, await eng.applyAgentPrompt(body), body.slug));

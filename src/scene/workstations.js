@@ -223,7 +223,7 @@ function drawWorkstationScreen(ctx, w, h, emp, dept, simState, agentStatus, t, a
 
     ctx.fillStyle = alertMode ? '#fb7185' : '#34d399';
     ctx.font = 'bold 13px Consolas, monospace';
-    ctx.fillText(alertMode ? 'BUG ALERT: CHECKING TRACE...' : 'COVERAGE: 94.6% • 0 CRITICAL', 16, h - 24);
+    ctx.fillText(alertMode ? 'BUG ALERT: CHECKING TRACE...' : 'QA: XEM KET QUA THAT O XUONG THAT', 16, h - 24);
   } else if (dept.id === 'release') {
     ctx.fillStyle = '#34d399';
     ctx.font = 'bold 13px Consolas, monospace';

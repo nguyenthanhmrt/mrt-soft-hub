@@ -628,12 +628,22 @@ function buildProjectPlan(input) {
       ),
       deliverables: [
         ...qaSuites,
-        tr(`Báo cáo chất lượng ${slug}-QA-Report.html (Coverage 94.6%)`, `Quality report ${slug}-QA-Report.html (94.6% coverage)`),
-        tr('Kiểm định lỗ hổng OWASP Top 10: 0 Critical', 'OWASP Top 10 scan: 0 Critical findings'),
+        input.realQa
+          ? tr(
+              `Báo cáo kiểm thử thật: ${input.realQa.files} file • ${(Number(input.realQa.bytes) / 1024).toFixed(1)} KB • Cú pháp JS ${input.realQa.syntaxOk ? 'OK' : 'LỖI'} • Lỗi console: ${input.realQa.consoleMeasured ? `${input.realQa.consoleErrors.length} lỗi` : 'chưa đo được'}${input.realQa.aiGenerated ? ` • Code do AI thật (${input.realQa.model || ''})` : ' • Giao diện mẫu'}`,
+              `Real QA report: ${input.realQa.files} file(s) • ${(Number(input.realQa.bytes) / 1024).toFixed(1)} KB • JS syntax ${input.realQa.syntaxOk ? 'OK' : 'FAIL'} • Console errors: ${input.realQa.consoleMeasured ? `${input.realQa.consoleErrors.length}` : 'not measured'}`
+            )
+          : tr('Báo cáo kiểm thử thật (chưa chạy — xem kết quả đo được trong Xưởng Thật)', 'Real QA report (not run yet — see measured results in Real Factory)'),
+        tr('Kiểm định OWASP Top 10: chưa đo tự động', 'OWASP Top 10 scan: not auto-measured'),
       ],
       logs: [
-        ...qaSuites.map((q) => `[QA] ${q} -> 148/148 PASSED`),
-        tr('[SEC] Quét bảo mật & hiệu năng p95 đạt ngưỡng phát hành', '[SEC] Security & p95 latency gates passed'),
+        ...(input.realQa
+          ? [
+              `[QA] Kiểm thử thật: ${input.realQa.files} file • Cú pháp JS ${input.realQa.syntaxOk ? 'OK' : 'LỖI'}${input.realQa.syntaxErrors?.length ? ` (${input.realQa.syntaxErrors[0]})` : ''}`,
+              `[QA] Lỗi console khi chạy preview: ${input.realQa.consoleMeasured ? `${input.realQa.consoleErrors.length} lỗi` : 'chưa đo được'}`,
+            ]
+          : qaSuites.map((q) => `[QA] ${q} -> chờ kết quả kiểm thử thật từ Xưởng Thật`)),
+        tr('[SEC] Quét bảo mật & hiệu năng p95: chưa đo tự động', '[SEC] Security & p95 latency scan: not auto-measured'),
       ],
     },
     {
@@ -689,6 +699,7 @@ function buildProjectPlan(input) {
 
 export function createSoftwareCompanySim(initialTemplate = PROJECT_TEMPLATES[0]) {
   let project = buildProjectPlan(initialTemplate);
+  let realQaReport = null; // Kết quả kiểm thử thật từ Xưởng Thật (null = chưa đo, không dùng số mẫu)
   let stageIndex = 0;
   let stageProgress = 0.08;
   let speed = 1;
@@ -770,6 +781,7 @@ export function createSoftwareCompanySim(initialTemplate = PROJECT_TEMPLATES[0])
       warrantyMonths: project.warrantyMonths,
       features: screens,
       domainLabel: bp?.domainLabel || '',
+      realQa: realQaReport,
     });
     activeLogs = [];
     for (let i = 0; i <= stageIndex; i++) {
@@ -784,18 +796,38 @@ export function createSoftwareCompanySim(initialTemplate = PROJECT_TEMPLATES[0])
     const matchedTpl = project.templateId
       ? PROJECT_TEMPLATES.find((t) => t.id === project.templateId)
       : null;
-    project = buildProjectPlan(
-      matchedTpl
-        ? matchedTpl
-        : {
-            name: project.name,
-            platforms: project.platforms,
-            description: project.description,
-            warrantyMonths: project.warrantyMonths,
-            features: project.featuresOverride,
-            domainLabel: project.domainLabel,
-          }
-    );
+    const planInput = matchedTpl
+      ? matchedTpl
+      : {
+          name: project.name,
+          platforms: project.platforms,
+          description: project.description,
+          warrantyMonths: project.warrantyMonths,
+          features: project.featuresOverride,
+          domainLabel: project.domainLabel,
+        };
+    project = buildProjectPlan({ ...planInput, realQa: realQaReport });
+    activeLogs = [];
+    for (let i = 0; i <= stageIndex; i++) {
+      for (const line of project.stageDetails[i].logs) {
+        pushLog(line);
+      }
+    }
+    return getState();
+  }
+
+  /** Cập nhật giai đoạn Kiểm thử trong mô phỏng 3D bằng kết quả đo thật từ Xưởng Thật. */
+  function setRealQaReport(report) {
+    realQaReport = report || null;
+    project = buildProjectPlan({
+      name: project.name,
+      platforms: project.platforms,
+      description: project.description,
+      warrantyMonths: project.warrantyMonths,
+      features: project.featuresOverride,
+      domainLabel: project.domainLabel,
+      realQa: realQaReport,
+    });
     activeLogs = [];
     for (let i = 0; i <= stageIndex; i++) {
       for (const line of project.stageDetails[i].logs) {
@@ -872,6 +904,7 @@ export function createSoftwareCompanySim(initialTemplate = PROJECT_TEMPLATES[0])
     triggerWarrantyTicket,
     refreshLanguage,
     applyBlueprint,
+    setRealQaReport,
     setPaused,
     setSpeed,
     update,

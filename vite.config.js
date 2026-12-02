@@ -269,6 +269,23 @@ function mrtFactoryPlugin() {
             if (route === '/api/factory/revise') {
               return sendJson(res, 200, await reviseProject(body));
             }
+            if (route === '/api/factory/ai-webapp') {
+              // Ghi file HTML Web do AI sinh ra thành ui-preview/index.html (bản localhost).
+              const slug = String(body.slug || '').toLowerCase();
+              const html = String(body.html || '');
+              if (!/^[a-z0-9][a-z0-9-_]{0,60}$/.test(slug)) {
+                return sendJson(res, 400, { ok: false, error: 'Slug dự án không hợp lệ' });
+              }
+              if (html.length < 500 || html.length > 200000 || !html.includes('<html') || !html.includes('</html>')) {
+                return sendJson(res, 400, { ok: false, error: 'HTML không hợp lệ (thiếu thẻ <html> hoặc quá dài)' });
+              }
+              const { injectPreviewErrorCollector } = await import('./src/ui/aiCodeGen.js');
+              const withCollector = injectPreviewErrorCollector(html);
+              const uiDir = path.resolve(DEFAULT_PROJECTS_DIR, slug, 'ui-preview');
+              await fs.mkdir(uiDir, { recursive: true });
+              await fs.writeFile(path.join(uiDir, 'index.html'), withCollector, 'utf8');
+              return sendJson(res, 200, { ok: true, slug, bytes: Buffer.byteLength(withCollector, 'utf8'), source: body.source || 'ai' });
+            }
             if (route === '/api/factory/consolidate') {
               return sendJson(res, 200, await consolidateToCodeRoom(body));
             }
