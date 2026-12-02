@@ -116,9 +116,11 @@ canvas {
   font-weight: 500;
   color: #7dd3fc;
   margin-top: 2px;
-  white-space: nowrap;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .studio-trigger-btn {
@@ -659,6 +661,7 @@ canvas {
   gap: 5px;
   max-height: 135px;
   overflow-y: auto;
+  min-width: 0;
 }
 
 .chat-bubble {
@@ -666,6 +669,10 @@ canvas {
   border-radius: 8px;
   font-size: 11px;
   line-height: 1.38;
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow-wrap: break-word;
+  word-break: break-word;
 }
 
 .chat-bubble.user {
@@ -1427,8 +1434,12 @@ body.theme-light .hud-controls.vertical .ctrl-bar-head {
 @media (max-width: 1220px) {
   .pipeline-bar {
     top: auto;
-    bottom: 58px;
+    bottom: 100px;
     max-width: calc(100vw - 24px);
+  }
+  /* AI guide card sits above the relocated pipeline bar (was 84px -> overlapped it) */
+  .ai-context-guide {
+    bottom: 144px;
   }
 }
 
@@ -4206,3 +4217,43 @@ body.theme-light .voice-clone-card{background:rgba(16,185,129,.08)}
 body.theme-light .voice-clone-row input[type="text"],body.theme-light .voice-clone-row select,body.theme-light .voice-clone-form>input[type="text"]{background:#fff;color:#0f172a;border-color:rgba(15,23,42,.2)}
 body.theme-light .voice-clone-item{background:rgba(255,255,255,.85)}
 body.theme-light .voice-clone-item-meta b{color:#0f172a}
+
+/* ---- Responsive bottom-stack fix (Dec 2026): keep the bottom control bar,
+   AI COMMS ticker, pipeline bar and AI guide card from overlapping on
+   narrow screens. The bar wraps into rows instead of overflowing
+   horizontally, and the floating panels move up above it. ---- */
+@media (max-width: 960px) {
+  .hud-controls {
+    flex-wrap: wrap;
+    justify-content: center;
+    white-space: normal;
+    overflow-x: hidden;
+    overflow-y: auto;
+    max-height: 132px;
+  }
+  .hud-controls .ctrl-groups-wrap {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .hud-controls .ctrl-group {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  /* Wrapped bar can reach ~132px tall + 12px bottom offset, so lift the stack above it */
+  .agent-ticker {
+    bottom: 152px;
+  }
+  .pipeline-bar {
+    bottom: 196px;
+  }
+  .ai-context-guide {
+    bottom: 240px;
+  }
+}
+
+@media (max-width: 720px) {
+  /* Inspector panel sits above the wrapped bottom bar on phones */
+  .hud-inspector {
+    bottom: 152px;
+  }
+}

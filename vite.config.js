@@ -362,6 +362,9 @@ export default defineConfig({
   build: {
     rollupOptions: {
       input: { main: path.resolve(process.cwd(), 'index.html'), studio: path.resolve(process.cwd(), 'studio.html') },
+      output: {
+        manualChunks: { 'three-vendor': ['three'] },
+      },
     },
   },
   // Bản web tĩnh chạy động cơ Xưởng Thật trong trình duyệt: thay các module Node bằng bản shim.

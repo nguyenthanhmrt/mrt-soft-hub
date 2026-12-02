@@ -142,20 +142,21 @@ function buildLivingWall(width, height, materials, seed = 303) {
   rightBar.position.x = width / 2 + fThick / 2;
   wall.add(topBar, botBar, leftBar, rightBar);
 
-  // Dense multi-tone lush green tufts
+  // Dense multi-tone lush green tufts — kept small, dense and flat so the
+  // living wall reads as moss texture, not as loose green blobs.
   const leafMats = [materials.leafDark, materials.leafMid, materials.leafLight];
-  const cols = Math.max(5, Math.round(width * 4.5));
-  const rows = Math.max(6, Math.round(height * 4.2));
-  const tuftGeo = new THREE.IcosahedronGeometry(0.13, 1);
+  const cols = Math.max(8, Math.round(width * 7));
+  const rows = Math.max(10, Math.round(height * 6.5));
+  const tuftGeo = new THREE.IcosahedronGeometry(0.085, 1);
 
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const px = -width / 2 + 0.14 + (c / Math.max(1, cols - 1)) * (width - 0.28) + (rand() - 0.5) * 0.06;
       const py = -height / 2 + 0.14 + (r / Math.max(1, rows - 1)) * (height - 0.28) + (rand() - 0.5) * 0.06;
       const tuft = new THREE.Mesh(tuftGeo, leafMats[Math.floor(rand() * leafMats.length)]);
-      tuft.position.set(px, py, 0.045 + rand() * 0.035);
+      tuft.position.set(px, py, 0.03 + rand() * 0.02);
       const s = 0.72 + rand() * 0.55;
-      tuft.scale.set(s, s * 0.88, 0.55 + rand() * 0.35);
+      tuft.scale.set(s, s * 0.88, 0.32 + rand() * 0.18);
       wall.add(tuft);
     }
   }

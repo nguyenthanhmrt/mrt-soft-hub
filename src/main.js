@@ -92,6 +92,11 @@ const quickQButtons = Array.from(document.querySelectorAll('.quick-q-btn'));
 
 const liveClockEl = document.getElementById('live-clock');
 const headerProjectNameEl = document.getElementById('header-project-name');
+// Keep the full project name in the hover tooltip (the header shows max 2 lines).
+function setHeaderProjectName(name) {
+  headerProjectNameEl.textContent = name;
+  headerProjectNameEl.title = name;
+}
 const headerVersionEl = document.getElementById('header-version');
 const headerStatusDotEl = document.getElementById('header-status-dot');
 const opsStatusPillEl = document.getElementById('ops-status-pill');
@@ -229,9 +234,11 @@ scene.background = new THREE.Color(0x0b0f17);
 function getResponsiveFov() {
   const aspect = window.innerWidth / Math.max(1, window.innerHeight);
   if (aspect < 1.55) {
-    return THREE.MathUtils.clamp(48 + (1.55 - aspect) * 24, 48, 64);
+    // Wider vertical FOV on narrow screens so the two outer department
+    // signboards stay inside the frame instead of being cut off.
+    return THREE.MathUtils.clamp(55 + (1.55 - aspect) * 32, 55, 74);
   }
-  return 48;
+  return 55;
 }
 
 const camera = new THREE.PerspectiveCamera(getResponsiveFov(), window.innerWidth / window.innerHeight, 0.1, 60);
@@ -484,7 +491,7 @@ function setAlertModeState(nextAlert) {
   alertLabel.textContent = alertMode ? tr('Cảnh báo P1', 'Alert P1') : tr('Bình thường', 'Normal');
 
   headerStatusDotEl.classList.toggle('alert', alertMode);
-  opsStatusPillEl.textContent = alertMode ? 'ALERT DETECTED' : 'SYSTEM HEALTHY';
+  opsStatusPillEl.textContent = alertMode ? tr('PHÁT HIỆN CẢNH BÁO', 'ALERT DETECTED') : tr('HỆ THỐNG ỔN ĐỊNH', 'SYSTEM HEALTHY');
   opsStatusPillEl.classList.toggle('status-alert', alertMode);
   opsStatusPillEl.classList.toggle('status-healthy', !alertMode);
 
@@ -517,12 +524,12 @@ const customizer = createSystemCustomizer({
     const isSpace = cfg.hubMode === 'space';
     hudTitleEl.textContent = cfg.brandName;
     if (isSpace) {
-      headerProjectNameEl.textContent = tr(
+      setHeaderProjectName(tr(
         'Hệ thống Vận hành Vũ trụ • Quỹ đạo MRT-ORION VII',
         'Space Mission Control • Orbit MRT-ORION VII'
-      );
+      ));
     } else if (prevHubMode === 'space') {
-      headerProjectNameEl.textContent = sim.getState().project?.name || 'SmartPOS Bán Hàng Đa Chi Nhánh';
+      setHeaderProjectName(sim.getState().project?.name || 'SmartPOS Bán Hàng Đa Chi Nhánh');
     }
 
     spaceCenter.setEnabled(isSpace);
@@ -915,7 +922,7 @@ function syncAgentFeedDom(force = false) {
 
 function syncPipelineDom(forceFull = false) {
   const st = sim.getState();
-  headerProjectNameEl.textContent = `${st.project.name} (${st.project.platformLabels.join(' + ')})`;
+  setHeaderProjectName(`${st.project.name} (${st.project.platformLabels.join(' + ')})`);
   headerVersionEl.textContent = st.version;
 
   DEPARTMENTS.forEach((_, idx) => {
@@ -2084,7 +2091,7 @@ function renderHeaderEnergyPill(snapshot = getEnergySnapshot()) {
     btnHeaderEnergy.style.borderColor = 'rgba(245,158,11,.75)';
     btnHeaderEnergy.style.color = '#fcd34d';
   } else {
-    btnHeaderEnergy.textContent = tr(`⚡ Model: ${avg}%`, `⚡ Models: ${avg}%`);
+    btnHeaderEnergy.textContent = tr(`⚡ Mô hình: ${avg}%`, `⚡ Models: ${avg}%`);
     btnHeaderEnergy.style.borderColor = 'rgba(16,185,129,.55)';
     btnHeaderEnergy.style.color = '#6ee7b7';
   }
@@ -2223,6 +2230,7 @@ window.addEventListener('resize', () => {
 
 // 10. Animation Loop
 const clock = new THREE.Clock();
+let bootSplashHidden = false;
 let inspectorRefreshAccum = 0;
 let domSyncAccum = 0;
 
@@ -2330,6 +2338,16 @@ function animate() {
   }
 
   renderer.render(scene, camera);
+
+  // Hide the boot splash after the first 3D frame renders.
+  if (!bootSplashHidden) {
+    bootSplashHidden = true;
+    const splash = document.getElementById('mrt-boot-splash');
+    if (splash) {
+      splash.classList.add('done');
+      setTimeout(() => splash.remove(), 420);
+    }
+  }
 }
 
 const webI18n = initWebI18n({
@@ -2361,10 +2379,10 @@ const webI18n = initWebI18n({
     setNightMode(targetNightFactor > 0.5);
     setAlertModeState(alertMode);
     if (curCfg.hubMode === 'space') {
-      headerProjectNameEl.textContent = tr(
+      setHeaderProjectName(tr(
         'Hệ thống Vận hành Vũ trụ • Quỹ đạo MRT-ORION VII',
         'Space Mission Control • Orbit MRT-ORION VII'
-      );
+      ));
     }
     if (spaceModeLabel) {
       spaceModeLabel.textContent =
