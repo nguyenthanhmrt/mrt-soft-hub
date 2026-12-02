@@ -1,7 +1,9 @@
-// AI Web App Code Generator — sinh code Web THẬT bằng model AI do người dùng cấu hình.
-// Chạy hoàn toàn phía client: dùng key của chính người dùng (localStorage, qua apiProviders),
-// tuyệt đối KHÔNG nhúng key server vào bundle. Không có key -> trả về lỗi 'no-key' và
-// luồng Xưởng Thật giữ nguyên giao diện mẫu.
+// AI Web App Code Generator — sinh code Web THẬT bằng AI.
+// Ưu tiên MRT Factory API (Cloudflare Worker, model Qwen2.5-Coder 32B): không cần key
+// cá nhân, quota 5 lượt/ngày/IP do server giữ, có link xem trước công khai (R2).
+// Worker hết quota/không gọi được -> fallback sang key của chính người dùng
+// (localStorage, qua apiProviders). Tuyệt đối KHÔNG nhúng key server vào bundle.
+// Không có key và Worker cũng không sinh được -> trả lỗi và giữ giao diện mẫu.
 import { getActiveApiConfig } from './apiProviders.js';
 
 const QUOTA_KEY = 'mrt_ai_codegen_quota_v1';
@@ -11,6 +13,13 @@ export const AI_CODEGEN_MAX_PER_DAY = 5;
 export const AI_CODEGEN_MAX_HTML_CHARS = 150000;
 const CACHE_MAX_ENTRIES = 3;
 const MAX_OUTPUT_TOKENS = 6000;
+
+// MRT Factory API (Cloudflare Worker) — sinh code bằng Workers AI (Qwen2.5-Coder 32B),
+// không cần key cá nhân, quota 5 lượt/ngày/IP do server giữ. Hết quota hoặc Worker
+// không gọi được thì fallback sang key AI của người dùng (luồng cũ bên dưới).
+export const FACTORY_WORKER_URL = 'https://mrt-factory-api.tiktoknguyenthanh952.workers.dev';
+export const FACTORY_WORKER_MODEL = 'Qwen2.5-Coder 32B (Cloudflare)';
+const WORKER_TIMEOUT_MS = 180000;
 
 function readJson(key, fallback) {
   try {
@@ -53,6 +62,127 @@ export function getAiCodegenStatus() {
     usedToday,
     remaining: Math.max(0, AI_CODEGEN_MAX_PER_DAY - usedToday),
     cachedCount: Object.keys(cache).length,
+    // MRT Factory: sinh bằng Workers AI, không cần key cá nhân.
+    workerUrl: FACTORY_WORKER_URL,
+    workerModel: FACTORY_WORKER_MODEL,
+    workerQuotaPerDay: AI_CODEGEN_MAX_PER_DAY,
+  };
+}
+
+/** Gọi MRT Factory (Worker) để sinh code. Trả về { status, data }. */
+async function callWorkerGenerate(prompt) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), WORKER_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${FACTORY_WORKER_URL}/api/factory/generate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt, kind: 'web' }),
+      signal: ctrl.signal,
+    });
+    const data = await res.json().catch(() => ({}));
+    return { status: res.status, data };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Thử sinh code bằng MRT Factory trước.
+ * Trả về { outcome: 'ok', result } | { outcome: 'quota', message }
+ *       | { outcome: 'fallback', reason } — 'fallback' nghĩa là nên thử key cá nhân.
+ */
+async function tryWorkerGenerate(prompt, cacheKey) {
+  let res;
+  try {
+    res = await callWorkerGenerate(prompt);
+  } catch (err) {
+    return {
+      outcome: 'fallback',
+      reason: `Không kết nối được MRT Factory (${err?.name === 'AbortError' ? 'quá thời gian chờ' : err?.message || err}).`,
+    };
+  }
+  const data = res.data || {};
+  if (res.status === 200 && typeof data.html === 'string') {
+    const html = sanitizeGeneratedHtml(extractHtml(data.html));
+    if (!html || html.length < 500 || !html.includes('<html') || !html.includes('</html>')) {
+      return { outcome: 'fallback', reason: 'MRT Factory trả về nội dung không phải file HTML hoàn chỉnh.' };
+    }
+    if (html.length > AI_CODEGEN_MAX_HTML_CHARS) {
+      return { outcome: 'fallback', reason: 'Code MRT Factory sinh ra quá dài.' };
+    }
+    const check = checkAiWebAppHtml(html);
+    if (check.syntaxErrors.length > 0) {
+      return { outcome: 'fallback', reason: `Code MRT Factory sinh ra lỗi cú pháp JS (${check.syntaxErrors[0]}).` };
+    }
+    writeCache(cacheKey, { html, model: FACTORY_WORKER_MODEL, provider: 'MRT Factory', at: Date.now() });
+    return {
+      outcome: 'ok',
+      result: {
+        ok: true,
+        html,
+        model: FACTORY_WORKER_MODEL,
+        provider: 'MRT Factory',
+        cached: Boolean(data.cached),
+        bytes: check.bytes,
+        syntaxErrors: [],
+        previewUrl: data.previewUrl || '',
+        slug: data.slug || '',
+        quotaUsed: typeof data.quotaUsed === 'number' ? data.quotaUsed : null,
+        quotaLimit: data.quotaLimit || AI_CODEGEN_MAX_PER_DAY,
+        source: 'worker',
+      },
+    };
+  }
+  if (res.status === 429) {
+    return {
+      outcome: 'quota',
+      message: data.error || `Đã hết ${AI_CODEGEN_MAX_PER_DAY} lượt sinh code miễn phí của MRT Factory hôm nay.`,
+    };
+  }
+  return { outcome: 'fallback', reason: data.error || `MRT Factory lỗi (HTTP ${res.status}).` };
+}
+
+/** Sinh code bằng key AI của người dùng (luồng cũ, dùng khi Worker hết quota/không gọi được). */
+async function generateWithOwnKey({ prompt, cacheKey }) {
+  const cfg = getActiveApiConfig();
+  if (!cfg.apiKey) return null; // không có key -> caller xử lý thông báo
+  const status = getAiCodegenStatus();
+  if (status.remaining <= 0) {
+    return { ok: false, error: `Đã hết ${AI_CODEGEN_MAX_PER_DAY} lượt sinh code AI hôm nay trên trình duyệt này (giới hạn để giữ quota miễn phí). Thử lại ngày mai.`, errorCode: 'quota' };
+  }
+  let raw;
+  try {
+    raw = await callChatModel({ provider: cfg.provider, model: cfg.model, apiKey: cfg.apiKey, baseUrl: cfg.baseUrl, prompt });
+  } catch (err) {
+    return { ok: false, error: `Không gọi được model AI (${cfg.providerLabel} ${cfg.model}): ${err?.message || err}`, errorCode: 'api' };
+  }
+  const html = sanitizeGeneratedHtml(extractHtml(raw));
+  if (!html || html.length < 500 || !html.includes('<html') || !html.includes('</html>')) {
+    return { ok: false, error: 'Model AI trả về nội dung không phải file HTML hoàn chỉnh — giữ nguyên giao diện mẫu.', errorCode: 'invalid' };
+  }
+  if (html.length > AI_CODEGEN_MAX_HTML_CHARS) {
+    return { ok: false, error: `Code AI sinh ra quá dài (${Math.round(html.length / 1024)} KB, giới hạn ${Math.round(AI_CODEGEN_MAX_HTML_CHARS / 1024)} KB) — giữ nguyên giao diện mẫu.`, errorCode: 'invalid' };
+  }
+  const check = checkAiWebAppHtml(html);
+  if (check.syntaxErrors.length > 0) {
+    return { ok: false, error: `Code AI sinh ra lỗi cú pháp JS (${check.syntaxErrors[0]}) — giữ nguyên giao diện mẫu.`, errorCode: 'invalid', syntaxErrors: check.syntaxErrors };
+  }
+  consumeQuota();
+  writeCache(cacheKey, { html, model: cfg.model, provider: cfg.provider, at: Date.now() });
+  return {
+    ok: true,
+    html,
+    model: cfg.model,
+    provider: cfg.provider,
+    cached: false,
+    bytes: check.bytes,
+    syntaxErrors: [],
+    previewUrl: '',
+    slug: '',
+    quotaUsed: null,
+    quotaLimit: AI_CODEGEN_MAX_PER_DAY,
+    source: 'own-key',
   };
 }
 
@@ -237,9 +367,13 @@ export function injectPreviewErrorCollector(html) {
 }
 
 /**
- * Sinh code Web thật bằng AI. Trả về:
- * { ok, html, model, provider, cached, bytes, syntaxErrors, error, errorCode }
+ * Sinh code Web thật bằng AI — thử MRT Factory (Worker, không cần key) trước,
+ * hết quota hoặc Worker không gọi được thì fallback sang key AI của người dùng.
+ * Trả về:
+ * { ok, html, model, provider, cached, bytes, syntaxErrors, error, errorCode,
+ *   previewUrl, slug, quotaUsed, quotaLimit, source }
  * errorCode: 'no-key' | 'quota' | 'invalid' | 'api' | 'empty'
+ * source: 'worker' | 'own-key' (undefined khi trả từ bộ nhớ đệm local)
  */
 export async function generateAiWebApp({ name, description, blueprint, feedback = '' }) {
   const cleanName = String(name || 'MRT SmartApp').trim();
@@ -258,48 +392,35 @@ export async function generateAiWebApp({ name, description, blueprint, feedback 
       cached: true,
       bytes: check.bytes,
       syntaxErrors: check.syntaxErrors,
+      previewUrl: '',
+      slug: '',
+      quotaUsed: null,
+      quotaLimit: AI_CODEGEN_MAX_PER_DAY,
+      source: cached.provider === 'MRT Factory' ? 'worker' : 'own-key',
     };
   }
 
-  const cfg = getActiveApiConfig();
-  if (!cfg.apiKey) {
-    return { ok: false, error: 'Chưa nhập API Key AI — dán key ở cổng cấu hình AI để sinh code Web thật.', errorCode: 'no-key' };
-  }
-  const status = getAiCodegenStatus();
-  if (status.remaining <= 0) {
-    return { ok: false, error: `Đã hết ${AI_CODEGEN_MAX_PER_DAY} lượt sinh code AI hôm nay trên trình duyệt này (giới hạn để giữ quota miễn phí). Thử lại ngày mai.`, errorCode: 'quota' };
-  }
-
   const prompt = buildCodePrompt({ name: cleanName, description: cleanDesc, blueprint, feedback });
-  let raw;
-  try {
-    raw = await callChatModel({ provider: cfg.provider, model: cfg.model, apiKey: cfg.apiKey, baseUrl: cfg.baseUrl, prompt });
-  } catch (err) {
-    return { ok: false, error: `Không gọi được model AI (${cfg.providerLabel} ${cfg.model}): ${err?.message || err}`, errorCode: 'api' };
+
+  // 1) MRT Factory trước — không cần key cá nhân.
+  const worker = await tryWorkerGenerate(prompt, cacheKey);
+  if (worker.outcome === 'ok') return worker.result;
+
+  // 2) Fallback sang key AI cá nhân (kể cả khi Worker hết quota).
+  const ownKey = await generateWithOwnKey({ prompt, cacheKey });
+  if (ownKey) {
+    if (ownKey.ok && worker.outcome === 'quota') ownKey.note = 'MRT Factory hết lượt hôm nay — đã sinh bằng key của bạn.';
+    if (ownKey.ok && worker.outcome === 'fallback') ownKey.note = `MRT Factory chưa sinh được (${worker.reason}) — đã sinh bằng key của bạn.`;
+    return ownKey;
   }
 
-  let html = sanitizeGeneratedHtml(extractHtml(raw));
-  if (!html || html.length < 500 || !html.includes('<html') || !html.includes('</html>')) {
-    return { ok: false, error: 'Model AI trả về nội dung không phải file HTML hoàn chỉnh — giữ nguyên giao diện mẫu.', errorCode: 'invalid' };
+  // Không có key cá nhân để fallback.
+  if (worker.outcome === 'quota') {
+    return { ok: false, error: worker.message, errorCode: 'quota' };
   }
-  if (html.length > AI_CODEGEN_MAX_HTML_CHARS) {
-    return { ok: false, error: `Code AI sinh ra quá dài (${Math.round(html.length / 1024)} KB, giới hạn ${Math.round(AI_CODEGEN_MAX_HTML_CHARS / 1024)} KB) — giữ nguyên giao diện mẫu.`, errorCode: 'invalid' };
-  }
-
-  const check = checkAiWebAppHtml(html);
-  if (check.syntaxErrors.length > 0) {
-    return { ok: false, error: `Code AI sinh ra lỗi cú pháp JS (${check.syntaxErrors[0]}) — giữ nguyên giao diện mẫu.`, errorCode: 'invalid', syntaxErrors: check.syntaxErrors };
-  }
-
-  consumeQuota();
-  writeCache(cacheKey, { html, model: cfg.model, provider: cfg.provider, at: Date.now() });
   return {
-    ok: true,
-    html,
-    model: cfg.model,
-    provider: cfg.provider,
-    cached: false,
-    bytes: check.bytes,
-    syntaxErrors: [],
+    ok: false,
+    error: `${worker.reason || 'MRT Factory chưa sinh được code.'} Dán key Gemini/OpenAI/DeepSeek ở cổng cấu hình AI để sinh code Web thật bằng key của bạn.`,
+    errorCode: 'api',
   };
 }

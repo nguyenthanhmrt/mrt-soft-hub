@@ -13,7 +13,7 @@ import {
   dispatchCloudViaLocalBridge,
   saveAiWebAppHtml,
 } from './factoryClient.js';
-import { generateAiWebApp, checkAiWebAppHtml, getAiCodegenStatus, AI_CODEGEN_MAX_PER_DAY } from './aiCodeGen.js';
+import { generateAiWebApp, checkAiWebAppHtml } from './aiCodeGen.js';
 import { triggerCloudBuild } from './cloudBuilder.js';
 import { getAgentVoice, getVoicesForAgent, setAgentVoice, listVoices, speakSegments, stopSpeaking } from './agentVoices.js';
 import { renderEnergyBarHtml, probeApiKeyEnergy, hasAnyExhaustedModel, markModelQuotaExhausted, onEnergyChange, autoSwitchOnQuotaExhausted, consumeModelEnergy } from './modelEnergy.js';
@@ -579,25 +579,16 @@ export function createFactoryWorkflowController({
     return report;
   }
 
-  /** Sinh code Web thật bằng AI (chạy nền). Không có key/quota -> giữ giao diện mẫu. */
+  /** Sinh code Web thật bằng AI (chạy nền). Thử MRT Factory (Worker) trước, không cần
+   *  key; hết quota hoặc Worker lỗi thì fallback sang key AI cá nhân. Không sinh được
+   *  thì giữ giao diện mẫu. */
   async function runAiCodegen({ feedback = '' } = {}) {
     if (!state.slug || aiGenRunning) return null;
-    const status = getAiCodegenStatus();
-    if (!status.keyConfigured) {
-      appendFactoryLog(
-        `[AI-CODEGEN] Chưa có API Key AI — đang dùng giao diện mẫu. Dán key Gemini/OpenAI/DeepSeek ở cổng cấu hình AI để sinh code Web thật (tối đa ${AI_CODEGEN_MAX_PER_DAY} lượt/ngày/trình duyệt).`
-      );
-      return null;
-    }
-    if (status.remaining <= 0) {
-      appendFactoryLog(`[AI-CODEGEN] Đã hết ${AI_CODEGEN_MAX_PER_DAY} lượt sinh code AI hôm nay — giữ giao diện mẫu.`);
-      return null;
-    }
     aiGenRunning = true;
     try {
-      if (footerStatusEl) footerStatusEl.textContent = `🤖 AI (${status.providerLabel} ${status.model}) đang sinh code Web thật...`;
+      if (footerStatusEl) footerStatusEl.textContent = '☁️ MRT Factory (Cloudflare) đang sinh code Web thật...';
       appendFactoryLog(
-        `[AI-CODEGEN] Đang sinh code Web thật bằng ${status.providerLabel} (${status.model})${feedback ? ' — áp dụng góp ý mới' : ''}...`
+        `[AI-CODEGEN] Đang sinh code Web thật bằng MRT Factory (Cloudflare Workers AI)${feedback ? ' — áp dụng góp ý mới' : ''}...`
       );
       const res = await generateAiWebApp({
         name: state.projectCfg?.name || state.slug,
@@ -612,7 +603,8 @@ export function createFactoryWorkflowController({
       }
       const saved = await saveAiWebAppHtml({ slug: state.slug, html: res.html, source: res.cached ? 'ai-cache' : 'ai' });
       state.aiGenerated = true;
-      state.aiGenMeta = { model: res.model, provider: res.provider, cached: res.cached, bytes: res.bytes };
+      state.aiGenMeta = { model: res.model, provider: res.provider, cached: res.cached, bytes: res.bytes, previewUrl: res.previewUrl || '', source: res.source || '' };
+      state.workerPreviewUrl = res.previewUrl || '';
       state.aiHtml = res.html;
       state.previewErrors = [];
       if (saved.stored === 'local') {
@@ -625,8 +617,11 @@ export function createFactoryWorkflowController({
         await refreshCodeBundle(state.slug);
       }
       const qa = runRealQa(res.html, `${state.projectCfg?.name || state.slug} — code Web do AI sinh`);
+      const quotaNote = res.source === 'worker' && typeof res.quotaUsed === 'number'
+        ? ` • quota MRT Factory hôm nay: ${res.quotaUsed}/${res.quotaLimit}`
+        : '';
       appendFactoryLog(
-        `[AI-CODEGEN] ✅ Đã sinh code Web thật (${(res.bytes / 1024).toFixed(1)} KB, ${res.model}${res.cached ? ' • từ bộ nhớ đệm' : ''}) — cú pháp JS: ${qa.syntaxOk ? 'OK' : 'LỖI'}. Xem trước đã chuyển sang bản AI.`
+        `[AI-CODEGEN] ✅ Đã sinh code Web thật (${(res.bytes / 1024).toFixed(1)} KB, ${res.model}${res.cached ? ' • từ bộ nhớ đệm' : ''}${quotaNote}) — cú pháp JS: ${qa.syntaxOk ? 'OK' : 'LỖI'}. Xem trước đã chuyển sang bản AI.${res.previewUrl ? ` Xem trước công khai: ${res.previewUrl}` : ''}${res.note ? ` (${res.note})` : ''}`
       );
       return res;
     } catch (err) {
@@ -672,6 +667,7 @@ export function createFactoryWorkflowController({
         '',
         '## Cách chạy bản Web',
         '- Mở file index.html bằng trình duyệt (chạy offline được).',
+        state.workerPreviewUrl ? `- Bản xem trước công khai: ${state.workerPreviewUrl}` : '',
         '',
         '## Kiểm thử thật (đo được lúc build)',
         qa
