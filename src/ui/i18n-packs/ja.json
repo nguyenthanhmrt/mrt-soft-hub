@@ -223,7 +223,45 @@
   "#btn-settings span": "⚙ カスタマイズ",
   "#btn-ops-board span": "📺 運用ボード",
   "#btn-zoom-screen span": "🔍 HDズーム",
-  "#btn-reset span": "リセット"
+  "#btn-reset span": "リセット",
+  ".welcome-head span": "🌐 MRT SOFT HUB • アカウント & AI クォータ",
+  ".fs-badge": "⚙ リアル工場 • AI パイプライン",
+  "[data-fs-tab=\"analysis\"]": "🧠 分析と設計計画",
+  "[data-fs-tab=\"timeline\"]": "⏱ 引き継ぎ履歴",
+  "[data-fs-tab=\"agents\"]": "🤖 AI エージェント",
+  "[data-fs-tab=\"coderoom\"]": "🏛 コードルーム",
+  "#btn-fs-view-preview": "👁 完成 UI",
+  "#btn-fs-view-code": "</> 実ソースコード",
+  "#btn-fs-view-design": "🎨 デザインデモ",
+  "#btn-fs-studio-page": "🪟 フルスタジオへ送る",
+  "#btn-fs-both": "⇄ 並列表示",
+  "#btn-fs-mobile": "📱 モバイル",
+  "#btn-fs-desktop": "🖥 デスクトップ",
+  "#btn-fs-revise": "🛠 修正 — AI に依頼",
+  "#btn-fs-focus-coderoom": "👁 3D コード室を見る",
+  "#btn-fs-copy-prompt": "📋 プロンプトコピー",
+  "#btn-fs-open-studio-gate": "🪟 フルスタジオで編集",
+  "#btn-fs-antigravity": "🚀 Antigravity で続行",
+  "#btn-fs-approve": "✓ 承認 → ビルド＆コード室へ",
+  ".fs-chip-label": "AI へのクイック指示:",
+  "#ds-send": "送信 ▶",
+  "#ds-sync": "🔨 ソース同期＆再ビルド",
+  "#fs-project-title": "リアル工場プロジェクト",
+  "#fs-status-pill": "準備完了",
+  ".fs-dev-app-title": "Windows • アプリ",
+  "#ds-state": "デザイン指示待機中",
+  "#ds-bar-title": "Windows • ライブモックアップ",
+  "#fs-footer-status": "UI を確認して承認（ビルド）または AI 修正を依頼してください。",
+  "#fs-code-viewer": "// ソースコードはまだありません。",
+  "#ds-chips button:nth-child(1)": "🟣 紫 + 角丸",
+  "#ds-chips button:nth-child(2)": "☀ ライト + 大文字",
+  "#ds-chips button:nth-child(3)": "🟢 緑 + コンパクト",
+  "#ds-chips button:nth-child(4)": "🌙 ダーク + ピンク + 角張",
+  "#ds-chips button:nth-child(5)": "↺ デフォルト",
+  ".fs-rev-chips-row button:nth-child(2)": "☀ ライトテーマ",
+  ".fs-rev-chips-row button:nth-child(3)": "📞 クイック発信追加",
+  ".fs-rev-chips-row button:nth-child(4)": "📊 統計と履歴追加",
+  ".fs-rev-chips-row button:nth-child(5)": "📱 モバイル最適化"
  },
  "placeholder": {
   "#input-proj-name": "例：SmartPOS オムニチャネル",
@@ -248,7 +286,9 @@
   "#voice-gemini-key": "Gemini APIキーを貼り付け（ブラウザ内にのみ保存されます）...",
   "#voice-remote-url": "CIT Voice Clone URL（空欄＝127.0.0.1:8002を自動検出、またはトンネル https://...）",
   "#voice-test-input": "リーダーMRTに読み上げさせるテキストを入力...",
-  "#rep-cfg-title": "例：プロジェクト進捗レポート — MRT SOFT HUB"
+  "#rep-cfg-title": "例：プロジェクト進捗レポート — MRT SOFT HUB",
+  "#ds-input": "デザイン AI に指示（例：オレンジ色、角丸、文字大きく）",
+  "#fs-revision-input": "修正が必要ですか？AI エージェントへの指示を入力..."
  },
  "label": {
   "#col-wall": "壁の色",
@@ -304,23 +344,80 @@
   "#chk-rep-memo": "エグゼクティブメモ"
  },
  "prefix": [
-  { "prefix": "HUDガラスの不透明度: " },
-  { "prefix": "LEDの明るさ: " },
-  { "prefix": "読み上げ速度: " },
-  { "prefix": "レポートの不透明度: " },
-  { "prefix": "AIモデルを比較（", "suffix": "モデル）" }
+  {
+   "prefix": "HUDガラスの不透明度: "
+  },
+  {
+   "prefix": "LEDの明るさ: "
+  },
+  {
+   "prefix": "読み上げ速度: "
+  },
+  {
+   "prefix": "レポートの不透明度: "
+  },
+  {
+   "prefix": "AIモデルを比較（",
+   "suffix": "モデル）"
+  }
  ],
  "quick": [
-  { "label": "何をしていますか？", "q": "何をしていますか？" },
-  { "label": "担当タスクは？", "q": "あなたのタスクは何ですか？" },
-  { "label": "誰と話していますか？", "q": "誰と話していますか？" }
+  {
+   "label": "何をしていますか？",
+   "q": "何をしていますか？"
+  },
+  {
+   "label": "担当タスクは？",
+   "q": "あなたのタスクは何ですか？"
+  },
+  {
+   "label": "誰と話していますか？",
+   "q": "誰と話していますか？"
+  }
  ],
  "dept": [
-  { "short": "1. 受付", "full": "1. 受付＆BA" },
-  { "short": "2. 設計", "full": "2. 計画＆アーキテクチャ" },
-  { "short": "3. 構築", "full": "3. 開発＆ビルド" },
-  { "short": "4. QA", "full": "4. テスト＆QA" },
-  { "short": "5. リリース", "full": "5. パッケージング＆リリース" },
-  { "short": "6. 運用＆SLA", "full": "6. 運用＆保証" }
- ]
+  {
+   "short": "1. 受付",
+   "full": "1. 受付＆BA"
+  },
+  {
+   "short": "2. 設計",
+   "full": "2. 計画＆アーキテクチャ"
+  },
+  {
+   "short": "3. 構築",
+   "full": "3. 開発＆ビルド"
+  },
+  {
+   "short": "4. QA",
+   "full": "4. テスト＆QA"
+  },
+  {
+   "short": "5. リリース",
+   "full": "5. パッケージング＆リリース"
+  },
+  {
+   "short": "6. 運用＆SLA",
+   "full": "6. 運用＆保証"
+  }
+ ],
+ "tr": {
+  "AI Analysis & Plan": "AI 分析と設計計画",
+  "UI Design Demo Screen": "UI デザインデモ画面",
+  "Full Studio (Edit & Apply)": "フルスタジオ（編集・適用）",
+  "Compile & Source (Code Phase)": "ビルド＆ソース（開発フェーズ）",
+  "Code Room & Antigravity": "コード室 & Antigravity",
+  "Waiting for AI Agents to analyze requirements...": "AI エージェントの分析を待機中...",
+  "📥 Submitted Requirements": "📥 入力された要件",
+  "🧠 AI Analysts": "🧠 分析担当 AI",
+  "📐 Implementation Plan": "📐 実装計画",
+  "🧩 AI Module Assignments": "🧩 AI モジュール担当",
+  "🔊 Speak Report": "🔊 音声レポート",
+  "No handoff milestones yet.": "引き継ぎ履歴はまだありません。",
+  "⚡ Available Model Energy Bar:": "⚡ 利用可能モデルエネルギー:",
+  "🔄 Check Key": "🔄 キー確認",
+  "Usable now:": "利用可能:",
+  "Usable": "利用可",
+  "Exhausted": "上限到達"
+ }
 }

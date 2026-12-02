@@ -13,7 +13,10 @@ import {
   dispatchCloudViaLocalBridge,
 } from './factoryClient.js';
 import { triggerCloudBuild } from './cloudBuilder.js';
-import { getAgentVoice, setAgentVoice, listVoices, speakSegments, stopSpeaking } from './agentVoices.js';
+import { getAgentVoice, getVoicesForAgent, setAgentVoice, listVoices, speakSegments, stopSpeaking } from './agentVoices.js';
+import { renderEnergyBarHtml, probeApiKeyEnergy, hasAnyExhaustedModel, markModelQuotaExhausted, onEnergyChange, autoSwitchOnQuotaExhausted, consumeModelEnergy } from './modelEnergy.js';
+import { getActiveApiConfig, getProviderConfig, saveProviderConfig, resolveModelForTask } from './apiProviders.js';
+import { tr } from './i18n.js';
 
 function formatClock(date = new Date()) {
   const hh = String(date.getHours()).padStart(2, '0');
@@ -33,11 +36,11 @@ function escapeHtml(str) {
 const pauseBeat = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const STAGE_DEFS = [
-  { id: 'analyze', num: 1, title: 'Phân tích AI & Hướng Code', owner: 'Minh Thư (BA) • Huy Hoàng' },
-  { id: 'scaffold', num: 2, title: 'Dựng Giao diện & Khung Code', owner: 'Quốc Anh (UX/UI) • Tuấn Kiệt' },
-  { id: 'build', num: 3, title: 'Biên dịch & Xem Giao diện', owner: 'Đội Xây dựng • QA' },
-  { id: 'review', num: 4, title: 'Nghiệm thu / Chỉnh sửa AI', owner: 'Sếp duyệt ↔ AI Agents' },
-  { id: 'coderoom', num: 5, title: 'Tổng hợp Phòng Code & Antigravity', owner: 'Leader MRT → Phòng Code' },
+  { id: 'analyze', num: 1, title: 'Phân tích AI & Hướng Code', titleEn: 'AI Analysis & Plan', owner: 'Minh Thư (BA) • Huy Hoàng', ownerEn: 'Minh Thu (BA) • Huy Hoang' },
+  { id: 'design', num: 2, title: 'Màn hình Demo Giao diện', titleEn: 'UI Design Demo Screen', owner: 'Quốc Anh (UX/UI) • Demo Live', ownerEn: 'Quoc Anh (UX/UI) • Live Demo' },
+  { id: 'studio', num: 3, title: 'Studio Toàn Trang (Sửa & Áp dụng)', titleEn: 'Full Studio (Edit & Apply)', owner: 'Sếp chỉnh sửa ↔ Quốc Anh', ownerEn: 'Executive Edit ↔ Quoc Anh' },
+  { id: 'build', num: 4, title: 'Biên dịch & Mã nguồn (Phần Code)', titleEn: 'Compile & Source (Code Phase)', owner: 'Đội Xây dựng • QA', ownerEn: 'Engineering • QA' },
+  { id: 'coderoom', num: 5, title: 'Tổng hợp Phòng Code & Antigravity', titleEn: 'Code Room & Antigravity', owner: 'Leader MRT → Phòng Code', ownerEn: 'Leader MRT → Code Room' },
 ];
 
 const SYNC_DESIGN_TOKEN = '__SYNC_DESIGN__';
@@ -84,12 +87,15 @@ export function createFactoryWorkflowController({
   setActiveRealProject,
 }) {
   const winEl = document.getElementById('factory-stage-window');
+  const btnMax = document.getElementById('btn-max-factory-stage');
   const btnMin = document.getElementById('btn-min-factory-stage');
   const btnClose = document.getElementById('btn-close-factory-stage');
   const titleEl = document.getElementById('fs-project-title');
   const revBadgeEl = document.getElementById('fs-rev-badge');
   const statusPillEl = document.getElementById('fs-status-pill');
   const stepperEl = document.getElementById('fs-stepper');
+  const progressFillEl = document.getElementById('fs-progress-fill');
+  const progressPctEl = document.getElementById('fs-progress-pct');
 
   const paneTabs = Array.from(document.querySelectorAll('[data-fs-tab]'));
   const paneAnalysisEl = document.getElementById('fs-pane-analysis');
@@ -134,6 +140,8 @@ export function createFactoryWorkflowController({
   const revisionInputEl = document.getElementById('fs-revision-input');
   const btnRevise = document.getElementById('btn-fs-revise');
   const btnApprove = document.getElementById('btn-fs-approve');
+  const btnOpenStudioGate = document.getElementById('btn-fs-open-studio-gate');
+  const btnProceedCode = document.getElementById('btn-fs-proceed-code');
   const btnAntigravity = document.getElementById('btn-fs-antigravity');
   const btnCopyPrompt = document.getElementById('btn-fs-copy-prompt');
   const btnFocusCodeRoom = document.getElementById('btn-fs-focus-coderoom');
@@ -141,6 +149,7 @@ export function createFactoryWorkflowController({
 
   const state = {
     status: 'idle',
+    progressPct: 0,
     activeLeftTab: 'analysis',
     activeRightView: 'preview',
     previewDevice: 'desktop',
@@ -230,18 +239,44 @@ export function createFactoryWorkflowController({
     return entry;
   }
 
-  function setStatus(status, pillText, footerText = '') {
+  function setProgress(pct) {
+    const clamped = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+    state.progressPct = clamped;
+    if (progressFillEl) progressFillEl.style.width = `${clamped}%`;
+    if (progressPctEl) progressPctEl.textContent = `${clamped}%`;
+  }
+
+  function setStatus(status, pillText, footerText = '', pctOverride = null) {
     state.status = status;
+    const defaultPctByStatus = {
+      idle: 0,
+      analyzing: 12,
+      scaffolding: 35,
+      awaiting_design: 55,
+      building: 78,
+      awaiting_review: 90,
+      revising: 72,
+      consolidating: 95,
+      code_room_ready: 100,
+    };
+    const nextPct = pctOverride !== null ? pctOverride : (defaultPctByStatus[status] ?? state.progressPct);
+    setProgress(nextPct);
     if (statusPillEl) {
-      statusPillEl.textContent = pillText;
+      statusPillEl.textContent = nextPct > 0 ? `${pillText} • ${nextPct}%` : pillText;
       statusPillEl.dataset.state = status;
     }
     if (footerStatusEl && footerText) {
       footerStatusEl.textContent = footerText;
     }
     const busy = ['analyzing', 'scaffolding', 'building', 'revising', 'consolidating'].includes(status);
+    const inDesignGate = status === 'awaiting_design';
     if (btnRevise) btnRevise.disabled = busy || !state.slug;
-    if (btnApprove) btnApprove.disabled = busy || !state.slug;
+    if (btnOpenStudioGate) btnOpenStudioGate.classList.toggle('hidden', !inDesignGate || !state.slug);
+    if (btnProceedCode) btnProceedCode.classList.add('hidden');
+    if (btnApprove) {
+      btnApprove.classList.remove('hidden');
+      btnApprove.disabled = busy || !state.slug;
+    }
     if (btnAntigravity) btnAntigravity.disabled = busy || !state.slug;
     if (btnCopyPrompt) btnCopyPrompt.disabled = !state.slug;
     if (buildBadgeEl) {
@@ -256,11 +291,11 @@ export function createFactoryWorkflowController({
 
   function renderHeader() {
     if (titleEl) {
-      titleEl.textContent = state.projectCfg?.name || getActiveRealProject()?.name || 'Dự án Xưởng Thật';
+      titleEl.textContent = state.projectCfg?.name || getActiveRealProject()?.name || tr('Dự án Xưởng Thật', 'Real Factory Project');
     }
     const rev = state.blueprint?.revisionNumber || 1;
     if (revBadgeEl) {
-      const themeTxt = state.blueprint?.uiSpec?.theme === 'light' ? 'Sáng' : 'Tối';
+      const themeTxt = state.blueprint?.uiSpec?.theme === 'light' ? tr('Sáng', 'Light') : tr('Tối', 'Dark');
       revBadgeEl.textContent = `v${rev} • ${themeTxt}`;
     }
   }
@@ -276,8 +311,8 @@ export function createFactoryWorkflowController({
             <span class="fs-step-num">${st === 'done' ? '✓' : s.num}</span>
             <span class="fs-step-time">${tm}</span>
           </div>
-          <div class="fs-step-title">${s.title}</div>
-          <div class="fs-step-owner">${s.owner}</div>
+          <div class="fs-step-title">${tr(s.title, s.titleEn || s.title)}</div>
+          <div class="fs-step-owner">${tr(s.owner, s.ownerEn || s.owner)}</div>
         </div>
       `;
     }).join('');
@@ -292,10 +327,10 @@ export function createFactoryWorkflowController({
     if (!paneAnalysisEl) return;
     const bp = state.blueprint;
     if (!bp) {
-      paneAnalysisEl.innerHTML = '<div class="fs-empty">Đang chờ AI Agent phân tích yêu cầu...</div>';
+      paneAnalysisEl.innerHTML = `<div class="fs-empty">${tr('Đang chờ AI Agent phân tích yêu cầu...', 'Waiting for AI Agents to analyze requirements...')}</div>`;
       return;
     }
-    const dirItems = (bp.programmingDirection || []).map((d, i) => `<li><strong>Bước ${i + 1}:</strong> ${escapeHtml(d)}</li>`).join('');
+    const dirItems = (bp.programmingDirection || []).map((d, i) => `<li><strong>${tr('Bước', 'Step')} ${i + 1}:</strong> ${escapeHtml(d)}</li>`).join('');
     const modItems = (bp.modules || [])
       .map((m) => `<div class="fs-mod-card"><strong>${escapeHtml(m.name)}</strong><span>${escapeHtml(m.owner)}</span><p>${escapeHtml(m.detail)}</p></div>`)
       .join('');
@@ -313,12 +348,12 @@ export function createFactoryWorkflowController({
 
     paneAnalysisEl.innerHTML = `
       <div class="fs-box">
-        <div class="fs-box-title">📥 Yêu Cầu Đã Nhập (đối chiếu)</div>
+        <div class="fs-box-title">${tr('📥 Yêu Cầu Đã Nhập (đối chiếu)', '📥 Submitted Requirements')}</div>
         <p class="fs-summary"><strong>${escapeHtml(state.projectCfg?.name || '')}</strong><br>${escapeHtml(originalReq)}</p>
-        ${traceRows || '<div class="fs-rev-row">Chưa trích xuất được ý chính từ mô tả.</div>'}
+        ${traceRows || `<div class="fs-rev-row">${tr('Chưa trích xuất được ý chính từ mô tả.', 'No key clauses extracted yet.')}</div>`}
       </div>
       <div class="fs-box">
-        <div class="fs-box-title">🧠 AI Phụ Trách Phân Tích <button type="button" class="ag-report all" data-report-all="1" style="margin-left:8px">🔊 Nghe báo cáo</button></div>
+        <div class="fs-box-title">${tr('🧠 AI Phụ Trách Phân Tích', '🧠 AI Analysts')} <button type="button" class="ag-report all" data-report-all="1" style="margin-left:8px">${tr('🔊 Nghe báo cáo', '🔊 Speak Report')}</button></div>
         <div class="ag-speaking" data-speaking></div>
         <div class="fs-analyst-row">
           <span class="fs-agent-pill">${escapeHtml(bp.analystAgent?.code || 'AGENT-BA-02')} • ${escapeHtml(bp.analystAgent?.name || 'Minh Thư')}</span>
@@ -329,21 +364,30 @@ export function createFactoryWorkflowController({
         <div class="fs-tags-row"><span class="fs-tag accent">${escapeHtml(bp.domainLabel || '')}</span>${scrItems}</div>
       </div>
       <div class="fs-box">
-        <div class="fs-box-title">📐 Hướng Lập Trình Cụ Thể</div>
+        <div class="fs-box-title">${tr('📐 Hướng Lập Trình Cụ Thể', '📐 Implementation Plan')}</div>
         <ol class="fs-dir-list">${dirItems}</ol>
       </div>
       <div class="fs-box">
-        <div class="fs-box-title">🧩 Phân Công Module AI</div>
+        <div class="fs-box-title">${tr('🧩 Phân Công Module AI', '🧩 AI Module Assignments')}</div>
         <div class="fs-mod-grid">${modItems}</div>
       </div>
-      ${revHist ? `<div class="fs-box"><div class="fs-box-title">📝 Nhật ký Phân tích & Chỉnh sửa</div>${revHist}</div>` : ''}
+      ${revHist ? `<div class="fs-box"><div class="fs-box-title">${tr('📝 Nhật ký Phân tích & Chỉnh sửa', '📝 Analysis & Revision Log')}</div>${revHist}</div>` : ''}
+      <div class="fs-box">${renderEnergyBarHtml(true)}</div>
     `;
+    paneAnalysisEl.querySelector('[data-probe-energy]')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      btn.textContent = '⏳...';
+      const cfg = getProviderConfig();
+      const key = cfg.keys?.gemini || citVoice.getState?.()?.config?.geminiApiKey || '';
+      try { await probeApiKeyEnergy(key, cfg.keys); } finally { btn.disabled = false; renderAnalysisPane(); }
+    });
   }
 
   function renderTimelinePane() {
     if (!paneTimelineEl) return;
     if (!state.handoffs.length) {
-      paneTimelineEl.innerHTML = '<div class="fs-empty">Chưa có mốc bàn giao nào.</div>';
+      paneTimelineEl.innerHTML = `<div class="fs-empty">${tr('Chưa có mốc bàn giao nào.', 'No handoff milestones yet.')}</div>`;
       return;
     }
     paneTimelineEl.innerHTML = state.handoffs
@@ -370,23 +414,23 @@ export function createFactoryWorkflowController({
     if (!bundle) {
       paneCodeRoomEl.innerHTML = `
         <div class="fs-box">
-          <div class="fs-box-title">🏛 Trạng thái Tổng hợp Phòng Code</div>
-          <p class="fs-summary">Sau khi Sếp kiểm tra giao diện build ở khung bên phải và bấm <strong>"✓ Đạt yêu cầu → Leader tổng hợp"</strong>, Leader MRT sẽ đóng gói giao diện + toàn bộ mã nguồn chuyển thẳng vào <strong>Phòng Code (Bộ phận 3)</strong> và mở sẵn trên <strong>Antigravity IDE</strong>.</p>
+          <div class="fs-box-title">${tr('🏛 Trạng thái Tổng hợp Phòng Code', '🏛 Code Room Consolidation Status')}</div>
+          <p class="fs-summary">${tr('Sau khi Sếp kiểm tra giao diện build ở khung bên phải và bấm <strong>"✓ Đạt yêu cầu → Build & Tổng hợp Phòng Code"</strong>, Leader MRT sẽ đóng gói giao diện + toàn bộ mã nguồn chuyển thẳng vào <strong>Phòng Code (Bộ phận 3)</strong> và mở sẵn trên <strong>Antigravity IDE</strong>.', 'After reviewing the UI on the right and clicking <strong>"✓ Approve → Build & Send to Code Room"</strong>, Leader MRT will package the UI + source code directly into the <strong>Code Room</strong> and open it in <strong>Antigravity IDE</strong>.')}</p>
         </div>
       `;
       return;
     }
     const fileList = (bundle.files || [])
-      .map((f) => `<li><code>${escapeHtml(f.path)}</code> <span>(${f.lineCount || 0} dòng)</span></li>`)
+      .map((f) => `<li><code>${escapeHtml(f.path)}</code> <span>(${f.lineCount || 0} ${tr('dòng', 'lines')})</span></li>`)
       .join('');
     paneCodeRoomEl.innerHTML = `
       <div class="fs-box ok-box">
-        <div class="fs-box-title">✅ Đã Bàn Giao Vào Phòng Code (Leader MRT)</div>
-        <p class="fs-summary">Dự án <strong>${escapeHtml(bundle.projectName)}</strong> (v${bundle.revision || 1}) đã được Leader MRT tổng hợp lúc ${formatClock(new Date(bundle.approvedAt || Date.now()))}.</p>
+        <div class="fs-box-title">${tr('✅ Đã Bàn Giao Vào Phòng Code (Leader MRT)', '✅ Delivered to Code Room (Leader MRT)')}</div>
+        <p class="fs-summary">${tr('Dự án', 'Project')} <strong>${escapeHtml(bundle.projectName)}</strong> (v${bundle.revision || 1}) ${tr('đã được Leader MRT tổng hợp lúc', 'consolidated by Leader MRT at')} ${formatClock(new Date(bundle.approvedAt || Date.now()))}.</p>
         <ul class="fs-file-summary">${fileList}</ul>
       </div>
       <div class="fs-box">
-        <div class="fs-box-title">🚀 Prompt Tiếp Tục Code Trên Antigravity</div>
+        <div class="fs-box-title">${tr('🚀 Prompt Tiếp Tục Code Trên Antigravity', '🚀 Antigravity Continuation Prompt')}</div>
         <pre class="fs-prompt-pre">${escapeHtml(state.antigravityPrompt || bundle.antigravityPrompt || '')}</pre>
       </div>
     `;
@@ -396,7 +440,7 @@ export function createFactoryWorkflowController({
     if (!codeFilesTabsEl || !codeViewerEl) return;
     if (!state.files.length) {
       codeFilesTabsEl.innerHTML = '';
-      codeViewerEl.textContent = '// Chưa tải tệp mã nguồn.';
+      codeViewerEl.textContent = tr('// Chưa tải tệp mã nguồn.', '// No source code loaded yet.');
       return;
     }
     if (!state.files.some((f) => f.path === state.selectedFilePath)) {
@@ -498,18 +542,38 @@ export function createFactoryWorkflowController({
     renderCodeRoomPane();
     renderCodeFiles();
 
-    const geminiApiKey = citVoice.getState?.()?.config?.geminiApiKey || '';
+    const activeApi = resolveModelForTask({
+      taskType: 'analysis_design',
+      description: cfg.description,
+      platforms: cfg.platforms,
+    });
+    const geminiApiKey = activeApi.provider === 'gemini' && activeApi.apiKey
+      ? activeApi.apiKey
+      : citVoice.getState?.()?.config?.geminiApiKey || '';
 
     try {
       // GATE 1: AI Analyst Phân tích yêu cầu & đưa hướng lập trình cụ thể
-      setStatus('analyzing', '🧠 BƯỚC 1/5: AI PHÂN TÍCH', 'AI Agent Minh Thư & Huy Hoàng đang phân tích yêu cầu và chốt hướng lập trình...');
+      setStatus('analyzing', '🧠 BƯỚC 1/5: AI PHÂN TÍCH', `Minh Thư & Huy Hoàng đang phân tích bằng ${activeApi.providerLabel} (${activeApi.model})...`);
       sim.jumpToStage(0);
       if (leaderMrt.isAutoWalkEnabled()) leaderMrt.walkToDepartment(0);
-      agentNet.postExternalAgentUpdate?.(1, `Đang phân tích yêu cầu "${cfg.name}"`, `Soạn hướng lập trình & đặc tả SRS`);
+      agentNet.postExternalAgentUpdate?.(1, `Đang phân tích yêu cầu "${cfg.name}"`, `${activeApi.providerLabel} • ${activeApi.model}`);
       agentNet.postExternalAgentUpdate?.(3, `Đang thiết kế kiến trúc "${cfg.name}"`, `Chốt stack & module đa nền tảng`);
-      appendFactoryLog(`[AI-ANALYST] Bắt đầu phân tích yêu cầu "${cfg.name}"...`);
+      appendFactoryLog(`[AI-ANALYST] Phân tích & thiết kế dùng ${activeApi.providerLabel} (${activeApi.model})${activeApi.autoSwitched ? ' [Tự chuyển đổi]' : ''}...`);
 
-      const analysisRes = await analyzeRealRequirement({ ...cfg, geminiApiKey });
+      const analysisRes = await analyzeRealRequirement({ ...cfg, geminiApiKey, providerConfig: activeApi });
+      if (analysisRes.blueprint?.aiQuotaEvent?.switchedTo) {
+        const ev = analysisRes.blueprint.aiQuotaEvent;
+        const switched = autoSwitchOnQuotaExhausted(ev.switchedFrom || activeApi.model);
+        if (switched && switched.id.startsWith('gemini-')) {
+          saveProviderConfig({ activeProvider: 'gemini', models: { gemini: switched.id } });
+        }
+        appendFactoryLog(`[AI-QUOTA] ⚠ ${ev.switchedFrom} hết hạn mức → tự động chuyển sang ${ev.switchedTo}!`);
+      } else if (activeApi.apiKey) {
+        const left = consumeModelEnergy(activeApi.model, 15);
+        if (left !== null && left <= 25) {
+          appendFactoryLog(`[AI-QUOTA] 🟡 Cảnh báo: ${activeApi.model} còn ${left}% năng lượng (gần hết hạn mức)!`);
+        }
+      }
       state.slug = analysisRes.slug;
       state.blueprint = analysisRes.blueprint;
       sim.applyBlueprint?.(state.blueprint);
@@ -557,23 +621,56 @@ export function createFactoryWorkflowController({
       setActiveRealProject({ ...scaf.meta, projectDir: scaf.projectDir });
       appendFactoryLog(scaf.logs || []);
 
-      // Load live UI immediately during build!
+      // Load live UI Demo immediately!
+      switchRightView('preview');
       loadPreviewFrame(true);
-      await pauseBeat(600);
+      await pauseBeat(450);
 
       state.stepState[1] = 'done';
       state.stepState[2] = 'active';
       state.stepTime[2] = formatClock();
       recordHandoff(
         'AGENT-UX-03 Quốc Anh',
-        'Phòng Code (Phúc Thịnh • Bảo Long • Linh Trần)',
-        `Bàn giao UI Preview & khung code tại projects/${state.slug}`,
-        'DONE'
+        'Sếp (Màn hình Demo & Studio Toàn Trang)',
+        `Đã dựng Màn hình Demo Giao diện cho "${cfg.name}" — chờ chỉnh sửa trong Studio & áp dụng trước khi sang phần Code`,
+        'AWAITING_DESIGN'
       );
       renderStepper();
 
-      // GATE 3: Biên dịch thật & hiển thị giao diện khi build
-      setStatus('building', '⚙ BƯỚC 3/5: ĐANG BUILD THẬT', 'Đang biên dịch mã nguồn trên máy; Sếp có thể dùng thử giao diện trực tiếp bên trên...');
+      sim.jumpToStage(1);
+      sim.setPaused(true);
+      setStatus(
+        'awaiting_design',
+        '🎨 CHỜ SẾP DUYỆT DEMO',
+        'Kiểm tra Demo bên phải hoặc bấm "🪟 Đưa Demo qua Studio toàn trang" để chỉnh sửa. Khi ưng ý, bấm "✓ Đạt yêu cầu" để thực thi Build!'
+      );
+      if (citVoice.getState?.().ready) {
+        citVoice.speakAsLeader(
+          `Đã dựng xong màn hình demo giao diện cho ${cfg.name}. Sếp hãy xem demo hoặc mở Studio toàn trang để chỉnh sửa; khi đạt yêu cầu hãy bấm Duyệt để hệ thống bắt đầu build.`,
+          false
+        );
+      }
+    } catch (err) {
+      if (/429|hết hạn mức|quota|resource_exhausted/i.test(String(err?.message || ''))) {
+        markModelQuotaExhausted(activeApi?.model || 'gemini-4-hydrogen', 'Hết hạn mức (429)');
+      }
+      appendFactoryLog(`[LỖI QUY TRÌNH] ${err.message}`);
+      recordHandoff('Xưởng Thật', 'Sếp', `Lỗi: ${err.message}`, 'ERROR');
+      setStatus('error', '⚠ CÓ LỖI', `Lỗi: ${err.message}`);
+    }
+  }
+
+  async function proceedToCodePhase() {
+    if (!state.slug) return;
+    try {
+      state.stepState[2] = 'done';
+      state.stepState[3] = 'active';
+      state.stepTime[3] = formatClock();
+      renderStepper();
+
+      // GATE 4: Biên dịch thật & tạo mã nguồn (Phần Code)
+      setStatus('building', '⚙ BƯỚC 4/5: PHẦN CODE & BIÊN DỊCH', 'Đã áp dụng thiết kế từ Demo/Studio — đang biên dịch mã nguồn thật trên máy...');
+      sim.setPaused(false);
       sim.jumpToStage(2);
       if (leaderMrt.isAutoWalkEnabled()) leaderMrt.walkToDepartment(2);
 
@@ -586,19 +683,19 @@ export function createFactoryWorkflowController({
       appendFactoryLog(built.logs || []);
       await refreshCodeBundle(state.slug);
       await refreshFactoryState();
+      loadPreviewFrame(true);
 
-      state.stepState[2] = 'done';
-      state.stepState[3] = 'active';
-      state.stepTime[3] = formatClock();
+      state.stepState[3] = 'done';
+      state.stepState[4] = 'active';
+      state.stepTime[4] = formatClock();
       recordHandoff(
         'Đội Xây dựng & QA Khang Đỗ',
         'Sếp (Cổng Nghiệm Thu)',
-        `Hoàn tất build ${built.ok ? 'THÀNH CÔNG' : 'CẦN KIỂM TRA'} • Chờ duyệt giao diện hoặc yêu cầu AI sửa`,
+        `Hoàn tất phần Code & build ${built.ok ? 'THÀNH CÔNG' : 'CẦN KIỂM TRA'} • Chờ duyệt đưa vào Phòng Code`,
         built.ok ? 'AWAITING_REVIEW' : 'WARN'
       );
       renderStepper();
 
-      // GATE 4: Review Gate — Pause pipeline for user verification / revision
       sim.jumpToStage(3);
       if (leaderMrt.isAutoWalkEnabled()) leaderMrt.walkToDepartment(3);
       sim.setPaused(true);
@@ -606,18 +703,21 @@ export function createFactoryWorkflowController({
       setStatus(
         'awaiting_review',
         '👁 CHỜ SẾP NGHIỆM THU',
-        'Kiểm tra giao diện ở khung bên phải: bấm "Đạt yêu cầu" để Leader đưa vào Phòng Code, hoặc nhập góp ý để AI chỉnh sửa.'
+        'Phần Code đã hoàn tất! Bấm "Đạt yêu cầu → Leader tổng hợp vào Phòng Code" hoặc yêu cầu AI chỉnh sửa.'
       );
 
       if (citVoice.getState?.().ready) {
         citVoice.speakAsLeader(
-          `AI đã phân tích, dựng giao diện và build xong ${cfg.name}. Sếp vui lòng kiểm tra giao diện: nếu đạt hãy bấm Duyệt để Leader tổng hợp vào Phòng Code, hoặc nhập yêu cầu để các AI chỉnh sửa.`,
+          `Đã hoàn tất phần code và biên dịch xong ${state.projectCfg?.name || state.slug}. Mời Sếp nghiệm thu để Leader tổng hợp vào Phòng Code.`,
           false
         );
       }
     } catch (err) {
-      appendFactoryLog(`[LỖI QUY TRÌNH] ${err.message}`);
-      recordHandoff('Xưởng Thật', 'Sếp', `Lỗi: ${err.message}`, 'ERROR');
+      if (/429|hết hạn mức|quota|resource_exhausted/i.test(String(err?.message || ''))) {
+        markModelQuotaExhausted(getActiveApiConfig()?.model || 'gemini-4-hydrogen', 'Hết hạn mức (429)');
+      }
+      appendFactoryLog(`[LỖI PHẦN CODE] ${err.message}`);
+      recordHandoff('Phần Code', 'Sếp', `Lỗi: ${err.message}`, 'ERROR');
       setStatus('error', '⚠ CÓ LỖI', `Lỗi: ${err.message}`);
     }
   }
@@ -705,8 +805,42 @@ export function createFactoryWorkflowController({
   async function approveAndConsolidate() {
     if (!state.slug) return;
     try {
-      setStatus('consolidating', '📦 LEADER ĐANG TỔNG HỢP', 'Leader MRT đang tổng hợp giao diện & code đưa vào Phòng Code...');
-      recordHandoff('Sếp', 'Leader MRT', 'Xác nhận ĐẠT YÊU CẦU — Lệnh tổng hợp giao diện & code vào Phòng Code', 'APPROVED');
+      recordHandoff('Sếp', 'Đội Xây dựng & Leader MRT', 'Xác nhận ĐẠT YÊU CẦU — Bắt đầu thực thi Build & tổng hợp vào Phòng Code', 'APPROVED');
+
+      // Chỉ thực thi Build Thật sau khi Sếp đã bấm "Đạt yêu cầu"
+      if (!state.buildResult) {
+        state.stepState[2] = 'done';
+        state.stepState[3] = 'active';
+        state.stepTime[3] = formatClock();
+        renderStepper();
+
+        setStatus('building', '⚙ BƯỚC 4/5: ĐANG THỰC THI BUILD', 'Đã đạt yêu cầu — đang biên dịch mã nguồn thật (.EXE / .APK / Web)...');
+        sim.setPaused(false);
+        sim.jumpToStage(2);
+        if (leaderMrt.isAutoWalkEnabled()) leaderMrt.walkToDepartment(2);
+
+        const built = await buildRealProject(state.slug);
+        state.buildResult = built;
+        if (built.previewUrl) state.previewUrl = built.previewUrl;
+        if (built.outputs?.[0]?.content) state.previewHtmlFallback = built.outputs[0].content;
+        if (built.previewHtml) state.previewHtmlFallback = built.previewHtml;
+        setActiveRealProject({ ...built.meta, projectDir: built.projectDir });
+        appendFactoryLog(built.logs || []);
+        await refreshCodeBundle(state.slug);
+        await refreshFactoryState();
+        loadPreviewFrame(true);
+
+        state.stepState[3] = 'done';
+        recordHandoff(
+          'Đội Xây dựng & QA Khang Đỗ',
+          'Leader MRT',
+          `Hoàn tất build ${built.ok ? 'THÀNH CÔNG' : 'CẦN KIỂM TRA'} • Chuyển Leader tổng hợp Phòng Code`,
+          built.ok ? 'DONE' : 'WARN'
+        );
+        renderStepper();
+      }
+
+      setStatus('consolidating', '📦 LEADER ĐANG TỔNG HỢP', 'Leader MRT đang tổng hợp giao diện & code đã build đưa vào Phòng Code...');
 
       const res = await consolidateRealProject({
         slug: state.slug,
@@ -825,7 +959,26 @@ export function createFactoryWorkflowController({
     );
   }
 
+  function toggleMaximize(forceState) {
+    if (!winEl) return;
+    const nextMax = typeof forceState === 'boolean' ? forceState : !winEl.classList.contains('maximized');
+    winEl.classList.toggle('maximized', nextMax);
+    if (nextMax) {
+      winEl.classList.remove('minimized');
+      if (btnMin) btnMin.textContent = '–';
+    }
+    if (btnMax) {
+      btnMax.textContent = nextMax ? '🗗' : '⛶';
+      btnMax.title = nextMax ? 'Thu về kích thước mặc định' : 'Phóng to toàn màn hình Xưởng Thật';
+    }
+  }
+
   // Bind UI events
+  btnMax?.addEventListener('click', () => toggleMaximize());
+  winEl?.querySelector('.fs-header')?.addEventListener('dblclick', (e) => {
+    if (e.target.closest('button')) return;
+    toggleMaximize();
+  });
   btnClose?.addEventListener('click', closeWindow);
   for (const btn of paneTabs) {
     btn.addEventListener('click', () => switchLeftTab(btn.dataset.fsTab));
@@ -872,7 +1025,7 @@ export function createFactoryWorkflowController({
     focusDepartment(2);
   });
 
-  const LOCKED_STATUSES = ['analyzing', 'scaffolding', 'building', 'awaiting_review', 'revising', 'consolidating'];
+  const LOCKED_STATUSES = ['analyzing', 'scaffolding', 'awaiting_design', 'building', 'awaiting_review', 'revising', 'consolidating'];
 
   // ------------------------------------------------------------------
   // Per-agent prompts + Design Studio (real-time UI editing by Quốc Anh)
@@ -915,7 +1068,7 @@ export function createFactoryWorkflowController({
           .slice(0, 6)
           .map((e) => `<div><b>${escapeHtml(e.time)}</b> • ${escapeHtml(e.prompt)} → ${escapeHtml(e.summary)} <i>(${e.ms}ms)</i></div>`)
           .join('')
-      : '<div>Chưa có chỉnh sửa nào. Gõ yêu cầu cho Quốc Anh rồi nhấn Gửi.</div>';
+      : `<div>${tr('Chưa có chỉnh sửa nào. Gõ yêu cầu cho Quốc Anh rồi nhấn Gửi.', 'No edits yet. Type a UI request for Quoc Anh and click Send.')}</div>`;
   }
 
   /** Push already-built HTML into every preview frame immediately (no reload, no rebuild). */
@@ -989,8 +1142,8 @@ export function createFactoryWorkflowController({
     for (const ta of paneAgentsEl.querySelectorAll('textarea[data-agent-input]')) drafts[ta.dataset.agentInput] = ta.value;
 
     paneAgentsEl.innerHTML = `
-      <div class="ag-team-bar"><button type="button" class="ag-report all" data-report-all="1">🔊 Nghe báo cáo cả đội</button><button type="button" class="ag-report" data-report-stop="1">⏹ Dừng</button><span class="ag-speaking" data-speaking></span></div>
-      <p class="ag-intro">Mỗi AI Agent có một ô <strong>prompt riêng</strong>: giao yêu cầu chỉnh sửa hoặc tùy biến đúng chuyên môn của họ. Quốc Anh (UX/UI) áp dụng ngay vào giao diện; các agent khác ghi chỉ thị vào kế hoạch lập trình và brief Antigravity để đội code tuân thủ.</p>
+      <div class="ag-team-bar"><button type="button" class="ag-report all" data-report-all="1">${tr('🔊 Nghe báo cáo cả đội', '🔊 Speak Team Report')}</button><button type="button" class="ag-report" data-report-stop="1">${tr('⏹ Dừng', '⏹ Stop')}</button><span class="ag-speaking" data-speaking></span></div>
+      <p class="ag-intro">${tr('Mỗi AI Agent có một ô <strong>prompt riêng</strong>: giao yêu cầu chỉnh sửa hoặc tùy biến đúng chuyên môn của họ. Quốc Anh (UX/UI) áp dụng ngay vào giao diện; các agent khác ghi chỉ thị vào kế hoạch lập trình và brief Antigravity để đội code tuân thủ.', 'Each AI Agent has a <strong>dedicated prompt</strong> for their specialty. Quoc Anh (UX/UI) applies UI edits live; other agents record directives into the implementation plan and Antigravity brief.')}</p>
       <div class="ag-grid">
         ${list
           .map((a) => {
@@ -1005,17 +1158,17 @@ export function createFactoryWorkflowController({
             </div>
             ${doing ? `<p class="ag-now">▸ ${escapeHtml(doing)}</p>` : ''}
             <div class="ag-voice">
-              <select data-agent-voice="${a.id}" title="Giọng đọc của ${escapeHtml(a.name)}"><option value="${escapeHtml(getAgentVoice(a.id))}">${escapeHtml(getAgentVoice(a.id) || 'Giọng mặc định')}</option></select>
-              <button type="button" class="ag-report" data-agent-report="${a.id}">🔊 Báo cáo</button>
+              <select data-agent-voice="${a.id}" title="${tr('Giọng đọc của', 'Voice of')} ${escapeHtml(a.name)}"><option value="${escapeHtml(getAgentVoice(a.id))}">${escapeHtml(getAgentVoice(a.id) || tr('Giọng mặc định', 'Default Voice'))}</option></select>
+              <button type="button" class="ag-report" data-agent-report="${a.id}">${tr('🔊 Báo cáo', '🔊 Report')}</button>
             </div>
-            <div class="ag-chips">${a.chips.map((c) => `<button type="button" class="ag-chip" data-agent-chip="${a.id}" data-text="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join('')}</div>
+            <div class="ag-chips">${a.chips.map((c) => `<button type="button" class="ag-chip" data-agent-chip="${a.id}" data-text="${escapeHtml(c)}">${escapeHtml(tr(c, c))}</button>`).join('')}</div>
             <div class="ag-form">
-              <textarea data-agent-input="${a.id}" rows="2" maxlength="600" placeholder="${escapeHtml(a.ph)}">${escapeHtml(drafts[a.id] || '')}</textarea>
-              <button type="button" class="ag-send" data-agent-send="${a.id}">Gửi ▶</button>
+              <textarea data-agent-input="${a.id}" rows="2" maxlength="600" placeholder="${escapeHtml(tr(a.ph, `Send instruction to ${a.name} (${a.role})...`))}">${escapeHtml(drafts[a.id] || '')}</textarea>
+              <button type="button" class="ag-send" data-agent-send="${a.id}">${tr('Gửi ▶', 'Send ▶')}</button>
             </div>
             <div class="ag-msg" data-agent-msg="${a.id}"></div>
             ${mine.length ? `<ul class="ag-hist">${mine.map((d) => `<li><b>${escapeHtml(formatClock(new Date(d.at)))}</b> ${escapeHtml(d.prompt)}</li>`).join('')}</ul>` : ''}
-            ${a.ux ? '<button type="button" class="mini-ctrl-btn ds-open-btn ag-open-studio" data-open-studio="1">🎨 Mở Studio Thiết kế (xem giao diện thay đổi tức thì)</button>' : ''}
+            ${a.ux ? `<button type="button" class="mini-ctrl-btn ds-open-btn ag-open-studio" data-open-studio="1">${tr('🎨 Mở Studio Thiết kế (xem giao diện thay đổi tức thì)', '🎨 Open Design Studio (live preview)')}</button>` : ''}
           </section>`;
           })
           .join('')}
@@ -1025,9 +1178,11 @@ export function createFactoryWorkflowController({
 
   async function fillVoiceSelects() {
     if (!paneAgentsEl) return;
-    const voices = await listVoices();
+    const allVoices = await listVoices();
     for (const sel of paneAgentsEl.querySelectorAll('select[data-agent-voice]')) {
-      const cur = getAgentVoice(sel.dataset.agentVoice);
+      const aid = sel.dataset.agentVoice;
+      const voices = getVoicesForAgent(aid, allVoices);
+      const cur = getAgentVoice(aid, allVoices);
       sel.innerHTML = voices
         .map((v) => `<option value="${escapeHtml(v.id)}" ${v.id === cur ? 'selected' : ''}>${escapeHtml(v.name)}${v.gender === 'female' ? ' ♀' : v.gender === 'male' ? ' ♂' : ''}</option>`)
         .join('');
@@ -1152,26 +1307,57 @@ export function createFactoryWorkflowController({
     if (ta && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); handleAgentSend(ta.dataset.agentInput); }
   });
 
-  // Mở Studio ngay trong trang hub (lớp phủ toàn màn hình), không mở tab mới.
+  // Mở Studio ngay trong trang hub (lớp phủ toàn màn hình), đưa thiết kế demo cuối cùng sang Studio.
   function openStudioInPage(url) {
     let ov = document.getElementById('studio-overlay');
     if (!ov) {
       ov = document.createElement('div');
       ov.id = 'studio-overlay';
-      ov.innerHTML = '<div class="so-bar"><b>🎨 Studio Thiết kế</b><span class="so-sp"></span><a class="so-btn" id="so-tab" target="_blank" rel="noopener">↗ Tab mới</a><button class="so-btn" id="so-close" type="button">✕ Đóng</button></div><iframe id="so-frame" title="Studio Thiết kế"></iframe>';
+      ov.innerHTML = '<div class="so-bar"><b>🎨 Studio Thiết kế Toàn Trang (Demo cuối cùng → Chỉnh sửa & Áp dụng)</b><span class="so-sp"></span><button class="so-btn" id="so-apply" type="button" style="background:linear-gradient(135deg,#10b981,#06b6d4);color:#04121f;font-weight:700">✅ Áp dụng &amp; Cập nhật Demo</button><a class="so-btn" id="so-tab" target="_blank" rel="noopener">↗ Tab mới</a><button class="so-btn" id="so-close" type="button">✕ Đóng</button></div><iframe id="so-frame" title="Studio Thiết kế"></iframe>';
       document.body.appendChild(ov);
-      ov.querySelector('#so-close').addEventListener('click', () => { ov.classList.remove('open'); ov.querySelector('#so-frame').src = 'about:blank'; });
-      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ov.classList.contains('open')) ov.querySelector('#so-close').click(); });
+      const closeOverlay = async (syncPreview = false) => {
+        ov.classList.remove('open');
+        ov.querySelector('#so-frame').src = 'about:blank';
+        if (syncPreview && state.slug) {
+          loadPreviewFrame(true);
+          await refreshCodeBundle(state.slug);
+          if (state.status === 'awaiting_design') {
+            recordHandoff('Sếp (Studio Toàn Trang)', 'Màn hình Demo', 'Đã chỉnh sửa & áp dụng thiết kế trong Studio toàn trang', 'DONE');
+            renderStepper();
+          }
+        }
+      };
+      ov.querySelector('#so-apply').addEventListener('click', () => closeOverlay(true));
+      ov.querySelector('#so-close').addEventListener('click', () => closeOverlay(true));
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ov.classList.contains('open')) closeOverlay(true); });
+      window.addEventListener('message', async (ev) => {
+        if (ev?.data?.type === 'mrt-studio-applied' && state.slug) {
+          loadPreviewFrame(true);
+          await refreshCodeBundle(state.slug);
+        }
+      });
     }
-    ov.querySelector('#so-frame').src = url;
+    const frame = ov.querySelector('#so-frame');
+    frame.onload = () => {
+      try {
+        frame.contentWindow?.postMessage(
+          { type: 'mrt-demo-snapshot', slug: state.slug, html: state.previewHtmlFallback || '' },
+          '*'
+        );
+      } catch { /* ignore */ }
+    };
+    frame.src = url;
     ov.querySelector('#so-tab').href = url;
     ov.classList.add('open');
   }
-  viewDesignBtn?.addEventListener('click', () => { switchRightView('design'); dsInputEl?.focus(); });
-  document.getElementById('btn-fs-studio-page')?.addEventListener('click', () => {
-    const q = state.slug ? `?slug=${encodeURIComponent(state.slug)}` : '';
+  const launchFullStudio = () => {
+    const q = state.slug ? `?slug=${encodeURIComponent(state.slug)}&from=demo` : '?from=demo';
     openStudioInPage(resolveFactoryAssetUrl(`/studio.html${q}`));
-  });
+  };
+  viewDesignBtn?.addEventListener('click', () => { switchRightView('design'); dsInputEl?.focus(); });
+  document.getElementById('btn-fs-studio-page')?.addEventListener('click', launchFullStudio);
+  btnOpenStudioGate?.addEventListener('click', launchFullStudio);
+  btnProceedCode?.addEventListener('click', proceedToCodePhase);
   for (const b of dsDevBtns) b.addEventListener('click', () => setDsDevice(b.dataset.dsDevice));
   dsFormEl?.addEventListener('submit', (e) => { e.preventDefault(); submitDesignPrompt(dsInputEl?.value); });
   for (const c of document.querySelectorAll('[data-ds-chip]')) {
@@ -1188,6 +1374,22 @@ export function createFactoryWorkflowController({
     if (state.status === 'awaiting_review' || state.status === 'idle') requestRevision(SYNC_DESIGN_TOKEN);
   });
   renderDsLog();
+  onEnergyChange(() => {
+    if (state.blueprint) renderAnalysisPane();
+  });
+
+  function refreshLanguage() {
+    renderHeader();
+    renderStepper();
+    renderAnalysisPane();
+    renderTimelinePane();
+    renderCodeRoomPane();
+    renderCodeFiles();
+    renderDsLog();
+    if (state.status === 'idle') {
+      setStatus('idle', tr('SẴN SÀNG', 'READY'), tr('Kiểm tra giao diện khi build rồi chọn duyệt hoặc yêu cầu AI sửa.', 'Review the UI, then approve to build or request AI revisions.'));
+    }
+  }
 
   return {
     startWorkflow,
@@ -1197,6 +1399,7 @@ export function createFactoryWorkflowController({
     loadExistingProject,
     openWindow,
     closeWindow,
+    refreshLanguage,
     // True while the factory waits for the boss: the 3D company must NOT auto-advance
     // to testing/release/warranty before "Đạt yêu cầu" is pressed.
     isGateLocked: () => LOCKED_STATUSES.includes(state.status),

@@ -36,6 +36,11 @@ import { initVoiceCommand } from './ui/voiceCommand.js';
 import { createReportScreen } from './ui/reportScreen.js';
 import { createScreenZoomViewer } from './ui/screenZoom.js';
 import { createAiModelAdvisor } from './ui/modelAdvisor.js';
+import { getEnergySnapshot, onEnergyChange } from './ui/modelEnergy.js';
+import { onProviderConfigChange } from './ui/apiProviders.js';
+import { initWelcomeGmailScreen, getCurrentGmail, onGmailChange, saveCurrentKeysToGmailProfile } from './ui/gmailAccount.js';
+import { initOfficeTour } from './ui/officeTour.js';
+import { initAiContextGuide } from './ui/aiContextGuide.js';
 import { initWebI18n, getWebLang, tr, getDeptShortLabel, getDeptFullLabel } from './ui/i18n.js';
 import {
   getFactoryConfig,
@@ -139,7 +144,7 @@ const btnCloseBuildToast = document.getElementById('btn-close-build-toast');
 const btnToastOpenFolder = document.getElementById('btn-toast-open-folder');
 const btnToastOpenFactory = document.getElementById('btn-toast-open-factory');
 
-const templateChipsEl = document.getElementById('template-chips');
+const templateSelectEl = document.getElementById('template-select');
 const projectFormEl = document.getElementById('project-form');
 const inputProjName = document.getElementById('input-proj-name');
 const inputProjDesc = document.getElementById('input-proj-desc');
@@ -829,17 +834,19 @@ function populateTemplateForm(tpl) {
 }
 
 function renderTemplateChips() {
-  if (!templateChipsEl) return;
-  templateChipsEl.innerHTML = '';
-  PROJECT_TEMPLATES.forEach((tpl) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'tpl-chip';
-    btn.textContent = tpl.label;
-    btn.addEventListener('click', () => populateTemplateForm(tpl));
-    templateChipsEl.appendChild(btn);
-  });
+  if (!templateSelectEl) return;
+  const prevId = templateSelectEl.value || PROJECT_TEMPLATES[0]?.id || '';
+  templateSelectEl.innerHTML = PROJECT_TEMPLATES.map(
+    (tpl, idx) => `<option value="${tpl.id}">${idx + 1}. ${tpl.label}</option>`
+  ).join('');
+  if (PROJECT_TEMPLATES.some((t) => t.id === prevId)) {
+    templateSelectEl.value = prevId;
+  }
 }
+templateSelectEl?.addEventListener('change', () => {
+  const chosen = PROJECT_TEMPLATES.find((t) => t.id === templateSelectEl.value);
+  if (chosen) populateTemplateForm(chosen);
+});
 renderTemplateChips();
 populateTemplateForm(PROJECT_TEMPLATES[0]);
 
@@ -1031,10 +1038,16 @@ const reportScreen = createReportScreen({
     focusDepartment(deptIdx);
     if (leaderMrt.isAutoWalkEnabled()) leaderMrt.walkToDepartment(deptIdx);
   },
-  onSpeakReport: (summaryText) => {
-    citVoice.speakAsLeader(summaryText, true);
+  onSpeakReport: (summaryText, turns) => {
+    if (Array.isArray(turns) && turns.length > 1) {
+      citVoice.playConversation(turns);
+    } else {
+      citVoice.speakAsLeader(summaryText, true);
+    }
   },
   getRealProjects: () => realProjectsCache,
+  hasFactoryStarted: () => factoryWorkflow.getState().status !== 'idle',
+  getFactoryProgress: () => factoryWorkflow.getState().progressPct,
 });
 reportScreen.init();
 
@@ -1941,6 +1954,7 @@ function openInspector(mesh) {
   windowCtrl.unminimize(inspectorEl, btnMinInspector);
   setActivePresetButton('');
   flyTo(mesh.userData.focusPos, mesh.userData.focusTarget, 0.85);
+  aiContextGuide.notify3DClick(mesh.userData, sim.getState());
 }
 
 function closeInspector(returnOverview = true) {
@@ -2054,6 +2068,92 @@ btnCloseSettings.addEventListener('click', () => toggleSettingsWindow(false));
 btnYoutube.addEventListener('click', () => ytMini.toggle());
 btnVoice?.addEventListener('click', () => citVoice.toggle());
 btnAiModels?.addEventListener('click', () => aiModelAdvisor.toggle());
+const btnHeaderEnergy = document.getElementById('btn-header-energy');
+function renderHeaderEnergyPill(snapshot = getEnergySnapshot()) {
+  if (!btnHeaderEnergy) return;
+  const usable = snapshot.filter((m) => m.usable);
+  const exhausted = snapshot.filter((m) => !m.usable);
+  const nearLimit = snapshot.filter((m) => m.usable && m.energy <= 25);
+  const avg = Math.round(snapshot.reduce((acc, m) => acc + (Number(m.energy) || 0), 0) / Math.max(1, snapshot.length));
+  if (exhausted.length) {
+    btnHeaderEnergy.textContent = tr(`⚠ Hết hạn mức • Còn ${usable.length} model`, `⚠ Quota 0 • ${usable.length} usable`);
+    btnHeaderEnergy.style.borderColor = 'rgba(239,68,68,.75)';
+    btnHeaderEnergy.style.color = '#fca5a5';
+  } else if (nearLimit.length) {
+    btnHeaderEnergy.textContent = tr(`🟡 Gần hết hạn mức (${nearLimit[0].energy}%)`, `🟡 Low quota (${nearLimit[0].energy}%)`);
+    btnHeaderEnergy.style.borderColor = 'rgba(245,158,11,.75)';
+    btnHeaderEnergy.style.color = '#fcd34d';
+  } else {
+    btnHeaderEnergy.textContent = tr(`⚡ Model: ${avg}%`, `⚡ Models: ${avg}%`);
+    btnHeaderEnergy.style.borderColor = 'rgba(16,185,129,.55)';
+    btnHeaderEnergy.style.color = '#6ee7b7';
+  }
+}
+btnHeaderEnergy?.addEventListener('click', () => {
+  document.getElementById('btn-ai-models')?.click();
+});
+onEnergyChange(renderHeaderEnergyPill);
+renderHeaderEnergyPill();
+
+const welcomeGmail = initWelcomeGmailScreen({
+  modalEl: document.getElementById('welcome-modal'),
+});
+const btnHeaderGmail = document.getElementById('btn-header-gmail');
+function renderHeaderGmailBtn(email = getCurrentGmail()) {
+  if (!btnHeaderGmail) return;
+  if (email) {
+    const shortName = email.split('@')[0];
+    btnHeaderGmail.textContent = `👤 ${shortName}`;
+    btnHeaderGmail.title = `Đang đăng nhập: ${email} (Bấm để đổi Gmail hoặc xem hạn mức AI)`;
+    btnHeaderGmail.style.borderColor = 'rgba(56,189,248,.65)';
+  } else {
+    btnHeaderGmail.textContent = tr('👤 Đăng nhập Email', '👤 Sign In Email');
+    btnHeaderGmail.title = tr('Đăng nhập Email để nhận diện hạn mức ChatGPT, Claude, Gemini, DeepSeek', 'Sign in to check ChatGPT, Claude, Gemini, DeepSeek quotas');
+  }
+}
+btnHeaderGmail?.addEventListener('click', () => welcomeGmail.open());
+onGmailChange((em) => renderHeaderGmailBtn(em));
+onProviderConfigChange(() => saveCurrentKeysToGmailProfile());
+renderHeaderGmailBtn();
+
+const btnBreakTime = document.getElementById('btn-break-time');
+let breakMode = false;
+function toggleBreakMode() {
+  breakMode = !breakMode;
+  workstations.setBreakMode(breakMode);
+  btnBreakTime?.classList.toggle('active', breakMode);
+  if (breakMode) {
+    if (flycamMode) toggleFlycamMode(false);
+    if (autoOrbit) toggleAutoOrbit();
+    flyTo(new THREE.Vector3(-4.2, 2.55, 1.35), new THREE.Vector3(0.85, 0.95, 5.75), 0.95);
+  } else {
+    flyTo(PRESETS.overview.pos, PRESETS.overview.target, 0.9);
+  }
+}
+btnBreakTime?.addEventListener('click', toggleBreakMode);
+
+const btnOfficeTour = document.getElementById('btn-office-tour');
+const officeTour = initOfficeTour({
+  flyTo: (pos, target, dur) => {
+    if (flycamMode) toggleFlycamMode(false);
+    if (autoOrbit) toggleAutoOrbit();
+    flyTo(pos, target, dur);
+  },
+  onOpenChange: (isOpen) => {
+    btnOfficeTour?.classList.toggle('active', isOpen);
+  },
+});
+btnOfficeTour?.addEventListener('click', () => officeTour.toggle());
+
+const btnAiGuide = document.getElementById('btn-ai-guide');
+const aiContextGuide = initAiContextGuide({
+  getSimState: () => sim.getState(),
+  onOpenChange: (isOn) => {
+    btnAiGuide?.classList.toggle('active', isOn);
+  },
+});
+btnAiGuide?.addEventListener('click', () => aiContextGuide.toggle());
+
 btnReport?.addEventListener('click', () => reportScreen.toggle());
 btnInspectorYt.addEventListener('click', () => ytMini.open());
 btnFlycam.addEventListener('click', () => toggleFlycamMode());
@@ -2093,12 +2193,19 @@ window.addEventListener('keydown', (e) => {
   else if (e.key.toLowerCase() === 'v') citVoice.toggle();
   else if (e.key.toLowerCase() === 'a') aiModelAdvisor.toggle();
   else if (e.key.toLowerCase() === 'r') reportScreen.toggle();
+  else if (e.key.toLowerCase() === 'g') toggleBreakMode();
+  else if (e.key.toLowerCase() === 'h') officeTour.toggle();
+  else if (e.key.toLowerCase() === 'i') aiContextGuide.toggle();
   else if (e.key.toLowerCase() === 'f') toggleFlycamMode();
   else if (e.key.toLowerCase() === 'n') toggleNightMode();
   else if (e.code === 'Space') {
     e.preventDefault();
     toggleAutoOrbit();
   } else if (e.key === 'Escape') {
+    if (officeTour.isOpen()) {
+      officeTour.close();
+      return;
+    }
     if (screenZoom.isOpen()) {
       screenZoom.close();
       return;
@@ -2141,7 +2248,8 @@ function animate() {
     if (followStage && !selectedScreen) {
       focusDepartment(simState.stageIndex);
     }
-    if (citVoice.getState().config.autoReadStage) {
+    const factoryActive = factoryWorkflow.getState().status !== 'idle';
+    if (factoryActive && citVoice.getState().config.autoReadStage) {
       citVoice.speakAsLeader(`Chuyển sang giai đoạn ${simState.stageIndex + 1}: ${simState.currentDept.name}.`);
     }
   }
@@ -2238,6 +2346,12 @@ const webI18n = initWebI18n({
     aiModelAdvisor.refresh?.();
     customizer.refreshLanguage?.();
     reportScreen.refreshLanguage?.();
+    officeTour.refreshLanguage?.();
+    aiContextGuide.refreshLanguage?.();
+    factoryWorkflow.refreshLanguage?.();
+    renderHeaderEnergyPill();
+    renderHeaderGmailBtn();
+    welcomeGmail.render?.();
     if (selectedScreen) {
       inspectorBadgeEl.textContent = selectedScreen.userData.kind;
       inspectorRoleEl.textContent = selectedScreen.userData.role || '';

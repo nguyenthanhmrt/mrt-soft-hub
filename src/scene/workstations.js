@@ -1003,6 +1003,7 @@ export function createWorkstations(materials, leaderWorldPos = null) {
       seatPivot.add(chair);
 
       const empRig = createStylizedEmployee(emp, dept.colorHex);
+      empRig.seatPivot = seatPivot;
       empRig.group.position.set(0, 0, -0.65);
       seatPivot.add(empRig.group);
       employeeRigs.push(empRig);
@@ -1319,7 +1320,7 @@ export function createWorkstations(materials, leaderWorldPos = null) {
     }
 
     // Animate 18 AI Agents, speech bubbles & communication beams at 60 FPS
-    employeeSystem.update(elapsed, simState, agentState);
+    employeeSystem.update(elapsed, simState, agentState, delta);
 
     // Update glass-mounted department signboard glow & live progress text
     const baseSignEmissive = THREE.MathUtils.lerp(0.42, 0.78, currentNightFactor);
@@ -1398,6 +1399,10 @@ export function createWorkstations(materials, leaderWorldPos = null) {
     monitorAccum = 1;
   }
 
+  function setBreakMode(isBreak) {
+    employeeSystem.setBreakMode(isBreak);
+  }
+
   return {
     group,
     interactables,
@@ -1409,6 +1414,7 @@ export function createWorkstations(materials, leaderWorldPos = null) {
     setLayoutMode,
     setOutfitStyle,
     setCodeRoomBundle,
+    setBreakMode,
     refreshLanguage,
   };
 }

@@ -233,6 +233,60 @@ export const PROJECT_TEMPLATES = [
     description:
       'Trợ lý CSKH AI đa kênh đồng bộ trên Android, Windows Desktop, iOS và Web; định tuyến ticket tự động, gợi ý câu trả lời RAG và báo cáo SLA theo thời gian thực.',
   },
+  {
+    id: 'expense-wallet',
+    label: 'Quản Lý Thu Chi Cá Nhân',
+    name: 'Ví Thông Minh Thu Chi',
+    platforms: ['android', 'windows'],
+    warrantyMonths: 24,
+    description:
+      'Ứng dụng quản lý thu chi cá nhân, đặt ngân sách tháng, cảnh báo vượt hạn mức, biểu đồ dòng tiền theo danh mục và xuất báo cáo CSV cục bộ.',
+  },
+  {
+    id: 'booking-clinic',
+    label: 'Đặt Lịch Hẹn & Phòng Khám',
+    name: 'BookCare Quản Lý Lịch Hẹn',
+    platforms: ['android', 'web'],
+    warrantyMonths: 18,
+    description:
+      'Hệ thống đặt lịch hẹn phòng khám và spa; kiểm tra trùng khung giờ tự động, quản lý hồ sơ khách hàng và nhắc lịch sắp tới.',
+  },
+  {
+    id: 'android-pc-bridge',
+    label: 'Điều Khiển PC Từ Android',
+    name: 'MRT Bridge Android ↔ PC',
+    platforms: ['windows', 'android'],
+    warrantyMonths: 24,
+    description:
+      'Tiện ích kết nối Android và máy tính Windows qua LAN/ADB; gửi bàn phím, chuột, phím tắt nhanh, đồng bộ clipboard và truyền file 2 chiều.',
+  },
+  {
+    id: 'liquid-glass-web',
+    label: 'Website Kính Lỏng Hiện Đại',
+    name: 'LiquidGlass Studio Landing',
+    platforms: ['web'],
+    warrantyMonths: 12,
+    description:
+      'Website giới thiệu sản phẩm phong cách kính lỏng (Liquid Glass), hỗ trợ chuyển chủ đề Sáng/Tối, bố cục responsive Desktop & Mobile và form liên hệ.',
+  },
+  {
+    id: 'calc-dialer',
+    label: 'Máy Tính & Quay Số Nhanh',
+    name: 'SmartCalc & QuickDial',
+    platforms: ['android', 'windows'],
+    warrantyMonths: 24,
+    description:
+      'Ứng dụng máy tính bỏ túi kết hợp bàn phím quay số gọi điện 1 chạm, lưu danh bạ yêu thích, nhật ký phép tính và tùy chỉnh màu giao diện.',
+  },
+  {
+    id: 'notes-kanban',
+    label: 'Ghi Chú & Công Việc Kanban',
+    name: 'FlowNote Checklist Pro',
+    platforms: ['android', 'windows', 'web'],
+    warrantyMonths: 12,
+    description:
+      'Ứng dụng ghi chú nhanh, danh sách công việc theo mức ưu tiên, nhắc việc hằng ngày, tìm kiếm tức thì và lưu trữ offline-first.',
+  },
 ];
 
 const PROJECT_TEMPLATE_I18N = {
@@ -261,6 +315,42 @@ const PROJECT_TEMPLATE_I18N = {
       description:
         'Trợ lý CSKH AI đa kênh đồng bộ trên Android, Windows Desktop, iOS và Web; định tuyến ticket tự động, gợi ý câu trả lời RAG và báo cáo SLA theo thời gian thực.',
     },
+    'expense-wallet': {
+      label: 'Quản Lý Thu Chi Cá Nhân',
+      name: 'Ví Thông Minh Thu Chi',
+      description:
+        'Ứng dụng quản lý thu chi cá nhân, đặt ngân sách tháng, cảnh báo vượt hạn mức, biểu đồ dòng tiền theo danh mục và xuất báo cáo CSV cục bộ.',
+    },
+    'booking-clinic': {
+      label: 'Đặt Lịch Hẹn & Phòng Khám',
+      name: 'BookCare Quản Lý Lịch Hẹn',
+      description:
+        'Hệ thống đặt lịch hẹn phòng khám và spa; kiểm tra trùng khung giờ tự động, quản lý hồ sơ khách hàng và nhắc lịch sắp tới.',
+    },
+    'android-pc-bridge': {
+      label: 'Điều Khiển PC Từ Android',
+      name: 'MRT Bridge Android ↔ PC',
+      description:
+        'Tiện ích kết nối Android và máy tính Windows qua LAN/ADB; gửi bàn phím, chuột, phím tắt nhanh, đồng bộ clipboard và truyền file 2 chiều.',
+    },
+    'liquid-glass-web': {
+      label: 'Website Kính Lỏng Hiện Đại',
+      name: 'LiquidGlass Studio Landing',
+      description:
+        'Website giới thiệu sản phẩm phong cách kính lỏng (Liquid Glass), hỗ trợ chuyển chủ đề Sáng/Tối, bố cục responsive Desktop & Mobile và form liên hệ.',
+    },
+    'calc-dialer': {
+      label: 'Máy Tính & Quay Số Nhanh',
+      name: 'SmartCalc & QuickDial',
+      description:
+        'Ứng dụng máy tính bỏ túi kết hợp bàn phím quay số gọi điện 1 chạm, lưu danh bạ yêu thích, nhật ký phép tính và tùy chỉnh màu giao diện.',
+    },
+    'notes-kanban': {
+      label: 'Ghi Chú & Công Việc Kanban',
+      name: 'FlowNote Checklist Pro',
+      description:
+        'Ứng dụng ghi chú nhanh, danh sách công việc theo mức ưu tiên, nhắc việc hằng ngày, tìm kiếm tức thì và lưu trữ offline-first.',
+    },
   },
   en: {
     smartpos: {
@@ -286,6 +376,42 @@ const PROJECT_TEMPLATE_I18N = {
       name: 'OmniCare AI Assistant Suite',
       description:
         'Omnichannel AI customer care across Android, Windows Desktop, iOS, and Web featuring automated ticket routing, RAG reply drafting, and live SLA telemetry.',
+    },
+    'expense-wallet': {
+      label: 'Personal Expense Tracker',
+      name: 'SmartWallet Finance',
+      description:
+        'Personal income and expense tracker with monthly budgets, overspending alerts, category cash-flow charts, and local CSV export.',
+    },
+    'booking-clinic': {
+      label: 'Appointment & Clinic Booking',
+      name: 'BookCare Scheduler',
+      description:
+        'Clinic and spa appointment booking system with automatic slot-conflict detection, customer records, and upcoming reminders.',
+    },
+    'android-pc-bridge': {
+      label: 'Android ↔ PC Remote Bridge',
+      name: 'MRT Bridge Android ↔ PC',
+      description:
+        'Android and Windows PC companion over LAN/ADB for remote keyboard, mouse, quick shortcuts, clipboard sync, and two-way file transfer.',
+    },
+    'liquid-glass-web': {
+      label: 'Liquid Glass Website',
+      name: 'LiquidGlass Studio Landing',
+      description:
+        'Modern Liquid Glass product landing website with Light/Dark theme switch, responsive Desktop & Mobile layout, and contact form.',
+    },
+    'calc-dialer': {
+      label: 'Calculator & Quick Dialer',
+      name: 'SmartCalc & QuickDial',
+      description:
+        'Pocket calculator paired with one-tap phone dialer, favorite contacts, calculation history, and customizable UI themes.',
+    },
+    'notes-kanban': {
+      label: 'Notes & Kanban Tasks',
+      name: 'FlowNote Checklist Pro',
+      description:
+        'Fast note-taking and priority task checklist with daily reminders, instant search, and offline-first local storage.',
     },
   },
 };

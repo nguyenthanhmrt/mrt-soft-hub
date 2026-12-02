@@ -15,6 +15,7 @@ import {
   applyStudioPrompt,
   applyGeminiDesign,
   listGeminiModels,
+  probeGeminiModelsQuota,
   testGemini,
   generateGeminiImage,
   saveProjectIcon,
@@ -35,9 +36,11 @@ import {
   stopCitVoiceServer,
   proxyVoiceGenerate,
   proxyVoiceConversation,
+  proxyVoiceClone,
+  proxyVoiceDelete,
   openCitVoiceStream,
 } from './server/citVoiceBridge.js';
-import { getAiProStatus, launchAiPro, stopAiPro } from './server/aiProBridge.js';
+import { getAiProStatus, launchAiPro, runCheckPc, stopAiPro } from './server/aiProBridge.js';
 
 function readJsonBody(req) {
   return new Promise((resolve, reject) => {
@@ -90,7 +93,7 @@ function mrtFactoryPlugin() {
         if (isFactory || isVoice || isPreview) {
           res.setHeader('Access-Control-Allow-Origin', '*');
           res.setHeader('Access-Control-Allow-Private-Network', 'true');
-          res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+          res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
           res.setHeader(
             'Access-Control-Allow-Headers',
             'Content-Type, X-MRT-Factory-Key, Access-Control-Request-Private-Network'
@@ -162,6 +165,11 @@ function mrtFactoryPlugin() {
             if (req.method === 'GET' && route === '/api/voice/status') {
               return sendJson(res, 200, await getCitVoiceStatus());
             }
+            if (req.method === 'GET' && route === '/api/voice/check-pc') {
+              const mode = parsedUrl.searchParams.get('mode') || 'json';
+              const notify = parsedUrl.searchParams.get('notify') === 'true';
+              return sendJson(res, 200, await runCheckPc({ mode, notify }));
+            }
             if (req.method === 'GET' && route === '/api/voice/stream') {
               const upstream = await openCitVoiceStream({
                 text: parsedUrl.searchParams.get('text') || '',
@@ -173,6 +181,16 @@ function mrtFactoryPlugin() {
               Readable.fromWeb(upstream.body).pipe(res);
               return;
             }
+            if (req.method === 'DELETE' && route.startsWith('/api/voice/clone/')) {
+              const voiceId = decodeURIComponent(route.slice('/api/voice/clone/'.length));
+              return sendJson(res, 200, await proxyVoiceDelete(voiceId));
+            }
+            if (req.method === 'POST' && route === '/api/voice/clone') {
+              const chunks = [];
+              for await (const ch of req) chunks.push(ch);
+              const rawBuf = Buffer.concat(chunks);
+              return sendJson(res, 200, await proxyVoiceClone(rawBuf, req.headers['content-type'] || ''));
+            }
             if (req.method === 'POST') {
               const body = await readJsonBody(req);
               if (route === '/api/voice/aipro-launch') {
@@ -180,6 +198,9 @@ function mrtFactoryPlugin() {
               }
               if (route === '/api/voice/aipro-stop') {
                 return sendJson(res, 200, await stopAiPro());
+              }
+              if (route === '/api/voice/check-pc') {
+                return sendJson(res, 200, await runCheckPc(body || {}));
               }
               if (route === '/api/voice/start') {
                 return sendJson(res, 200, await startCitVoiceServer());
@@ -273,6 +294,33 @@ function mrtFactoryPlugin() {
             if (route === '/api/factory/gemini-brief') {
               return sendJson(res, 200, { ok: true, brief: await generateGeminiBrief(body) });
             }
+            if (route === '/api/factory/quota-probe') {
+              return sendJson(res, 200, await probeGeminiModelsQuota(body));
+            }
+            if (route === '/api/factory/auth-send-otp') {
+              const email = String(body.email || '').trim().toLowerCase();
+              if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                return sendJson(res, 400, { ok: false, error: 'Địa chỉ email không hợp lệ (VD: ten@gmail.com hoặc ten@congty.vn).' });
+              }
+              const code = String(Math.floor(100000 + Math.random() * 900000));
+              globalThis.__mrtOtpStore = globalThis.__mrtOtpStore || new Map();
+              globalThis.__mrtOtpStore.set(email, { code, exp: Date.now() + 5 * 60 * 1000 });
+              return sendJson(res, 200, { ok: true, email, expiresInSec: 300, verificationCode: code });
+            }
+            if (route === '/api/factory/auth-verify-otp') {
+              const email = String(body.email || '').trim().toLowerCase();
+              const code = String(body.code || '').trim();
+              const store = globalThis.__mrtOtpStore || new Map();
+              const rec = store.get(email);
+              if (!rec || rec.exp < Date.now()) {
+                return sendJson(res, 400, { ok: false, error: 'Mã xác nhận đã hết hạn — hãy bấm Gửi lại mã.' });
+              }
+              if (rec.code !== code) {
+                return sendJson(res, 400, { ok: false, error: 'Mã xác nhận không đúng.' });
+              }
+              store.delete(email);
+              return sendJson(res, 200, { ok: true, email, verified: true });
+            }
             if (route === '/api/factory/studio-prompt') {
               return sendJson(res, 200, await applyStudioPrompt(body));
             }
@@ -310,6 +358,7 @@ function mrtFactoryPlugin() {
 
 export default defineConfig({
   base: './',
+  cacheDir: 'node_modules/.vite-hub',
   build: {
     rollupOptions: {
       input: { main: path.resolve(process.cwd(), 'index.html'), studio: path.resolve(process.cwd(), 'studio.html') },
@@ -328,7 +377,7 @@ export default defineConfig({
   server: {
     host: true,
     watch: {
-      ignored: ['**/projects/**', '**/server/**', '**/cit voice/**', '**/ai pro/**', '**/scratch_dev.log'],
+      ignored: ['**/projects/**', '**/server/**', '**/cit voice/**', '**/ai pro/**', '**/ApkStart/**', '**/*.exe', '**/*.apk', '**/scratch_dev.log'],
     },
   },
 });

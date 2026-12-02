@@ -622,7 +622,27 @@ export function createRoomDecor(materials) {
     cup.position.set(0.52 + c * 0.11, 1.05, 0.06);
     coffeeBarGroup.add(cup);
   }
-  coffeeBarGroup.add(barCounter, barTrim, barTop, machineBody, grinder);
+  // Water Dispenser next to Coffee Bar (local x=-1.22 -> world x=2.77, z=6.55)
+  const dispenserGrp = new THREE.Group();
+  dispenserGrp.position.set(-1.22, 0, 0);
+  const dispBase = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.92, 0.36), materials.ceramicWhite);
+  dispBase.position.y = 0.46;
+  dispBase.castShadow = true;
+  const dispTap = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.08), materials.darkMetal);
+  dispTap.position.set(0, 0.72, 0.17);
+  const waterJugMat = new THREE.MeshPhysicalMaterial({
+    color: 0x38bdf8,
+    roughness: 0.12,
+    metalness: 0.05,
+    transparent: true,
+    opacity: 0.72,
+  });
+  const waterJug = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.135, 0.42, 16), waterJugMat);
+  waterJug.position.y = 1.14;
+  waterJug.castShadow = true;
+  dispenserGrp.add(dispBase, dispTap, waterJug);
+
+  coffeeBarGroup.add(barCounter, barTrim, barTop, machineBody, grinder, dispenserGrp);
   group.add(coffeeBarGroup);
 
   let lastWallPanelSig = '';

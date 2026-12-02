@@ -3,21 +3,18 @@ const DOMAIN_DEFS = [
   {
     id: 'gps_mock',
     label: 'GPS Mock & Location Utility',
-    // NOTE: "gia lap"/"mock" alone are NOT GPS signals (e.g. "giả lập bàn phím" = keypad simulation)
+    // Require explicit GPS/mock-location terms so "vị trí kho" or "bản đồ cửa hàng" doesn't misclassify as GPS Mock.
     keywords: [
       'gps',
       'mock location',
       'gia lap vi tri',
       'gia lap gps',
-      'vi tri',
-      'toa do',
-      'location',
+      'toa do gps',
       'latitude',
       'longitude',
       'fake gps',
-      'ban do',
-      'navigation',
       'geofence',
+      'gpx',
     ],
   },
   {
@@ -27,18 +24,100 @@ const DOMAIN_DEFS = [
       'pos',
       'ban hang',
       'hoa don',
-      'cua hang',
-      'doanh thu',
-      'kho hang',
       'thu ngan',
-      'san pham',
-      'shop',
-      'store',
-      'inventory',
-      'sales',
-      'order',
-      'cafe',
+      'tinh tien',
       'retail',
+      'kho hang',
+      'ton kho',
+      'cafe',
+      'quan an',
+      'nha hang',
+      'sieu thi',
+    ],
+  },
+  {
+    id: 'finance_expense',
+    label: 'Tài chính & Quản lý Thu Chi',
+    keywords: [
+      'thu chi',
+      'chi tieu',
+      'tai chinh',
+      'ngan sach',
+      'cong no',
+      'ke toan',
+      'so quy',
+      'expense',
+      'budget',
+      'finance',
+      'wallet',
+      'dong tien',
+    ],
+  },
+  {
+    id: 'booking_schedule',
+    label: 'Đặt lịch & Quản lý Lịch hẹn',
+    keywords: [
+      'dat lich',
+      'lich hen',
+      'booking',
+      'appointment',
+      'thoi khoa bieu',
+      'lich lam viec',
+      'phong kham',
+      'spa',
+      'san bong',
+      'lich trinh',
+    ],
+  },
+  {
+    id: 'device_bridge',
+    label: 'Kết nối & Điều khiển Thiết bị (PC ↔ Mobile)',
+    keywords: [
+      'android pc',
+      'pc android',
+      'dieu khien windows',
+      'dieu khien may tinh',
+      'ket noi dien thoai',
+      'truyen file',
+      'adb',
+      'remote desktop',
+      'mirror',
+      'screen share',
+      'ban phim ao',
+      'chuot ao',
+    ],
+  },
+  {
+    id: 'ai_assistant',
+    label: 'Trợ lý AI & Tự động hóa',
+    keywords: [
+      'tro ly ai',
+      'tro ly ao',
+      'ai agent',
+      'chatbot',
+      'giong noi',
+      'voice assistant',
+      'tu dong hoa',
+      'automation',
+      'ocr',
+      'gemini',
+      'llm',
+    ],
+  },
+  {
+    id: 'web_landing',
+    label: 'Website & Giao diện Trực tuyến',
+    keywords: [
+      'website',
+      'landing page',
+      'trang web',
+      'portfolio',
+      'kinh long',
+      'liquid glass',
+      'glassmorphism',
+      'gioi thieu san pham',
+      'blog',
+      'web app',
     ],
   },
   {
@@ -62,17 +141,15 @@ const DOMAIN_DEFS = [
     id: 'calculator_dialer',
     label: 'Máy tính & Gọi điện (Calculator & Dialer)',
     keywords: [
-      'may tinh',
       'calculator',
-      'tinh toan',
       'phep tinh',
+      'may tinh bo tui',
+      'may tinh cam tay',
       'goi dien',
       'cuoc goi',
       'dialer',
       'quay so',
-      'ban phim',
       'nghe goi',
-      'dien thoai',
       'phone call',
       'bam so',
       'danh ba',
@@ -80,7 +157,7 @@ const DOMAIN_DEFS = [
   },
   {
     id: 'records_crm',
-    label: 'Records & Operations Management',
+    label: 'Quản lý Hồ sơ & Vận hành (CRM/Operations)',
     keywords: [
       'quan ly',
       'nhan khau',
@@ -91,6 +168,7 @@ const DOMAIN_DEFS = [
       'sinh vien',
       'hoc sinh',
       'benh nhan',
+      'phong tro',
       'crm',
       'erp',
       'hr',
@@ -173,6 +251,26 @@ export function detectRequirementFlags(name = '', description = '') {
     if (hit) matched.push({ id: def.id, label: def.label });
   }
   return { flags, matched };
+}
+
+/** Extract concrete clauses directly from the user's description so analysis always stays on-topic. */
+function extractRequirementClauses(name = '', description = '') {
+  const raw = String(description || name || '').trim();
+  if (!raw) return [];
+  const parts = raw
+    .split(/[\n.;•+|]+|\s*[-–—]\s+|,\s+|\s+(?:và|gồm|bao gồm|kèm|hỗ trợ|với)\s+/i)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 4 && s.length <= 120);
+  const seen = new Set();
+  const out = [];
+  for (const p of parts) {
+    const key = foldText(p);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(p);
+    if (out.length >= 6) break;
+  }
+  return out;
 }
 
 export function escapeCSharp(str) {
@@ -267,23 +365,31 @@ export function buildAppSpec({
   const cleanName = String(name || 'MRT Smart App').trim();
   const cleanDesc = String(description || cleanName).trim();
   const detected = detectAppDomain(cleanName, cleanDesc);
+  const resolvedDomain = blueprint?.domain || detected.domain;
+  const resolvedDomainLabel = blueprint?.domainLabel || detected.domainLabel;
   const bullets = extractBullets(cleanDesc);
+  const blueprintScreens = Array.isArray(blueprint?.uiSpec?.screens) ? blueprint.uiSpec.screens : [];
+  const traceLabels = Array.isArray(blueprint?.requirementTrace)
+    ? blueprint.requirementTrace.map((t) => t?.label).filter(Boolean)
+    : [];
 
   const defaultGuides =
-    detected.domain === 'gps_mock'
+    resolvedDomain === 'gps_mock'
       ? [
           'Bước 1: Mở Cài đặt Điện thoại -> Giới thiệu điện thoại -> Chạm 7 lần vào "Số bản dựng" để bật Tùy chọn nhà phát triển.',
           'Bước 2: Vào Tùy chọn nhà phát triển -> Ứng dụng vị trí mô phỏng (Mock Location App) -> Chọn ứng dụng này.',
           'Bước 3: Cấp quyền Vị trí chính xác (ACCESS_FINE_LOCATION) và bật GPS trên thiết bị.',
           'Bước 4: Chọn thành phố mẫu hoặc nhập Lat/Lng rồi nhấn Bắt đầu Giả lập GPS; trên Windows dùng ADB để điều khiển thiết bị qua USB.',
         ]
-      : detected.domain === 'calculator_dialer'
+      : resolvedDomain === 'calculator_dialer'
         ? [
             'Bước 1: Sử dụng bàn phím số 0-9 và các phép tính (+, -, ×, ÷, %) để tính toán nhanh với lịch sử tự động lưu.',
             'Bước 2: Chuyển sang tab Gọi điện (Dialer) hoặc bấm nút Gọi nhanh để quay số trực tiếp trên Android (Intent ACTION_DIAL) / Windows.',
             'Bước 3: Lưu danh bạ thường dùng để gọi 1 chạm và đồng bộ nhật ký cuộc gọi cục bộ.',
           ]
-        : bullets;
+        : blueprint?.programmingDirection?.length
+          ? blueprint.programmingDirection.slice(0, 6)
+          : bullets;
 
   const uiSpec = blueprint?.uiSpec || {};
   return {
@@ -294,15 +400,22 @@ export function buildAppSpec({
     description: cleanDesc,
     platforms: Array.isArray(platforms) && platforms.length > 0 ? platforms : ['windows'],
     warrantyMonths: Number(warrantyMonths) || 24,
-    domain: detected.domain,
-    domainLabel: detected.domainLabel,
-    bullets,
+    domain: resolvedDomain,
+    domainLabel: resolvedDomainLabel,
+    bullets: traceLabels.length ? traceLabels : bullets,
     tagline: aiSpec?.tagline || blueprint?.problemSummary || cleanDesc.slice(0, 110),
     guideSteps: aiSpec?.guideSteps?.length ? aiSpec.guideSteps : defaultGuides,
-    presetItems: aiSpec?.presetItems?.length ? aiSpec.presetItems : bullets,
+    presetItems: aiSpec?.presetItems?.length
+      ? aiSpec.presetItems
+      : blueprintScreens.length
+        ? blueprintScreens
+        : traceLabels.length
+          ? traceLabels
+          : bullets,
     theme: uiSpec.theme === 'light' ? 'light' : 'dark',
     accentColor: uiSpec.accentColor || '#38bdf8',
     layoutMode: uiSpec.layoutMode || 'standard',
+    glassStyle: uiSpec.glassStyle || 'none',
     extraFeatures: Array.isArray(uiSpec.extraFeatures) ? uiSpec.extraFeatures : [],
     extraControls: Array.isArray(uiSpec.extraControls) ? uiSpec.extraControls : [],
     screens: Array.isArray(uiSpec.screens) ? uiSpec.screens : [],
@@ -380,19 +493,128 @@ function buildDomainBlueprintDefaults(domain, name, description, platforms) {
       screens: ['Danh sách Công việc & Ghi chú', 'Thống kê Tiến độ'],
     };
   }
+  if (domain === 'finance_expense') {
+    return {
+      problemSummary: `Xây dựng ứng dụng Tài chính & Thu chi "${name}" theo dõi dòng tiền, ngân sách và báo cáo (${platText}).`,
+      programmingDirection: [
+        'Thiết kế TransactionEntity (Khoản thu/chi, Danh mục, Ví/Tài khoản, Số tiền, Ngày giao dịch, Ghi chú).',
+        'Tạo màn hình Tổng quan số dư, biểu đồ thu/chi theo danh mục và bộ lọc theo tháng/tuần.',
+        'Hỗ trợ nhập nhanh giao dịch trong 3 giây, cảnh báo vượt ngân sách và xuất bảng kê CSV.',
+      ],
+      modules: [
+        { name: 'Ledger & Budget Core', owner: 'AGENT-BE-12 Linh Trần', detail: 'Sổ cái thu chi, tính số dư và cảnh báo hạn mức' },
+        { name: 'Analytics & Charts', owner: 'AGENT-UX-03 Quốc Anh', detail: 'Biểu đồ cơ cấu chi tiêu & báo cáo tháng' },
+        { name: 'Local Vault & CSV', owner: 'AGENT-TL-05 Tuấn Kiệt', detail: 'Lưu cục bộ an toàn & xuất file CSV' },
+      ],
+      screens: ['Tổng quan Số dư & Thu/Chi', 'Sổ Giao dịch & Nhập nhanh', 'Ngân sách & Báo cáo'],
+    };
+  }
+  if (domain === 'booking_schedule') {
+    return {
+      problemSummary: `Xây dựng hệ thống Đặt lịch & Quản lý Lịch hẹn "${name}" (${platText}) trực quan, tránh trùng giờ.`,
+      programmingDirection: [
+        'Xây dựng BookingSlot (Khách hàng/Tiêu đề, Khung giờ bắt đầu–kết thúc, Trạng thái: Chờ / Xác nhận / Hoàn tất).',
+        'Kiểm tra xung đột khung giờ tự động khi tạo hoặc dời lịch hẹn.',
+        'Hiển thị lịch theo ngày/tuần, tìm kiếm nhanh và nhắc lịch sắp tới.',
+      ],
+      modules: [
+        { name: 'Schedule Conflict Engine', owner: 'AGENT-TL-05 Tuấn Kiệt', detail: 'Kiểm tra trùng lịch & quản lý khung giờ' },
+        { name: 'Calendar & Slot UI', owner: 'AGENT-UX-03 Quốc Anh', detail: 'Lịch ngày/tuần & đặt lịch 1 chạm' },
+        { name: 'Customer & Reminder', owner: 'AGENT-BE-12 Linh Trần', detail: 'Lưu hồ sơ khách & trạng thái lịch hẹn' },
+      ],
+      screens: ['Lịch hẹn Hôm nay & Tuần', 'Đặt lịch mới & Kiểm tra trống', 'Danh sách Khách & Trạng thái'],
+    };
+  }
+  if (domain === 'device_bridge') {
+    return {
+      problemSummary: `Xây dựng công cụ kết nối & điều khiển thiết bị "${name}" giữa Android và Windows PC (${platText}).`,
+      programmingDirection: [
+        'Tách lớp DeviceTransport (ADB / WebSocket / LAN HTTP) để phát hiện thiết bị và truyền lệnh độ trễ thấp.',
+        'Xây dựng bảng điều khiển 2 chiều: gửi phím/chuột/lệnh nhanh, đồng bộ clipboard và truyền file.',
+        'Hiển thị trạng thái kết nối thời gian thực, nhật ký lệnh và cơ chế tự kết nối lại khi rớt mạng.',
+      ],
+      modules: [
+        { name: 'Device Bridge Transport', owner: 'AGENT-WIN-11 Bảo Long', detail: 'Kết nối ADB/LAN, gửi lệnh & truyền file' },
+        { name: 'Remote Control Panel', owner: 'AGENT-UX-03 Quốc Anh', detail: 'Bàn phím điều khiển, phím tắt & clipboard' },
+        { name: 'Android Companion', owner: 'AGENT-AND-10 Phúc Thịnh', detail: 'Dịch vụ nhận lệnh & phản hồi trạng thái trên Android' },
+      ],
+      screens: ['Kết nối Thiết bị & Trạng thái', 'Bảng Điều khiển & Phím tắt', 'Truyền File & Nhật ký Lệnh'],
+    };
+  }
+  if (domain === 'ai_assistant') {
+    return {
+      problemSummary: `Xây dựng Trợ lý AI & Tự động hóa "${name}" (${platText}) bám sát yêu cầu: ${description || name}.`,
+      programmingDirection: [
+        'Thiết kế Prompt/Intent Router tách biệt giữa hội thoại tự nhiên và thực thi tác vụ có cấu trúc.',
+        'Hỗ trợ ngữ cảnh đa lượt, phản hồi nhanh (streaming/voice) và lưu lịch sử phiên làm việc.',
+        'Cung cấp cấu hình API Key / mô hình AI, nhật ký thực thi và nút chạy lại tác vụ 1 chạm.',
+      ],
+      modules: [
+        { name: 'AI Orchestrator', owner: 'AGENT-ARC-04 Huy Hoàng', detail: 'Điều phối prompt, ngữ cảnh và gọi công cụ' },
+        { name: 'Assistant Chat & Voice UI', owner: 'AGENT-UX-03 Quốc Anh', detail: 'Khung chat/giọng nói & thẻ kết quả trực quan' },
+        { name: 'Session History Store', owner: 'AGENT-BE-12 Linh Trần', detail: 'Lưu hội thoại, cấu hình model & log tác vụ' },
+      ],
+      screens: ['Trợ lý Hội thoại & Tác vụ', 'Quy trình Tự động hóa', 'Cấu hình Model & API'],
+    };
+  }
+  if (domain === 'web_landing') {
+    return {
+      problemSummary: `Xây dựng Website / Giao diện trực tuyến "${name}" (${platText}) theo đúng nội dung: ${description || name}.`,
+      programmingDirection: [
+        'Tổ chức bố cục rõ ràng: Hero đúng chủ đề, khu vực tính năng/sản phẩm cốt lõi, bảng giá/thông tin và CTA.',
+        'Thiết kế responsive chuẩn Desktop & Mobile, hỗ trợ chuyển chủ đề (Sáng/Tối/Kính lỏng) mượt mà.',
+        'Tối ưu tốc độ tải, điều hướng mượt và form liên hệ/tương tác hoạt động ngay.',
+      ],
+      modules: [
+        { name: 'Visual Layout & Theme', owner: 'AGENT-UX-03 Quốc Anh', detail: 'Bố cục Hero, thẻ nội dung & hiệu ứng hiện đại' },
+        { name: 'Interactive Sections', owner: 'AGENT-TL-05 Tuấn Kiệt', detail: 'Bộ lọc, tab, form tương tác & đa thiết bị' },
+        { name: 'SEO & Export Bundle', owner: 'AGENT-BE-12 Linh Trần', detail: 'Tối ưu metadata & đóng gói HTML/CSS/JS sạch' },
+      ],
+      screens: ['Trang chủ & Hero đúng chủ đề', 'Khu vực Tính năng / Sản phẩm', 'Liên hệ & Cấu hình Giao diện'],
+    };
+  }
+  if (domain === 'records_crm') {
+    return {
+      problemSummary: `Xây dựng hệ thống Quản lý "${name}" (${platText}) theo sát nghiệp vụ: ${description || name}.`,
+      programmingDirection: [
+        `Chuẩn hóa thực thể dữ liệu cho "${name}" (Mã, Tên/Tiêu đề, Phân nhóm, Trạng thái xử lý, Ghi chú, Ngày cập nhật).`,
+        'Xây dựng bảng/danh sách quản lý kèm tìm kiếm tức thì, lọc theo trạng thái và thao tác Thêm/Sửa/Xóa 1 chạm.',
+        'Tích hợp thẻ thống kê tổng quan theo trạng thái, lưu cục bộ an toàn và xuất báo cáo CSV.',
+      ],
+      modules: [
+        { name: 'Records CRUD & Filter', owner: 'AGENT-BE-12 Linh Trần', detail: 'Lưu trữ hồ sơ, tìm kiếm & lọc theo trạng thái' },
+        { name: 'Management Dashboard UI', owner: 'AGENT-UX-03 Quốc Anh', detail: 'Bảng quản lý, thẻ KPI & form nhập liệu nhanh' },
+        { name: 'Export & Packaging', owner: 'AGENT-TL-05 Tuấn Kiệt', detail: 'Xuất CSV & đóng gói đa nền tảng' },
+      ],
+      screens: [`Danh sách & Quản lý ${name}`, 'Thêm / Cập nhật Hồ sơ', 'Thống kê & Xuất CSV'],
+    };
+  }
+  const customClauses = extractRequirementClauses(name, description);
+  const dynamicScreens =
+    customClauses.length >= 2
+      ? customClauses.slice(0, 4).map((c, i) => `${i + 1}. ${c.slice(0, 48)}`)
+      : [`Không gian chính: ${name}`, 'Quản lý Dữ liệu & Tác vụ', 'Cấu hình & Báo cáo'];
+  const dynamicDirections =
+    customClauses.length > 0
+      ? [
+          `Xây dựng đúng trọng tâm "${name}" với ${customClauses.length} đầu mục từ mô tả: ${customClauses.join(' • ')}.`,
+          'Tổ chức mô hình dữ liệu và luồng thao tác bám sát từng chức năng người dùng nêu, tránh thêm màn hình thừa.',
+          'Hỗ trợ tìm kiếm, lưu cục bộ offline-first và đồng bộ giao diện Desktop + Mobile.',
+        ]
+      : [
+          `Chuẩn hóa mô hình dữ liệu & nghiệp vụ cốt lõi cho "${name}".`,
+          'Xây dựng giao diện trực quan gồm thao tác chính, tìm kiếm tức thì, thêm/sửa/xóa và xuất dữ liệu.',
+          'Đảm bảo lưu trữ cục bộ an toàn và chạy mượt trên các nền tảng đã chọn.',
+        ];
   return {
-    problemSummary: `Phân tích & xây dựng hệ thống "${name}" đáp ứng yêu cầu: ${description || name} (${platText}).`,
-    programmingDirection: [
-      'Chuẩn hóa mô hình dữ liệu nghiệp vụ cốt lõi (Entity + Trạng thái + Ghi chú) theo kiến trúc Clean Architecture.',
-      'Xây dựng giao diện dashboard trực quan gồm thanh KPI tổng quan, tìm kiếm tức thì, thêm/sửa/xóa và xuất báo cáo CSV.',
-      'Đảm bảo đồng bộ cấu trúc dữ liệu nhất quán giữa các nền tảng đã chọn và lưu trữ cục bộ an toàn.',
-    ],
+    problemSummary: `Phân tích & xây dựng "${name}" (${platText}) bám sát yêu cầu: ${description || name}.`,
+    programmingDirection: dynamicDirections,
     modules: [
-      { name: 'Domain Core & Storage', owner: 'AGENT-BE-12 Linh Trần', detail: 'Quản lý dữ liệu cục bộ JSON/SharedPreferences & xuất CSV' },
-      { name: 'Cross-Platform UI', owner: 'AGENT-UX-03 Quốc Anh', detail: 'Giao diện chính, bộ lọc và thẻ trạng thái trực quan' },
+      { name: 'Core Domain & Storage', owner: 'AGENT-BE-12 Linh Trần', detail: `Xử lý nghiệp vụ "${name}" & lưu dữ liệu cục bộ` },
+      { name: 'Interactive UI', owner: 'AGENT-UX-03 Quốc Anh', detail: 'Giao diện chính, bộ lọc và thẻ trạng thái trực quan' },
       { name: 'Platform Builders', owner: 'AGENT-TL-05 Tuấn Kiệt', detail: 'Đóng gói bản chạy Windows/Android/Web chuẩn phát hành' },
     ],
-    screens: ['Dashboard Tổng quan & KPI', 'Quản lý Nghiệp vụ CRUD', 'Quy trình & Cấu hình Hệ thống'],
+    screens: dynamicScreens,
   };
 }
 
@@ -452,6 +674,12 @@ function parseRevisionFeedback(feedback, previousBlueprint, platforms) {
     theme: prevUi.theme || 'dark',
     accentColor: prevUi.accentColor || '#38bdf8',
     layoutMode: prevUi.layoutMode || 'standard',
+    glassStyle: prevUi.glassStyle || 'none',
+    hideHeader: Boolean(prevUi.hideHeader),
+    hideTitle: Boolean(prevUi.hideTitle),
+    hideSubtitle: Boolean(prevUi.hideSubtitle),
+    customTitle: prevUi.customTitle || '',
+    customSubtitle: prevUi.customSubtitle || '',
     radius: prevUi.radius || 'soft',
     keySize: Number(prevUi.keySize) || 18,
     appIcon: prevUi.appIcon || '',
@@ -466,6 +694,15 @@ function parseRevisionFeedback(feedback, previousBlueprint, platforms) {
     changesApplied.push(msg);
     agentSet.add(UX_AGENT);
   };
+
+  if (hasAny(hay, ['tat kinh long', 'bo kinh long', 'giao dien phang', 'flat'])) {
+    nextUi.glassStyle = 'none';
+    ux('Tắt hiệu ứng Kính Lỏng, chuyển về giao diện phẳng tiêu chuẩn');
+  } else if (hasAny(hay, ['kinh long', 'liquid glass', 'glassmorphism', 'hieu ung kinh', 'trong suot', 'frosted'])) {
+    nextUi.glassStyle = 'liquid';
+    if (nextUi.radius === 'square') nextUi.radius = 'soft';
+    ux('Áp dụng phong cách Kính Lỏng (Liquid Glass: nền mờ đa tầng, viền sáng specular & độ tương phản cao)');
+  }
 
   if (hasAny(hayTheme, ['sang', 'trang', 'light', 'white', 'nen sang', 'che do sang', 'giao dien sang'])) {
     nextUi.theme = 'light';
@@ -552,16 +789,36 @@ function parseRevisionFeedback(feedback, previousBlueprint, platforms) {
     agentSet.add('AGENT-BE-12 Linh Trần (Backend/Core)');
   }
 
+  if (hasAny(hay, ['hien tieu de', 'hien header', 'hien dong chu', 'bat tieu de'])) {
+    nextUi.hideHeader = false;
+    nextUi.hideTitle = false;
+    nextUi.hideSubtitle = false;
+    ux('Hiển thị lại phần tiêu đề đầu trang');
+  } else if (
+    hasAny(hay, ['bo', 'an', 'xoa', 'hide', 'remove']) &&
+    hasAny(hay, ['dong chu', 'tieu de', 'header', 'thiet ke', 'quoc anh', 'phu de', 'ten app', 'chip', 'nut thua'])
+  ) {
+    const wantsSub = hasAny(hay, ['thiet ke', 'quoc anh', 'phu de', 'android', 'windows', 'dong duoi']);
+    const wantsTitle = hasAny(hay, ['tieu de', 'ten app', 'header', 'smartcalc']) || !wantsSub;
+    if (hasAny(hay, ['header', 'ca hai', 'tat ca']) || (wantsSub && wantsTitle)) {
+      nextUi.hideHeader = true;
+      ux('Đã ẩn dòng chữ tiêu đề & thiết kế ở đầu ứng dụng');
+    } else if (wantsSub) {
+      nextUi.hideSubtitle = true;
+      ux('Đã ẩn dòng phụ đề Thiết kế / Nền tảng');
+    } else if (wantsTitle) {
+      nextUi.hideTitle = true;
+      ux('Đã ẩn tiêu đề tên ứng dụng');
+    }
+    // Also clean any stale raw-prompt chips/buttons if present
+    nextUi.extraControls = nextUi.extraControls.filter((c) => c.action !== 'custom_note');
+    nextUi.extraFeatures = [];
+  }
+
   if (raw && changesApplied.length === 0) {
-    // Free-form request that matches no known design/feature pattern: keep it visible and traceable.
+    // Do NOT inject raw command text as fake chips/buttons on the app UI.
     const note = raw.length > 160 ? `${raw.slice(0, 157)}…` : raw;
-    if (!nextUi.extraFeatures.includes(note)) nextUi.extraFeatures.push(note);
-    changesApplied.push(`Ghi nhận yêu cầu tùy biến: "${note}"`);
-    nextUi.extraControls.push({
-      id: `custom-${Date.now().toString(36)}`,
-      label: `✨ ${note.slice(0, 42)}`,
-      action: 'custom_note',
-    });
+    changesApplied.push(`Đã ghi nhận chỉ thị (${note}) — không tự chèn chữ thừa lên giao diện.`);
     agentSet.add('AGENT-ARC-04 Huy Hoàng (Kiến trúc)');
   }
 
@@ -588,6 +845,7 @@ export async function analyzeRequirementSpec({
   revisionNote = '',
   previousBlueprint = null,
   geminiApiKey = '',
+  providerConfig = null,
 } = {}) {
   const cleanName = String(name || 'MRT Smart App').trim();
   const cleanDesc = String(description || cleanName).trim();
@@ -597,11 +855,14 @@ export async function analyzeRequirementSpec({
   const nowIso = new Date().toISOString();
 
   let aiEnriched = null;
-  const key = String(geminiApiKey || process.env.GEMINI_API_KEY || '').trim();
+  let aiQuotaEvent = null;
+  const prov = String(providerConfig?.provider || 'gemini').toLowerCase();
+  const provModel = String(providerConfig?.model || '').trim();
+  const key = String(providerConfig?.apiKey || geminiApiKey || process.env.GEMINI_API_KEY || '').trim();
   if (key) {
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 8000);
+      const timer = setTimeout(() => controller.abort(), 9000);
       const prompt = [
         `Bạn là AI Kiến trúc sư phần mềm của MRT SOFT HUB. Hãy phân tích yêu cầu và đưa hướng lập trình tiếng Việt ngắn gọn, cụ thể.`,
         `Tên phần mềm: ${cleanName}`,
@@ -614,23 +875,100 @@ export async function analyzeRequirementSpec({
       ]
         .filter(Boolean)
         .join('\n');
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`,
-        {
+
+      if (prov === 'openai' || prov === 'openrouter' || prov === 'deepseek') {
+        const defaultBase =
+          prov === 'openai'
+            ? 'https://api.openai.com/v1'
+            : prov === 'deepseek'
+              ? 'https://api.deepseek.com/v1'
+              : 'https://openrouter.ai/api/v1';
+        const base = String(providerConfig?.baseUrl || defaultBase).replace(/\/+$/, '');
+        const res = await fetch(`${base}/chat/completions`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
           signal: controller.signal,
           body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { responseMimeType: 'application/json', temperature: 0.25 },
+            model: provModel || (prov === 'openai' ? 'gpt-5-mini' : 'deepseek-v4.1-flash'),
+            messages: [{ role: 'user', content: prompt }],
+            temperature: 0.25,
           }),
+        });
+        clearTimeout(timer);
+        if (res.ok) {
+          const data = await res.json();
+          const text = data?.choices?.[0]?.message?.content || '';
+          const jsonMatch = text.match(/\{[\s\S]*\}/);
+          if (jsonMatch) aiEnriched = JSON.parse(jsonMatch[0]);
         }
-      );
-      clearTimeout(timer);
-      if (res.ok) {
-        const data = await res.json();
-        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-        aiEnriched = JSON.parse(text);
+      } else if (prov === 'anthropic') {
+        const res = await fetch('https://api.anthropic.com/v1/messages', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-api-key': key,
+            'anthropic-version': '2023-06-01',
+          },
+          signal: controller.signal,
+          body: JSON.stringify({
+            model: provModel || 'claude-sonnet-4-5-20250929',
+            max_tokens: 1024,
+            messages: [{ role: 'user', content: prompt }],
+          }),
+        });
+        clearTimeout(timer);
+        if (res.ok) {
+          const data = await res.json();
+          const text = (data?.content || []).map((c) => c.text || '').join('');
+          const jsonMatch = text.match(/\{[\s\S]*\}/);
+          if (jsonMatch) aiEnriched = JSON.parse(jsonMatch[0]);
+        }
+      } else {
+        const mdl = provModel || 'gemini-2.5-flash';
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(mdl)}:generateContent?key=${encodeURIComponent(key)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: controller.signal,
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: { responseMimeType: 'application/json', temperature: 0.25 },
+            }),
+          }
+        );
+        clearTimeout(timer);
+        if (res.ok) {
+          const data = await res.json();
+          const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          aiEnriched = JSON.parse(text);
+        } else if (res.status === 429) {
+          const fallbacks = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'].filter((x) => x !== mdl);
+          let switchedTo = 'offline-blueprint';
+          for (const fb of fallbacks) {
+            const fbRes = await fetch(
+              `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(fb)}:generateContent?key=${encodeURIComponent(key)}`,
+              {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  contents: [{ parts: [{ text: prompt }] }],
+                  generationConfig: { responseMimeType: 'application/json', temperature: 0.25 },
+                }),
+              }
+            ).catch(() => null);
+            if (fbRes?.ok) {
+              const fbData = await fbRes.json().catch(() => ({}));
+              const fbText = fbData?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+              try {
+                aiEnriched = JSON.parse(fbText);
+                switchedTo = fb;
+                break;
+              } catch { /* ignore */ }
+            }
+          }
+          aiQuotaEvent = { switchedFrom: mdl, switchedTo, reason: 'Hết hạn mức (429)' };
+        }
       }
     } catch {
       aiEnriched = null;
@@ -690,8 +1028,18 @@ export async function analyzeRequirementSpec({
         (m.id === 'history' && /lich su/.test(f))
       );
     });
-    return { id: m.id, label: m.label, screen: scr || 'Tích hợp trong màn hình chính' };
+    return { id: m.id, label: m.label, screen: scr || baseScreens[0] || 'Tích hợp trong màn hình chính' };
   });
+  if (requirementTrace.length === 0) {
+    const clauses = extractRequirementClauses(cleanName, cleanDesc);
+    clauses.forEach((clause, idx) => {
+      requirementTrace.push({
+        id: `clause-${idx + 1}`,
+        label: clause,
+        screen: baseScreens[idx % Math.max(1, baseScreens.length)] || 'Màn hình chính',
+      });
+    });
+  }
 
   let uiSpec = previousBlueprint?.uiSpec
     ? {
@@ -766,6 +1114,7 @@ export async function analyzeRequirementSpec({
 
   return {
     analyzedAt: nowIso,
+    aiQuotaEvent,
     analystAgent: {
       code: 'AGENT-BA-02',
       name: 'Minh Thư',

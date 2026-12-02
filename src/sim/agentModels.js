@@ -823,6 +823,9 @@ export function updateAgentAssignment(stationIndex, patch = {}) {
 export function resetAllAgentAssignments() {
   overrides = {};
   saveOverrides();
+  if (typeof localStorage !== 'undefined') {
+    try { localStorage.removeItem('mrt_agent_voices'); } catch { /* ignore */ }
+  }
   notifyListeners(-1);
 }
 

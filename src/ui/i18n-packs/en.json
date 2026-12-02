@@ -223,7 +223,45 @@
   "#btn-settings span": "⚙ Customize",
   "#btn-ops-board span": "📺 Ops Board",
   "#btn-zoom-screen span": "🔍 HD Zoom",
-  "#btn-reset span": "Reset"
+  "#btn-reset span": "Reset",
+  ".welcome-head span": "🌐 MRT SOFT HUB • ACCOUNT & AI QUOTA",
+  ".fs-badge": "⚙ REAL FACTORY • AI PIPELINE",
+  "[data-fs-tab=\"analysis\"]": "🧠 Analysis & Plan",
+  "[data-fs-tab=\"timeline\"]": "⏱ Handoff Timeline",
+  "[data-fs-tab=\"agents\"]": "🤖 AI Agents & Prompt",
+  "[data-fs-tab=\"coderoom\"]": "🏛 Code Room (Leader)",
+  "#btn-fs-view-preview": "👁 Complete UI",
+  "#btn-fs-view-code": "</> Real Source Code",
+  "#btn-fs-view-design": "🎨 Design Demo",
+  "#btn-fs-studio-page": "🪟 Send Demo to Full Studio",
+  "#btn-fs-both": "⇄ Side-by-Side",
+  "#btn-fs-mobile": "📱 Mobile",
+  "#btn-fs-desktop": "🖥 Desktop",
+  "#btn-fs-revise": "🛠 Revise — Ask AI Agents",
+  "#btn-fs-focus-coderoom": "👁 View 3D Code Room",
+  "#btn-fs-copy-prompt": "📋 Copy Prompt",
+  "#btn-fs-open-studio-gate": "🪟 Edit in Full Studio",
+  "#btn-fs-antigravity": "🚀 Continue on Antigravity",
+  "#btn-fs-approve": "✓ Approve → Build & Send to Code Room",
+  ".fs-chip-label": "Quick AI Agent Feedback:",
+  "#ds-send": "Send ▶",
+  "#ds-sync": "🔨 Sync to Source & Rebuild",
+  "#fs-project-title": "Real Factory Project",
+  "#fs-status-pill": "READY",
+  ".fs-dev-app-title": "Windows • App",
+  "#ds-state": "Ready for design directives",
+  "#ds-bar-title": "Windows • Live Mockup",
+  "#fs-footer-status": "Review the UI, then approve to build or request AI revisions.",
+  "#fs-code-viewer": "// No source code yet.",
+  "#ds-chips button:nth-child(1)": "🟣 Purple + Round",
+  "#ds-chips button:nth-child(2)": "☀ Light + Large Text",
+  "#ds-chips button:nth-child(3)": "🟢 Green + Compact",
+  "#ds-chips button:nth-child(4)": "🌙 Dark + Pink + Square",
+  "#ds-chips button:nth-child(5)": "↺ Default",
+  ".fs-rev-chips-row button:nth-child(2)": "☀ Light Theme",
+  ".fs-rev-chips-row button:nth-child(3)": "📞 Add Quick Call",
+  ".fs-rev-chips-row button:nth-child(4)": "📊 Add Stats & History",
+  ".fs-rev-chips-row button:nth-child(5)": "📱 Compact Mobile UI"
  },
  "placeholder": {
   "#input-proj-name": "e.g., SmartPOS Omnichannel",
@@ -248,7 +286,9 @@
   "#voice-gemini-key": "Paste Gemini API Key (stored locally in browser only)...",
   "#voice-remote-url": "CIT Voice Clone URL (blank = auto-detect 127.0.0.1:8002, or Tunnel https://...)",
   "#voice-test-input": "Enter text for Leader MRT to speak...",
-  "#rep-cfg-title": "e.g., PROJECT PROGRESS REPORT — MRT SOFT HUB"
+  "#rep-cfg-title": "e.g., PROJECT PROGRESS REPORT — MRT SOFT HUB",
+  "#ds-input": "Message Quoc Anh to edit UI live — e.g., orange accent, rounded corners, larger text",
+  "#fs-revision-input": "Need changes? Enter feedback for AI Agents to revise UI & code..."
  },
  "label": {
   "#col-wall": "Wall Color",
@@ -360,5 +400,24 @@
    "short": "6. Ops & SLA",
    "full": "6. Operations & Warranty"
   }
- ]
+ ],
+ "tr": {
+  "AI Analysis & Plan": "AI Analysis & Plan",
+  "UI Design Demo Screen": "UI Design Demo Screen",
+  "Full Studio (Edit & Apply)": "Full Studio (Edit & Apply)",
+  "Compile & Source (Code Phase)": "Compile & Source (Code Phase)",
+  "Code Room & Antigravity": "Code Room & Antigravity",
+  "Waiting for AI Agents to analyze requirements...": "Waiting for AI Agents to analyze requirements...",
+  "📥 Submitted Requirements": "📥 Submitted Requirements",
+  "🧠 AI Analysts": "🧠 AI Analysts",
+  "📐 Implementation Plan": "📐 Implementation Plan",
+  "🧩 AI Module Assignments": "🧩 AI Module Assignments",
+  "🔊 Speak Report": "🔊 Speak Report",
+  "No handoff milestones yet.": "No handoff milestones yet.",
+  "⚡ Available Model Energy Bar:": "⚡ Available Model Energy Bar:",
+  "🔄 Check Key": "🔄 Check Key",
+  "Usable now:": "Usable now:",
+  "Usable": "Usable",
+  "Exhausted": "Exhausted"
+ }
 }

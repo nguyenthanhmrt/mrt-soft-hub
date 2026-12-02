@@ -58,6 +58,34 @@ const APP_CSS = `
   --bg:#eef2f7; --card:#ffffff; --sub:#e8edf4; --text:#0f172a; --line:rgba(15,23,42,.1);
   --shadow:rgba(51,65,85,.14); --shadow-strong:rgba(51,65,85,.28);
 }
+:root[data-glass="liquid"]{
+  --bg:#081226; --card:rgba(255,255,255,.09); --sub:rgba(255,255,255,.13); --text:#f8fafc; --line:rgba(255,255,255,.22);
+}
+:root[data-glass="liquid"] body{
+  background:
+    radial-gradient(620px 360px at 14% 8%, color-mix(in srgb,var(--accent) 28%,transparent), transparent 65%),
+    radial-gradient(520px 340px at 88% 82%, rgba(139,92,246,.24), transparent 65%),
+    linear-gradient(155deg,#071022 0%,#0d1b36 52%,#091428 100%);
+  background-attachment:fixed;
+}
+:root[data-glass="liquid"][data-theme="light"]{
+  --bg:#e6eef9; --card:rgba(255,255,255,.58); --sub:rgba(255,255,255,.68); --text:#0f172a; --line:rgba(255,255,255,.78);
+}
+:root[data-glass="liquid"][data-theme="light"] body{
+  background:
+    radial-gradient(620px 360px at 14% 8%, color-mix(in srgb,var(--accent) 24%,transparent), transparent 65%),
+    radial-gradient(520px 340px at 88% 82%, rgba(56,189,248,.22), transparent 65%),
+    linear-gradient(155deg,#e2ecf8 0%,#f2f6fc 55%,#e5eefb 100%);
+}
+:root[data-glass="liquid"] .card,
+:root[data-glass="liquid"] .kpi,
+:root[data-glass="liquid"] .item,
+:root[data-glass="liquid"] .chip,
+:root[data-glass="liquid"] .u039-tabs{
+  backdrop-filter:blur(20px) saturate(165%);
+  -webkit-backdrop-filter:blur(20px) saturate(165%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 16px 34px -18px rgba(2,6,23,.55);
+}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
 body{font-family:'Segoe UI',system-ui,-apple-system,Roboto,sans-serif;font-size:var(--fs-m);font-weight:500;
@@ -595,39 +623,159 @@ function calcAppJs(rf) {
 `;
 }
 
-function genericBody(spec) {
-  const items = (spec.presetItems || []).slice(0, 4).map((t, i) => ({ t, done: i === 0 }));
+const DOMAIN_PREVIEW_META = {
+  finance_expense: {
+    tab1: { icon: '💰', label: 'Thu / Chi' },
+    tab2: { icon: '📊', label: 'Ngân sách' },
+    kpis: [
+      { label: 'Tổng thu', val: '18.5M' },
+      { label: 'Tổng chi', val: '7.2M' },
+      { label: 'Số dư', val: '11.3M' },
+    ],
+    secTitle: 'Sổ giao dịch thu chi',
+    placeholder: 'VD: Chi ăn trưa 65.000đ hoặc Thu lương...',
+    btnLabel: '+ Ghi sổ',
+  },
+  booking_schedule: {
+    tab1: { icon: '📅', label: 'Lịch hẹn' },
+    tab2: { icon: '👥', label: 'Khách hàng' },
+    kpis: [
+      { label: 'Hôm nay', val: '8 lịch' },
+      { label: 'Đã xác nhận', val: '6' },
+      { label: 'Còn trống', val: '4 slot' },
+    ],
+    secTitle: 'Danh sách lịch hẹn',
+    placeholder: 'VD: 14:30 - Anh Minh (Tư vấn)...',
+    btnLabel: '+ Đặt lịch',
+  },
+  device_bridge: {
+    tab1: { icon: '🔗', label: 'Kết nối' },
+    tab2: { icon: '⌨', label: 'Điều khiển' },
+    kpis: [
+      { label: 'Thiết bị', val: 'Online' },
+      { label: 'Độ trễ', val: '12 ms' },
+      { label: 'Kênh', val: 'LAN/ADB' },
+    ],
+    secTitle: 'Hàng đợi lệnh & Phím tắt PC ↔ Mobile',
+    placeholder: 'VD: Gửi Ctrl+V hoặc mở ứng dụng...',
+    btnLabel: '▶ Gửi lệnh',
+  },
+  ai_assistant: {
+    tab1: { icon: '🤖', label: 'Trợ lý AI' },
+    tab2: { icon: '⚡', label: 'Tác vụ' },
+    kpis: [
+      { label: 'Trạng thái', val: 'Sẵn sàng' },
+      { label: 'Tác vụ', val: 'Đa bước' },
+      { label: 'Phản hồi', val: '< 1s' },
+    ],
+    secTitle: 'Phiên hội thoại & Tác vụ AI',
+    placeholder: 'Nhập lệnh hoặc câu hỏi cho AI...',
+    btnLabel: '✨ Chạy AI',
+  },
+  web_landing: {
+    tab1: { icon: '🌐', label: 'Trang chủ' },
+    tab2: { icon: '✨', label: 'Tính năng' },
+    kpis: [
+      { label: 'Bố cục', val: 'Responsive' },
+      { label: 'Tốc độ', val: '99/100' },
+      { label: 'Giao diện', val: 'Hiện đại' },
+    ],
+    secTitle: 'Các khối nội dung & Thành phần trang',
+    placeholder: 'Thêm section hoặc CTA mới...',
+    btnLabel: '+ Thêm khối',
+  },
+  pos_sales: {
+    tab1: { icon: '🛒', label: 'Thu ngân' },
+    tab2: { icon: '📦', label: 'Kho hàng' },
+    kpis: [
+      { label: 'Đơn hôm nay', val: '24' },
+      { label: 'Doanh thu', val: '4.8M' },
+      { label: 'Tồn kho', val: 'Ổn định' },
+    ],
+    secTitle: 'Đơn hàng & Sản phẩm bán chạy',
+    placeholder: 'Thêm sản phẩm hoặc mã đơn...',
+    btnLabel: '+ Tạo đơn',
+  },
+};
+
+function genericBody(spec, sky) {
+  const meta = DOMAIN_PREVIEW_META[spec.domain] || {
+    tab1: { icon: '🏠', label: 'Chính' },
+    tab2: { icon: '📋', label: 'Nghiệp vụ' },
+    kpis: [
+      { label: 'Màn hình', val: String((spec.screens || []).length || 3) },
+      { label: 'Tính năng', val: String((spec.bullets || []).length || 3) },
+      { label: 'Phiên bản', val: `v${spec.revisionNumber || 1}` },
+    ],
+    secTitle: `Nghiệp vụ: ${spec.name || 'Ứng dụng'}`,
+    placeholder: 'Thêm mục hoặc tác vụ mới...',
+    btnLabel: '+ Thêm',
+  };
+  const items = (spec.presetItems || spec.screens || []).slice(0, 5).map((t, i) => ({ t, done: i === 0 }));
+  const screensHtml = (spec.screens || []).map((s, i) => `<div class="item"><b>${i + 1}. ${esc(s)}</b><span class="badge">Sẵn sàng</span></div>`).join('');
   return {
+    tabs: [
+      { id: 'main', icon: meta.tab1.icon, label: meta.tab1.label },
+      { id: 'manage', icon: meta.tab2.icon, label: meta.tab2.label },
+      { id: 'custom', icon: '🎨', label: 'Giao diện' },
+    ],
     html: `
-  <section class="pane" data-pane="main" aria-label="Chức năng chính">
+  <section class="pane" data-pane="main" aria-label="${esc(meta.tab1.label)}">
     <div class="kpis">
-      <div class="kpi"><span>Màn hình</span><b>${(spec.screens || []).length || 3}</b></div>
-      <div class="kpi"><span>Tính năng</span><b>${(spec.bullets || []).length}</b></div>
-      <div class="kpi"><span>Phiên bản</span><b>v${spec.revisionNumber || 1}</b></div>
+      ${meta.kpis.map((k) => `<div class="kpi"><span>${esc(k.label)}</span><b>${esc(k.val)}</b></div>`).join('')}
     </div>
     <div class="card">
-      <p class="sec">Danh sách nghiệp vụ</p>
+      <p class="sec">${esc(meta.secTitle)}</p>
       <form id="ws-form" class="row" style="margin-bottom:12px">
-        <input class="field" id="ws-input" type="text" placeholder="Thêm mục nghiệp vụ mới..." aria-label="Mục mới" required />
-        <button class="btn primary" type="submit">+ Thêm</button>
+        <input class="field" id="ws-input" type="text" placeholder="${esc(meta.placeholder)}" aria-label="Mục mới" required />
+        <button class="btn primary" type="submit">${esc(meta.btnLabel)}</button>
       </form>
+      <input class="field" id="ws-search" type="search" placeholder="Tìm nhanh..." aria-label="Tìm nhanh" style="margin-bottom:12px" />
       <div id="ws-list"></div>
     </div>
-  </section>`,
+  </section>
+  <section class="pane" data-pane="manage" aria-label="${esc(meta.tab2.label)}">
+    <div class="card">
+      <p class="sec">Màn hình &amp; Chức năng theo phân tích</p>
+      ${screensHtml || '<div class="empty">Chưa có danh sách màn hình</div>'}
+    </div>
+  </section>
+  ${paneCustom(sky)}`,
     js: String.raw`
 (function () {
   var items = ${JSON.stringify(items)};
   var list = document.getElementById('ws-list');
+  var search = document.getElementById('ws-search');
   function render() {
-    list.innerHTML = items.length ? items.map(function (it, i) {
-      return '<div class="item"><div class="grow"><b>' + (it.done ? '✅ ' : '◻ ') + it.t + '</b></div><button class="btn soft" data-i="' + i + '">' + (it.done ? 'Mở lại' : 'Xong') + '</button></div>';
-    }).join('') : '<div class="empty"><div class="ico">📋</div><b>Chưa có mục nào</b>Thêm mục đầu tiên ở ô phía trên.</div>';
+    var q = (search && search.value || '').toLowerCase();
+    var filtered = items.map(function (it, i) { return { it: it, i: i }; }).filter(function (x) { return !q || String(x.it.t).toLowerCase().indexOf(q) >= 0; });
+    list.innerHTML = filtered.length ? filtered.map(function (x) {
+      return '<div class="item"><div class="grow"><b>' + (x.it.done ? '✅ ' : '◻ ') + x.it.t + '</b></div><button class="btn soft" data-i="' + x.i + '">' + (x.it.done ? 'Mở lại' : 'Xong') + '</button></div>';
+    }).join('') : '<div class="empty"><div class="ico">📋</div><b>Không có mục phù hợp</b>Thêm mục đầu tiên ở ô phía trên.</div>';
     list.querySelectorAll('[data-i]').forEach(function (b) { b.addEventListener('click', function () { var it = items[b.dataset.i]; it.done = !it.done; render(); if (it.done && window.mrtToast) window.mrtToast('Hoàn tất: ' + it.t); }); });
   }
+  if (search) search.addEventListener('input', render);
   document.getElementById('ws-form').addEventListener('submit', function (e) {
     e.preventDefault(); var v = document.getElementById('ws-input').value.trim(); if (!v) return;
-    items.unshift({ t: v, done: false }); document.getElementById('ws-input').value = ''; render(); if (window.mrtToast) window.mrtToast('Đã thêm mục mới');
+    items.unshift({ t: v, done: false }); document.getElementById('ws-input').value = ''; render(); if (window.mrtToast) window.mrtToast('Đã thêm: ' + v);
   });
+  var root = document.documentElement, DEF = window.__DEFAULTS__ || { theme: 'dark', accent: '#38bdf8' };
+  window.mrtSetTheme = function (t, fromSwitch) {
+    root.dataset.theme = t;
+    var sky = document.getElementById('sky-root');
+    if (sky && !fromSwitch) sky.classList.toggle('is-night', t === 'dark');
+    if (fromSwitch && window.mrtToast) window.mrtToast(t === 'dark' ? 'Đã chuyển chủ đề Tối' : 'Đã chuyển chủ đề Sáng');
+  };
+  document.querySelectorAll('.sw').forEach(function (s) {
+    s.addEventListener('click', function () {
+      root.style.setProperty('--accent', s.dataset.accent);
+      document.querySelectorAll('.sw').forEach(function (x) { x.setAttribute('aria-pressed', String(x === s)); });
+      if (window.mrtToast) window.mrtToast('Đã đổi màu nhấn');
+    });
+  });
+  var rs = document.getElementById('reset-ui');
+  if (rs) rs.addEventListener('click', function () { window.mrtSetTheme(DEF.theme, false); root.style.setProperty('--accent', DEF.accent); });
+  window.mrtSetTheme(DEF.theme, false);
   render();
 })();
 `,
@@ -672,11 +820,12 @@ export function buildUiPreviewHtml(spec, blueprint = null) {
   const theme = (spec.theme || uiSpec.theme) === 'light' ? 'light' : 'dark';
   const accent = spec.accentColor || uiSpec.accentColor || '#38bdf8';
   const layoutMode = spec.layoutMode || uiSpec.layoutMode || 'standard';
+  const glassStyle = uiSpec.glassStyle || spec.glassStyle || 'none';
   const radiusKind = uiSpec.radius || 'soft';
   const rad = radiusKind === 'round' ? { s: 24, l: 32 } : radiusKind === 'square' ? { s: 6, l: 10 } : { s: 16, l: 24 };
   const keySize = Math.max(14, Math.min(26, Number(uiSpec.keySize) || 18));
   const appIcon = /^assets\/icon-[a-z0-9]+\.(png|jpg|webp)$/.test(String(uiSpec.appIcon || '')) ? uiSpec.appIcon : '';
-  const stamp = JSON.stringify({ theme, accent, radiusKind, keySize });
+  const stamp = JSON.stringify({ theme, accent, radiusKind, keySize, glassStyle });
   const rev = Number(blueprint?.revisionNumber || spec.revisionNumber || 1);
   const rf = spec.requirementFlags || {};
   const extraFeatures = spec.extraFeatures?.length ? spec.extraFeatures : uiSpec.extraFeatures || [];
@@ -700,9 +849,14 @@ export function buildUiPreviewHtml(spec, blueprint = null) {
     ];
     panes = [paneCalc(rf), paneDial(rf), rf.contacts ? paneContacts() : '', rf.customizable ? paneCustom(sky) : '', paneHistory()].join('\n');
     appJs = calcAppJs(rf);
+  } else if (spec.domain === 'gps_mock') {
+    const body = gpsBody();
+    tabs = [{ id: 'main', icon: '📍', label: 'Vị trí' }];
+    panes = body.html;
+    appJs = body.js;
   } else {
-    const body = spec.domain === 'gps_mock' ? gpsBody() : genericBody(spec);
-    tabs = [{ id: 'main', icon: '🏠', label: spec.domain === 'gps_mock' ? 'Vị trí' : 'Chính' }];
+    const body = genericBody(spec, sky);
+    tabs = body.tabs;
     panes = body.html;
     appJs = body.js;
   }
@@ -710,15 +864,33 @@ export function buildUiPreviewHtml(spec, blueprint = null) {
   const chips = extraFeatures.length
     ? `<div class="chips">${extraFeatures.map((f) => `<span class="chip">✓ ${esc(f)}</span>`).join('')}</div>`
     : '';
-  const extraBar = extraControls.length
-    ? `<div class="chips">${extraControls
+  const visibleControls = extraControls.filter((c) => c && c.action !== 'custom_note');
+  const extraBar = visibleControls.length
+    ? `<div class="chips">${visibleControls
         .map((c) => `<button type="button" class="btn soft" data-extra-act="${esc(c.action || '')}">${esc(c.label)}</button>`)
         .join('')}</div>`
     : '';
   const compact = layoutMode === 'compact' ? '.app{padding-top:8px}.card{padding:12px}' : '';
+  const hideHeader = Boolean(uiSpec.hideHeader);
+  const hideTitle = Boolean(uiSpec.hideTitle);
+  const hideSubtitle = Boolean(uiSpec.hideSubtitle);
+  const headerTitle = uiSpec.customTitle || spec.name;
+  const headerSub = uiSpec.customSubtitle || `${platLabels} • Thiết kế: Quốc Anh (UX/UI)`;
+  const headerHtml = hideHeader
+    ? ''
+    : `<header class="hdr">
+    <div class="hdr-id">
+      ${appIcon ? `<img class="app-ico" src="${esc(appIcon)}" alt="" />` : ''}
+      <div>
+        ${hideTitle ? '' : `<h1>${esc(headerTitle)}</h1>`}
+        ${hideSubtitle ? '' : `<small>${esc(headerSub)}</small>`}
+      </div>
+    </div>
+    <span class="badge">v${rev}</span>
+  </header>`;
 
   return `<!DOCTYPE html>
-<html lang="vi" data-theme="${theme}" style="--accent:${esc(accent)};--rad:${rad.s}px;--rad-l:${rad.l}px;--key-size:${keySize}px">
+<html lang="vi" data-theme="${theme}" data-glass="${esc(glassStyle)}" style="--accent:${esc(accent)};--rad:${rad.s}px;--rad-l:${rad.l}px;--key-size:${keySize}px">
 <head>
 <meta charset="UTF-8" />
 ${appIcon ? `<base href="/preview/${esc(spec.slug)}/" />` : ''}
@@ -743,16 +915,7 @@ ${compact}
 </head>
 <body>
 <div class="app">
-  <header class="hdr">
-    <div class="hdr-id">
-      ${appIcon ? `<img class="app-ico" src="${esc(appIcon)}" alt="" />` : ''}
-      <div>
-        <h1>${esc(spec.name)}</h1>
-        <small>${esc(platLabels)} • Thiết kế: Quốc Anh (UX/UI)</small>
-      </div>
-    </div>
-    <span class="badge">v${rev}</span>
-  </header>
+  ${headerHtml}
   ${chips}
   ${extraBar}
   <main>

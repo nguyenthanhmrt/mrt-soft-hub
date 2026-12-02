@@ -31,13 +31,56 @@ const TEXT_MAP = {
   '#btn-open-studio': { vi: '+ Nhập Yêu Cầu', en: '+ Project Studio' },
   '#link-agensi-skill': { vi: '⚡ Cài trên Agensi', en: '⚡ Agensi Skill' },
   '.pipe-min-label': { vi: 'Quy trình 6 bước', en: '6-Stage Pipeline' },
+  '.welcome-head span': { vi: '🌐 MRT SOFT HUB • TÀI KHOẢN & HẠN MỨC AI', en: '🌐 MRT SOFT HUB • ACCOUNT & AI QUOTA' },
+  '.fs-badge': { vi: '⚙ XƯỞNG THẬT • QUY TRÌNH AI', en: '⚙ REAL FACTORY • AI PIPELINE' },
+  '[data-fs-tab="analysis"]': { vi: '🧠 Phân tích & Hướng Code', en: '🧠 Analysis & Plan' },
+  '[data-fs-tab="timeline"]': { vi: '⏱ Thời gian Bàn giao', en: '⏱ Handoff Timeline' },
+  '[data-fs-tab="agents"]': { vi: '🤖 AI Agent & Prompt', en: '🤖 AI Agents & Prompt' },
+  '[data-fs-tab="coderoom"]': { vi: '🏛 Phòng Code (Leader)', en: '🏛 Code Room (Leader)' },
+  '#btn-fs-view-preview': { vi: '👁 Giao diện hoàn chỉnh', en: '👁 Complete UI' },
+  '#btn-fs-view-code': { vi: '</> Mã nguồn thật', en: '</> Real Source Code' },
+  '#btn-fs-view-design': { vi: '🎨 Thiết kế Demo', en: '🎨 Design Demo' },
+  '#btn-fs-studio-page': { vi: '🪟 Đưa Demo qua Studio toàn trang', en: '🪟 Send Demo to Full Studio' },
+  '#btn-fs-both': { vi: '⇄ Song song', en: '⇄ Side-by-Side' },
+  '#btn-fs-mobile': { vi: '📱 Mobile', en: '📱 Mobile' },
+  '#btn-fs-desktop': { vi: '🖥 Desktop', en: '🖥 Desktop' },
+  '#btn-fs-revise': { vi: '🛠 Chưa OK — AI Agent sửa lại', en: '🛠 Revise — Ask AI Agents' },
+  '#btn-fs-focus-coderoom': { vi: '👁 Xem Phòng Code 3D', en: '👁 View 3D Code Room' },
+  '#btn-fs-copy-prompt': { vi: '📋 Copy Prompt', en: '📋 Copy Prompt' },
+  '#btn-fs-open-studio-gate': { vi: '🪟 Đưa Demo qua Studio toàn trang', en: '🪟 Edit in Full Studio' },
+  '#btn-fs-antigravity': { vi: '🚀 Tiếp tục Code trên Antigravity', en: '🚀 Continue on Antigravity' },
+  '#btn-fs-approve': { vi: '✓ Đạt yêu cầu → Build & Tổng hợp Phòng Code', en: '✓ Approve → Build & Send to Code Room' },
+  '#btn-break-time span': { vi: '☕ Giải lao', en: '☕ Break' },
+  '#btn-office-tour span': { vi: '🧭 Tham quan', en: '🧭 Tour' },
+  '#btn-ai-guide span': { vi: '🤖 AI Hướng dẫn', en: '🤖 AI Guide' },
+  '#btn-ai-guide-deep': { vi: '✨ AI sâu', en: '✨ Deep AI' },
+  '#ai-guide-ask-form button[type="submit"]': { vi: 'Hỏi', en: 'Ask' },
+  '.fs-chip-label': { vi: 'Góp ý nhanh cho AI Agent:', en: 'Quick AI Agent Feedback:' },
+  '#ds-send': { vi: 'Gửi ▶', en: 'Send ▶' },
+  '#ds-sync': { vi: '🔨 Đồng bộ vào mã nguồn & build lại', en: '🔨 Sync to Source & Rebuild' },
+  '#fs-project-title': { vi: 'Dự án Xưởng Thật', en: 'Real Factory Project' },
+  '#fs-status-pill': { vi: 'SẴN SÀNG', en: 'READY' },
+  '.fs-dev-app-title': { vi: 'Windows • Ứng dụng', en: 'Windows • App' },
+  '#ds-state': { vi: 'Sẵn sàng nhận chỉ thị thiết kế', en: 'Ready for design directives' },
+  '#ds-bar-title': { vi: 'Windows • bản mô phỏng', en: 'Windows • Live Mockup' },
+  '#fs-footer-status': { vi: 'Kiểm tra giao diện khi build rồi chọn duyệt hoặc yêu cầu AI sửa.', en: 'Review the UI, then approve to build or request AI revisions.' },
+  '#fs-code-viewer': { vi: '// Chưa có mã nguồn.', en: '// No source code yet.' },
+  '#ds-chips button:nth-child(1)': { vi: '🟣 Tím + bo tròn', en: '🟣 Purple + Round' },
+  '#ds-chips button:nth-child(2)': { vi: '☀ Sáng + chữ to', en: '☀ Light + Large Text' },
+  '#ds-chips button:nth-child(3)': { vi: '🟢 Xanh lá + gọn', en: '🟢 Green + Compact' },
+  '#ds-chips button:nth-child(4)': { vi: '🌙 Tối + hồng + vuông', en: '🌙 Dark + Pink + Square' },
+  '#ds-chips button:nth-child(5)': { vi: '↺ Mặc định', en: '↺ Default' },
+  '.fs-rev-chips-row button:nth-child(2)': { vi: '☀ Giao diện sáng', en: '☀ Light Theme' },
+  '.fs-rev-chips-row button:nth-child(3)': { vi: '📞 Thêm nút gọi nhanh', en: '📞 Add Quick Call' },
+  '.fs-rev-chips-row button:nth-child(4)': { vi: '📊 Thêm thống kê & lịch sử', en: '📊 Add Stats & History' },
+  '.fs-rev-chips-row button:nth-child(5)': { vi: '📱 Tối ưu Mobile gọn', en: '📱 Compact Mobile UI' },
 
   // Studio Drawer Tabs & Create Tab
   '.tab-btn[data-tab="create"]': { vi: 'Tạo Dự Án', en: 'Create Project' },
   '.tab-btn[data-tab="pipeline"]': { vi: 'Quy trình 6 Bước', en: '6-Stage Flow' },
   '.tab-btn[data-tab="agents"]': { vi: 'Trao đổi AI', en: 'AI Comms' },
   '.tab-btn[data-tab="factory"]': { vi: 'Xưởng Thật', en: 'Real Factory' },
-  '#tab-create > .field-block .field-label': { vi: 'Mẫu dự án nhanh', en: 'Quick Project Presets' },
+  '#tab-create > .field-block .field-label': { vi: 'Mẫu dự án nhanh (10 mẫu)', en: 'Quick Project Presets (10)' },
   '#project-form > .field-block:nth-child(1) .field-label': { vi: 'Tên phần mềm', en: 'Software Name' },
   '#project-form > .field-block:nth-child(2) .field-label': { vi: 'Nền tảng đầu ra', en: 'Target Platforms' },
   '#project-form > .field-block:nth-child(3) .field-label': { vi: 'Mô tả yêu cầu đầu vào', en: 'Requirements & Specs' },
@@ -501,6 +544,18 @@ const PLACEHOLDER_MAP = {
     vi: 'Hãng (VD: OpenAI)',
     en: 'Provider (e.g., OpenAI)',
   },
+  '#ds-input': {
+    vi: 'Nhắn cho Quốc Anh để chỉnh giao diện ngay — VD: đổi màu cam, bo góc tròn, chữ phím to hơn',
+    en: 'Message Quoc Anh to edit UI live — e.g., orange accent, rounded corners, larger text',
+  },
+  '#fs-revision-input': {
+    vi: 'Nếu chưa OK: nhập yêu cầu để các AI Agent chỉnh sửa lại giao diện & code...',
+    en: 'Need changes? Enter feedback for AI Agents to revise UI & code...',
+  },
+  '#ai-guide-ask-input': {
+    vi: 'Hỏi thêm AI về mục này...',
+    en: 'Ask AI about this item...',
+  },
   '#rep-memo-input': {
     vi: 'Nhập ghi chú điều hành hoặc kết luận cuộc họp...',
     en: 'Enter executive notes or briefing conclusions...',
@@ -703,7 +758,9 @@ export function isEnglish() {
 }
 
 export function tr(viText, enText) {
-  return activeLang === 'vi' ? viText : enText;
+  if (activeLang === 'vi') return viText;
+  if (activeLang === 'en') return enText;
+  return activePack?.tr?.[enText] || activePack?.tr?.[viText] || enText;
 }
 
 export function getDeptShortLabel(idx) {

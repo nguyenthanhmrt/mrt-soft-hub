@@ -159,12 +159,37 @@ function drawSpeechBubble(canvas, ctx, tex, bubble) {
   tex.needsUpdate = true;
 }
 
+const CHIBI_HAIR_COLORS = [
+  0x7c2d12, // Nâu đỏ hạt dẻ
+  0xfacc15, // Vàng nắng
+  0x1e293b, // Xanh đen than
+  0xf472b6, // Hồng anh đào
+  0x38bdf8, // Xanh dương băng
+  0x451a03, // Nâu socola
+  0xa855f7, // Tím oải hương
+  0xfb923c, // Cam san hô
+  0xe2e8f0, // Bạch kim bạc
+  0x10b981, // Xanh ngọc
+  0x9f1239, // Đỏ rượu vang
+  0xb45309, // Nâu mật ong
+];
+
+const CHIBI_EYE_COLORS = [
+  0x7f1d1d, // Nâu đỏ
+  0xb45309, // Hổ phách
+  0x1d4ed8, // Xanh lam
+  0x6d28d9, // Tím
+  0x047857, // Xanh ngọc
+  0xbe185d, // Hồng đậm
+];
+
 /**
  * Stylized seated 3D AI Agent employee positioned in local workstation coordinates.
  */
 export function createStylizedEmployee(empSpec, deptColorHex) {
   const group = new THREE.Group();
-  const phase = empSpec.stationIndex * 0.85;
+  const stIdx = empSpec.stationIndex || 0;
+  const phase = stIdx * 0.85;
 
   const skinMat = new THREE.MeshStandardMaterial({
     color: empSpec.skin,
@@ -181,9 +206,11 @@ export function createStylizedEmployee(empSpec, deptColorHex) {
     roughness: 0.78,
     metalness: 0.04,
   });
+  const hairColorHex = CHIBI_HAIR_COLORS[stIdx % CHIBI_HAIR_COLORS.length];
   const hairMat = new THREE.MeshStandardMaterial({
-    color: 0x1a1a1f,
-    roughness: 0.8,
+    color: hairColorHex,
+    roughness: 0.68,
+    metalness: 0.06,
   });
   const badgeMat = new THREE.MeshStandardMaterial({
     color: deptColorHex,
@@ -197,86 +224,308 @@ export function createStylizedEmployee(empSpec, deptColorHex) {
   pelvis.castShadow = true;
   group.add(pelvis);
 
+  const legs = [];
   for (const sx of [-0.085, 0.085]) {
-    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.056, 0.24, 6, 10), pantsMat);
-    thigh.rotation.x = Math.PI / 2;
-    thigh.position.set(sx, 0.53, 0.45);
-    thigh.castShadow = true;
-    group.add(thigh);
+    const hipPivot = new THREE.Group();
+    hipPivot.position.set(sx, 0.53, 0.63);
+    hipPivot.rotation.x = Math.PI / 2; // seated default
 
-    const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.046, 0.29, 6, 10), pantsMat);
-    shin.position.set(sx, 0.27, 0.31);
+    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.056, 0.2, 6, 10), pantsMat);
+    thigh.position.set(0, -0.14, 0);
+    thigh.castShadow = true;
+    hipPivot.add(thigh);
+
+    const kneePivot = new THREE.Group();
+    kneePivot.position.set(0, -0.26, 0);
+    kneePivot.rotation.x = -Math.PI / 2; // seated default
+
+    const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.046, 0.22, 6, 10), pantsMat);
+    shin.position.set(0, -0.13, 0);
     shin.castShadow = true;
-    group.add(shin);
+    kneePivot.add(shin);
 
     const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.055, 0.16), pantsMat);
-    shoe.position.set(sx, 0.03, 0.27);
+    shoe.position.set(0, -0.25, -0.04);
     shoe.castShadow = true;
-    group.add(shoe);
+    kneePivot.add(shoe);
+
+    hipPivot.add(kneePivot);
+    group.add(hipPivot);
+    legs.push({ hipPivot, kneePivot });
   }
 
   const torsoGroup = new THREE.Group();
-  torsoGroup.position.set(0, 0.57, 0.64);
-  torsoGroup.rotation.x = -0.08;
+  torsoGroup.position.set(0, 0.56, 0.64);
+  torsoGroup.rotation.x = -0.06;
 
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.125, 0.4, 12), shirtMat);
-  torso.position.y = 0.2;
-  torso.scale.set(1.12, 1, 0.72);
+  // Compact Chibi torso (pear-shaped cute proportions)
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.155, 0.27, 14), shirtMat);
+  torso.position.y = 0.135;
+  torso.scale.set(1.12, 1, 0.78);
   torso.castShadow = true;
   torsoGroup.add(torso);
 
-  const lanyard = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.06, 0.012), badgeMat);
-  lanyard.position.set(0.055, 0.26, -0.095);
+  const lanyard = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.065, 0.014), badgeMat);
+  lanyard.position.set(0.055, 0.18, -0.105);
   torsoGroup.add(lanyard);
 
+  // Oversized Chibi Head (~1:1 with body) + Big Eyes & Rosy Cheeks
   const headGroup = new THREE.Group();
-  headGroup.position.set(0, 0.44, -0.01);
+  headGroup.position.set(0, 0.27, -0.01);
 
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 0.08, 10), skinMat);
-  neck.position.y = 0.02;
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.05, 0.04, 10), skinMat);
+  neck.position.y = 0.015;
   headGroup.add(neck);
 
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.105, 16, 14), skinMat);
-  head.position.y = 0.115;
-  head.scale.set(0.95, 1.05, 0.98);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.215, 22, 18), skinMat);
+  head.position.y = 0.22;
+  head.scale.set(1.06, 0.96, 1.0);
   head.castShadow = true;
   headGroup.add(head);
 
+  // Chibi Eyes (varied styles & iris colors) + Eyebrows + Catchlights + Blush Cheeks + Varied Mouth
+  const faceStyle = stIdx % 6;
+  const irisColorHex = CHIBI_EYE_COLORS[stIdx % CHIBI_EYE_COLORS.length];
+  const eyeMat = new THREE.MeshStandardMaterial({ color: irisColorHex, roughness: 0.18, metalness: 0.18 });
+  const pupilMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+  const glintMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const browMat = new THREE.MeshBasicMaterial({ color: hairColorHex });
+  const blushMat = new THREE.MeshBasicMaterial({
+    color: faceStyle === 3 ? 0xf43f5e : 0xfb7185,
+    transparent: true,
+    opacity: faceStyle === 3 || faceStyle === 4 ? 0.68 : 0.45,
+  });
+  const eyes = [];
+  const glints = [];
+
+  for (let side = 0; side < 2; side++) {
+    const ex = side === 0 ? -0.072 : 0.072;
+    const sideSign = side === 0 ? -1 : 1;
+
+    // Eyebrows with personality tilt
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.009, 0.01), browMat);
+    const browTilt =
+      faceStyle === 0 || faceStyle === 5
+        ? sideSign * -0.18 // determined / energetic
+        : faceStyle === 3
+          ? sideSign * 0.2 // sweet / cute
+          : faceStyle === 2
+            ? 0 // calm / cool
+            : sideSign * 0.08;
+    brow.rotation.z = browTilt;
+    brow.position.set(ex, 0.258, -0.201);
+    headGroup.add(brow);
+
+    // Wink (faceStyle 1, right eye closed) or Happy squint (faceStyle 3)
+    const isClosedArc = (faceStyle === 1 && side === 1) || faceStyle === 3;
+    if (isClosedArc) {
+      const arcEye = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.0055, 8, 12, Math.PI), pupilMat);
+      arcEye.position.set(ex, 0.212, -0.205);
+      headGroup.add(arcEye);
+    } else {
+      const eyeScaleY = faceStyle === 2 ? 0.82 : faceStyle === 4 ? 1.28 : 1.15;
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 10), eyeMat);
+      eye.scale.set(0.88, eyeScaleY, 0.52);
+      eye.position.set(ex, 0.215, -0.197);
+      eye.userData.baseScaleY = eyeScaleY;
+      headGroup.add(eye);
+      eyes.push(eye);
+
+      // Dark pupil center
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.015, 10, 8), pupilMat);
+      pupil.scale.set(0.9, 1.05, 0.45);
+      pupil.position.set(ex, 0.215, -0.209);
+      headGroup.add(pupil);
+
+      // Upper eyelid for Cool look (faceStyle 2)
+      if (faceStyle === 2) {
+        const lid = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.016, 0.018), skinMat);
+        lid.position.set(ex, 0.236, -0.206);
+        headGroup.add(lid);
+      }
+
+      // Main + secondary anime catchlights
+      const glint = new THREE.Mesh(new THREE.SphereGeometry(0.0095, 8, 8), glintMat);
+      glint.position.set(ex + 0.009, 0.229, -0.213);
+      headGroup.add(glint);
+      glints.push(glint);
+
+      const glint2 = new THREE.Mesh(new THREE.SphereGeometry(0.0048, 6, 6), glintMat);
+      glint2.position.set(ex - 0.009, 0.203, -0.212);
+      headGroup.add(glint2);
+      glints.push(glint2);
+    }
+
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.027, 10, 8), blushMat);
+    cheek.scale.set(1.25, 0.7, 0.35);
+    cheek.position.set(ex * 1.48, 0.175, -0.186);
+    headGroup.add(cheek);
+  }
+
+  // Varied mouth shapes
+  const mouthMat = new THREE.MeshBasicMaterial({ color: faceStyle === 0 || faceStyle === 1 ? 0xe11d48 : 0xbe123c });
+  let mouth;
+  if (faceStyle === 0 || faceStyle === 1) {
+    // Cheerful open smile (D-shape)
+    mouth = new THREE.Mesh(new THREE.CircleGeometry(0.022, 12, Math.PI, Math.PI), mouthMat);
+    mouth.rotation.y = Math.PI;
+    mouth.position.set(0, 0.172, -0.209);
+  } else if (faceStyle === 4) {
+    // Cute 'o' mouth
+    mouth = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.0048, 8, 12), mouthMat);
+    mouth.position.set(0, 0.165, -0.207);
+  } else if (faceStyle === 2) {
+    // Calm slight smirk
+    mouth = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.006, 0.006), mouthMat);
+    mouth.rotation.z = 0.08;
+    mouth.position.set(0, 0.165, -0.207);
+  } else if (faceStyle === 3) {
+    // Cat smile ':3'
+    mouth = new THREE.Group();
+    for (const mx of [-0.011, 0.011]) {
+      const mArc = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.0045, 8, 10, Math.PI), mouthMat);
+      mArc.rotation.z = Math.PI;
+      mArc.position.x = mx;
+      mouth.add(mArc);
+    }
+    mouth.position.set(0, 0.166, -0.206);
+  } else {
+    // Classic happy smile arc
+    mouth = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.0055, 8, 12, Math.PI), mouthMat);
+    mouth.rotation.z = Math.PI;
+    mouth.position.set(0, 0.165, -0.205);
+  }
+  headGroup.add(mouth);
+
+  // Floating 3D Mood / Expression Emoji Sprite above Chibi head
+  const moodCanvas = document.createElement('canvas');
+  moodCanvas.width = 96;
+  moodCanvas.height = 96;
+  const moodCtx = moodCanvas.getContext('2d');
+  const moodTex = new THREE.CanvasTexture(moodCanvas);
+  moodTex.colorSpace = THREE.SRGBColorSpace;
+  const moodSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: moodTex, transparent: true, depthWrite: false }));
+  moodSprite.position.set(0, 0.56, 0);
+  moodSprite.scale.set(0.28, 0.28, 1);
+  moodSprite.visible = false;
+  headGroup.add(moodSprite);
+  let lastMood = '';
+  const setMood = (emoji) => {
+    if (!emoji) { moodSprite.visible = false; return; }
+    moodSprite.visible = true;
+    if (emoji === lastMood) return;
+    lastMood = emoji;
+    moodCtx.clearRect(0, 0, 96, 96);
+    moodCtx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+    moodCtx.beginPath();
+    moodCtx.arc(48, 48, 40, 0, Math.PI * 2);
+    moodCtx.fill();
+    moodCtx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
+    moodCtx.lineWidth = 4;
+    moodCtx.stroke();
+    moodCtx.font = '46px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+    moodCtx.textAlign = 'center';
+    moodCtx.textBaseline = 'middle';
+    moodCtx.fillText(emoji, 48, 51);
+    moodTex.needsUpdate = true;
+  };
+
   const hairCap = new THREE.Mesh(
-    new THREE.SphereGeometry(0.112, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.58),
+    new THREE.SphereGeometry(0.232, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.62),
     hairMat
   );
-  hairCap.position.set(0, 0.126, 0.008);
+  hairCap.position.set(0, 0.238, 0.014);
+  hairCap.scale.set(1.07, 0.98, 1.03);
   hairCap.rotation.x = 0.22;
   headGroup.add(hairCap);
 
-  if (empSpec.hair === 'bob') {
-    const backHair = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.16, 0.1), hairMat);
-    backHair.position.set(0, 0.07, 0.065);
+  // Anime Chibi bangs (front hair strands)
+  const bangCount = stIdx % 2 === 0 ? 5 : 4;
+  for (let b = 0; b < bangCount; b++) {
+    const frac = bangCount === 1 ? 0 : b / (bangCount - 1) - 0.5;
+    const strand = new THREE.Mesh(new THREE.ConeGeometry(0.044, 0.13, 6), hairMat);
+    strand.position.set(frac * 0.26, 0.315 - Math.abs(frac) * 0.03, -0.178 + Math.abs(frac) * 0.04);
+    strand.rotation.x = Math.PI - 0.34;
+    strand.rotation.z = frac * -0.45;
+    strand.scale.set(1.05, 1, 0.45);
+    headGroup.add(strand);
+  }
+
+  // Side locks framing face
+  for (const sx of [-0.195, 0.195]) {
+    const sideLock = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.19, 6), hairMat);
+    sideLock.position.set(sx, 0.185, -0.075);
+    sideLock.rotation.x = Math.PI - 0.12;
+    sideLock.rotation.z = sx < 0 ? 0.12 : -0.12;
+    sideLock.scale.set(0.85, 1, 0.65);
+    headGroup.add(sideLock);
+  }
+
+  const hairVariant = stIdx % 5;
+  if (empSpec.hair === 'bob' || hairVariant === 1) {
+    const backHair = new THREE.Mesh(new THREE.BoxGeometry(0.43, 0.26, 0.17), hairMat);
+    backHair.position.set(0, 0.14, 0.12);
     headGroup.add(backHair);
-  } else if (empSpec.hair === 'bun') {
-    const bun = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 10), hairMat);
-    bun.position.set(0, 0.16, 0.115);
+  }
+  if (empSpec.hair === 'bun' || hairVariant === 2) {
+    const bun = new THREE.Mesh(new THREE.SphereGeometry(0.092, 12, 12), hairMat);
+    bun.position.set(0, 0.34, 0.2);
     headGroup.add(bun);
+  }
+  if (hairVariant === 0) {
+    // Spiky anime crown + ahoge
+    for (let s = -1; s <= 1; s++) {
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.16, 6), hairMat);
+      spike.position.set(s * 0.095, 0.46, 0.02);
+      spike.rotation.z = s * -0.35;
+      spike.rotation.x = -0.18;
+      headGroup.add(spike);
+    }
+  } else if (hairVariant === 3) {
+    // Twin-tails + cute ribbon clips
+    const clipMat = new THREE.MeshStandardMaterial({ color: deptColorHex, roughness: 0.4 });
+    for (const sx of [-0.24, 0.24]) {
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.24, 8), hairMat);
+      tail.position.set(sx, 0.19, 0.08);
+      tail.rotation.z = sx < 0 ? 0.28 : -0.28;
+      tail.rotation.x = Math.PI + 0.12;
+      headGroup.add(tail);
+      const bow = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.025, 0.025), clipMat);
+      bow.position.set(sx * 0.88, 0.29, 0.06);
+      headGroup.add(bow);
+    }
+  } else if (hairVariant === 4) {
+    // Cute single side ribbon / ahoge curl
+    const ahoge = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.012, 6, 10, Math.PI * 1.3), hairMat);
+    ahoge.position.set(0.02, 0.455, 0);
+    ahoge.rotation.z = 0.5;
+    headGroup.add(ahoge);
+    const clip = new THREE.Mesh(
+      new THREE.BoxGeometry(0.048, 0.024, 0.018),
+      new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.35 })
+    );
+    clip.position.set(-0.14, 0.34, -0.13);
+    clip.rotation.z = 0.35;
+    headGroup.add(clip);
   }
 
   if (empSpec.glasses) {
     const glassMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2, metalness: 0.6 });
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.145, 0.028, 0.014), glassMat);
-    frame.position.set(0, 0.118, -0.1);
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.044, 0.018), glassMat);
+    frame.position.set(0, 0.22, -0.212);
     headGroup.add(frame);
   }
 
   if (empSpec.headset) {
     const bandMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.5 });
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.012, 8, 18, Math.PI), bandMat);
-    band.position.set(0, 0.13, 0);
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.235, 0.018, 8, 22, Math.PI), bandMat);
+    band.position.set(0, 0.24, 0);
     headGroup.add(band);
 
-    for (const ex of [-0.112, 0.112]) {
-      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.025, 12), bandMat);
+    for (const ex of [-0.23, 0.23]) {
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.036, 12), bandMat);
       cup.rotation.z = Math.PI / 2;
-      cup.position.set(ex, 0.115, 0);
+      cup.position.set(ex, 0.215, 0);
       headGroup.add(cup);
     }
   }
@@ -285,20 +534,20 @@ export function createStylizedEmployee(empSpec, deptColorHex) {
 
   const buildArm = (sideSign) => {
     const shoulder = new THREE.Group();
-    shoulder.position.set(sideSign * 0.175, 0.36, 0);
+    shoulder.position.set(sideSign * 0.165, 0.235, 0);
 
-    const upperArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.038, 0.2, 6, 8), shirtMat);
-    upperArm.position.set(0, -0.1, -0.06);
+    const upperArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.04, 0.11, 6, 8), shirtMat);
+    upperArm.position.set(0, -0.065, -0.045);
     upperArm.rotation.x = 0.55;
     upperArm.castShadow = true;
     shoulder.add(upperArm);
 
     const forearmPivot = new THREE.Group();
-    forearmPivot.position.set(0, -0.19, -0.13);
+    forearmPivot.position.set(0, -0.125, -0.095);
 
-    const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.032, 0.2, 6, 8), skinMat);
+    const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.036, 0.13, 6, 8), skinMat);
     forearm.rotation.x = Math.PI / 2 - 0.12;
-    forearm.position.set(-sideSign * 0.02, -0.01, -0.12);
+    forearm.position.set(-sideSign * 0.02, -0.01, -0.085);
     forearm.castShadow = true;
     forearmPivot.add(forearm);
 
@@ -309,6 +558,23 @@ export function createStylizedEmployee(empSpec, deptColorHex) {
 
   const leftForearm = buildArm(-1);
   const rightForearm = buildArm(1);
+
+  // Cute Coffee Mug in right hand for break-time sipping
+  const coffeeMug = new THREE.Group();
+  const mugCup = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.036, 0.03, 0.068, 12),
+    new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.35 })
+  );
+  const mugCoffee = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.031, 0.031, 0.01, 12),
+    new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.2 })
+  );
+  mugCoffee.position.y = 0.03;
+  coffeeMug.add(mugCup, mugCoffee);
+  coffeeMug.position.set(-0.02, 0.02, -0.16);
+  coffeeMug.visible = false;
+  rightForearm.add(coffeeMug);
+
   group.add(torsoGroup);
 
   const hitMesh = new THREE.Mesh(
@@ -325,9 +591,17 @@ export function createStylizedEmployee(empSpec, deptColorHex) {
     headGroup,
     leftForearm,
     rightForearm,
+    legs,
     shirtMat,
     pantsMat,
     badgeMat,
+    eyes,
+    glints,
+    mouth,
+    coffeeMug,
+    moodSprite,
+    setMood,
+    relaxKind: ['stretch', 'coffee', 'music', 'happy'][empSpec.stationIndex % 4],
     empSpec,
     phase,
   };
@@ -451,6 +725,118 @@ export function createEmployeeSystem(deptAnchors, employeeRigs, stationWorldPosi
 
   let bubblesEnabled = true;
   let meetingMode = false;
+  let breakMode = false;
+  let breakElapsed = 0;
+
+  const COFFEE_SPOTS = [
+    { x: 0.78, z: 5.75, yaw: Math.PI, emoji: '☕' },
+    { x: 1.28, z: 5.72, yaw: Math.PI, emoji: '☕' },
+    { x: 1.82, z: 5.74, yaw: Math.PI, emoji: '🥤' },
+    { x: 2.35, z: 5.78, yaw: Math.PI, emoji: '☕' },
+    { x: 2.78, z: 5.78, yaw: Math.PI, emoji: '💧' },
+  ];
+  const CHAT_CLUSTERS = [
+    { cx: -2.15, cz: 4.85 },
+    { cx: -0.45, cz: 5.15 },
+    { cx: 1.35, cz: 4.55 },
+    { cx: 3.15, cz: 4.85 },
+  ];
+  const DOOR_SPOTS = [
+    { x: 7.25, z: 1.45, yaw: -Math.PI / 2 },
+    { x: 7.45, z: 2.15, yaw: -Math.PI / 2 },
+    { x: 8.10, z: 1.80, yaw: -Math.PI / 2 },
+  ];
+  const _tmpLocal = new THREE.Vector3();
+  const _tmpSeatWorld = new THREE.Vector3();
+
+  function getSeatWorldPos(rig) {
+    if (rig.seatPivot) {
+      return _tmpSeatWorld.copy(rig.seatPivot.position);
+    }
+    const idx = rig.empSpec.stationIndex;
+    return _tmpSeatWorld.copy(stationWorldPositions[idx] || new THREE.Vector3());
+  }
+
+  function buildPathTo(fromX, fromZ, toX, toZ, isBackRow, toDesk = false) {
+    const pts = [];
+    if (!toDesk) {
+      if (isBackRow && fromZ < 0.8) {
+        const sideX = fromX < 0 ? -6.75 : 6.75;
+        pts.push({ x: fromX, z: fromZ + 0.45 });
+        pts.push({ x: sideX, z: fromZ + 0.45 });
+        pts.push({ x: sideX, z: 3.65 });
+      } else if (fromZ < 3.4) {
+        pts.push({ x: fromX, z: 3.65 });
+      }
+      pts.push({ x: toX, z: toZ });
+    } else {
+      if (fromZ > 3.9 && toZ < 3.4) {
+        const sideX = toX < 0 ? -6.75 : 6.75;
+        pts.push({ x: isBackRow ? sideX : toX, z: 3.65 });
+      }
+      if (isBackRow) {
+        const sideX = toX < 0 ? -6.75 : 6.75;
+        pts.push({ x: sideX, z: toZ + 0.45 });
+        pts.push({ x: toX, z: toZ + 0.45 });
+      }
+      pts.push({ x: toX, z: toZ });
+    }
+    return pts;
+  }
+
+  function initRoam(rig) {
+    if (rig.roam) return rig.roam;
+    const seatPos = getSeatWorldPos(rig);
+    rig.roam = {
+      active: false,
+      state: 'seated', // 'seated' | 'to_bar' | 'at_bar' | 'to_lounge' | 'chatting' | 'to_door' | 'at_door' | 'returning'
+      wx: seatPos.x,
+      wz: seatPos.z,
+      wyaw: rig.seatPivot ? rig.seatPivot.rotation.y : 0,
+      waypoints: [],
+      timer: 0,
+      hasDrink: false,
+      drinkEmoji: '☕',
+      targetYaw: 0,
+      walkCycle: rig.phase,
+    };
+    return rig.roam;
+  }
+
+  function assignBarTrip(rig) {
+    const roam = initRoam(rig);
+    const idx = rig.empSpec.stationIndex;
+    const spot = COFFEE_SPOTS[(idx + Math.floor(breakElapsed)) % COFFEE_SPOTS.length];
+    const isBackRow = roam.wz < 0.5;
+    roam.waypoints = buildPathTo(roam.wx, roam.wz, spot.x, spot.z, isBackRow, false);
+    roam.targetYaw = spot.yaw;
+    roam.drinkEmoji = spot.emoji;
+    roam.state = 'to_bar';
+    roam.active = true;
+  }
+
+  function assignNextBreakActivity(rig) {
+    const roam = initRoam(rig);
+    const idx = rig.empSpec.stationIndex;
+    // Some agents occasionally walk to the glass entry door ("đi ra đi vào"), others gather in lounge clusters
+    const goDoor = (idx % 5 === 0) && Math.sin(breakElapsed * 0.7 + idx) > 0.1;
+    if (goDoor) {
+      const dSpot = DOOR_SPOTS[idx % DOOR_SPOTS.length];
+      roam.waypoints = [{ x: 4.5, z: 3.65 }, { x: dSpot.x, z: dSpot.z }];
+      roam.targetYaw = dSpot.yaw;
+      roam.state = 'to_door';
+    } else {
+      const clusterIdx = (idx + Math.floor(breakElapsed * 0.12)) % CHAT_CLUSTERS.length;
+      const cl = CHAT_CLUSTERS[clusterIdx];
+      const slotAngle = ((idx % 4) / 4) * Math.PI * 2 + 0.35;
+      const r = 0.58 + (idx % 2) * 0.16;
+      const tx = cl.cx + Math.cos(slotAngle) * r;
+      const tz = cl.cz + Math.sin(slotAngle) * r;
+      roam.waypoints = [{ x: tx, z: tz }];
+      roam.targetYaw = Math.atan2(-(cl.cx - tx), -(cl.cz - tz));
+      roam.state = 'to_lounge';
+    }
+  }
 
   function setBubblesVisible(visible) {
     bubblesEnabled = Boolean(visible);
@@ -463,6 +849,41 @@ export function createEmployeeSystem(deptAnchors, employeeRigs, stationWorldPosi
 
   function setMeetingMode(isMeeting) {
     meetingMode = Boolean(isMeeting);
+  }
+
+  function setBreakMode(isBreak) {
+    const next = Boolean(isBreak);
+    if (next === breakMode) return;
+    breakMode = next;
+    if (breakMode) {
+      meetingMode = false;
+      breakElapsed = 0;
+      for (const rig of employeeRigs) {
+        const roam = initRoam(rig);
+        const seatPos = getSeatWorldPos(rig);
+        if (!roam.active) {
+          roam.wx = seatPos.x;
+          roam.wz = seatPos.z;
+          roam.wyaw = rig.seatPivot ? rig.seatPivot.rotation.y : 0;
+        }
+        roam.hasDrink = false;
+        roam.state = 'wait_start';
+        roam.timer = rig.empSpec.stationIndex * 0.14;
+      }
+    } else {
+      for (const rig of employeeRigs) {
+        const roam = initRoam(rig);
+        if (roam.active) {
+          const seatPos = getSeatWorldPos(rig);
+          const isBackRow = seatPos.z < 0.5;
+          roam.waypoints = buildPathTo(roam.wx, roam.wz, seatPos.x, seatPos.z, isBackRow, true);
+          roam.targetYaw = rig.seatPivot ? rig.seatPivot.rotation.y : 0;
+          roam.state = 'returning';
+        } else {
+          roam.state = 'seated';
+        }
+      }
+    }
   }
 
   function setFloorZonesVisible(visible) {
@@ -497,17 +918,175 @@ export function createEmployeeSystem(deptAnchors, employeeRigs, stationWorldPosi
     }
   }
 
-  function update(elapsed, simState, agentState) {
+  function update(elapsed, simState, agentState, delta = 0.016) {
+    const dt = Math.min(0.08, Math.max(0.001, delta || 0.016));
+    if (breakMode) breakElapsed += dt;
     const activeIdx = simState.stageIndex;
     const activeDept = simState.currentDept;
     const speakingStations = new Set((agentState?.activeBubbles || []).map((b) => b.stationIndex));
 
-    // 1. Animate all 18 seated AI Agent employees
+    // 1. Animate all 18 Chibi AI Agent employees (seated work, meeting, micro-break, or break roaming)
     for (const rig of employeeRigs) {
+      const roam = initRoam(rig);
       const isTeamActive = rig.empSpec.deptId === activeDept.id;
       const isSpeaking = speakingStations.has(rig.empSpec.stationIndex);
-      const speedMul = meetingMode ? 0.75 : isTeamActive ? 2.4 : 1.0;
+      const microBreak =
+        !breakMode && !isTeamActive && !isSpeaking && Math.sin(elapsed * 0.28 + rig.phase * 2.1) > 0.65;
+      const isRelaxing = !meetingMode && (breakMode || simState?.paused || microBreak);
+      const speedMul = meetingMode ? 0.75 : isRelaxing ? 0.95 : isTeamActive ? 2.4 : 1.0;
       const t = elapsed * speedMul + rig.phase;
+
+      // Reset roaming immediately if entering meetingMode
+      if (meetingMode && roam.active) {
+        roam.active = false;
+        roam.state = 'seated';
+      }
+
+      // Break-mode roaming state machine (walk to coffee bar, get drink, chat/laugh, walk by door, return)
+      let isWalking = false;
+      if (!meetingMode) {
+        if (breakMode && roam.state === 'wait_start') {
+          roam.timer -= dt;
+          if (roam.timer <= 0) {
+            assignBarTrip(rig);
+          }
+        }
+
+        if (roam.active) {
+          if (roam.waypoints.length > 0) {
+            isWalking = true;
+            const wp = roam.waypoints[0];
+            const dx = wp.x - roam.wx;
+            const dz = wp.z - roam.wz;
+            const dist = Math.hypot(dx, dz);
+            const speed = 1.48;
+            if (dist <= speed * dt + 0.04) {
+              roam.wx = wp.x;
+              roam.wz = wp.z;
+              roam.waypoints.shift();
+              if (roam.waypoints.length === 0) {
+                if (roam.state === 'to_bar') {
+                  roam.state = 'at_bar';
+                  roam.timer = 2.8 + (rig.empSpec.stationIndex % 3) * 0.7;
+                } else if (roam.state === 'to_lounge') {
+                  roam.state = 'chatting';
+                  roam.timer = 6.5 + (rig.empSpec.stationIndex % 4) * 1.4;
+                } else if (roam.state === 'to_door') {
+                  roam.state = 'at_door';
+                  roam.timer = 2.6 + (rig.empSpec.stationIndex % 2) * 1.1;
+                } else if (roam.state === 'returning') {
+                  roam.active = false;
+                  roam.state = 'seated';
+                  roam.hasDrink = false;
+                }
+              }
+            } else {
+              roam.wx += (dx / dist) * speed * dt;
+              roam.wz += (dz / dist) * speed * dt;
+              const desiredYaw = Math.atan2(-dx, -dz);
+              const dYaw = ((desiredYaw - roam.wyaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+              roam.wyaw += dYaw * Math.min(1, dt * 9);
+              roam.walkCycle += dt * 10.5;
+            }
+          } else {
+            // Standing at destination (Coffee Bar, Lounge Chat Cluster, or Glass Door)
+            const dYaw = ((roam.targetYaw - roam.wyaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+            roam.wyaw += dYaw * Math.min(1, dt * 6);
+            roam.timer -= dt;
+            if (roam.state === 'at_bar') {
+              if (roam.timer < 2.0) roam.hasDrink = true;
+              if (roam.timer <= 0) assignNextBreakActivity(rig);
+            } else if (roam.state === 'chatting' || roam.state === 'at_door') {
+              if (roam.timer <= 0) {
+                if (roam.state === 'at_door' || Math.sin(elapsed + rig.phase) > 0.25) {
+                  assignBarTrip(rig);
+                } else {
+                  assignNextBreakActivity(rig);
+                }
+              }
+            }
+          }
+        }
+      }
+
+      // Apply world position & leg posture (standing/walking vs seated)
+      if (roam.active && rig.seatPivot) {
+        _tmpLocal.set(roam.wx, 0, roam.wz);
+        rig.seatPivot.worldToLocal(_tmpLocal);
+        const localYaw = roam.wyaw - rig.seatPivot.rotation.y;
+        rig.group.rotation.y = localYaw;
+        rig.group.position.set(
+          _tmpLocal.x - Math.sin(localYaw) * 0.63,
+          isWalking ? Math.abs(Math.sin(roam.walkCycle)) * 0.028 : 0,
+          _tmpLocal.z - Math.cos(localYaw) * 0.63
+        );
+        if (rig.legs) {
+          if (isWalking) {
+            const swing = Math.sin(roam.walkCycle) * 0.56;
+            rig.legs[0].hipPivot.rotation.x = swing;
+            rig.legs[0].kneePivot.rotation.x = -Math.max(0, -swing) * 0.45;
+            rig.legs[1].hipPivot.rotation.x = -swing;
+            rig.legs[1].kneePivot.rotation.x = -Math.max(0, swing) * 0.45;
+          } else {
+            for (const leg of rig.legs) {
+              leg.hipPivot.rotation.x = 0;
+              leg.kneePivot.rotation.x = 0;
+            }
+          }
+        }
+      } else {
+        rig.group.position.set(0, 0, -0.65);
+        rig.group.rotation.y = 0;
+        if (rig.legs) {
+          for (const leg of rig.legs) {
+            leg.hipPivot.rotation.x = Math.PI / 2;
+            leg.kneePivot.rotation.x = -Math.PI / 2;
+          }
+        }
+      }
+
+      // Natural eye blink & expressive mouth
+      const isLaughing = roam.active && roam.state === 'chatting';
+      const blinkCycle = (elapsed * 0.9 + rig.phase * 1.7) % 4.2;
+      const blinkMul =
+        blinkCycle < 0.14
+          ? 0.12
+          : isLaughing
+            ? 0.55 + Math.sin(elapsed * 6 + rig.phase) * 0.12
+            : isRelaxing && rig.relaxKind === 'happy'
+              ? 0.72
+              : 1.0;
+      if (rig.eyes) {
+        for (const eye of rig.eyes) {
+          const baseY = eye.userData?.baseScaleY || 1.15;
+          eye.scale.y = baseY * blinkMul;
+        }
+      }
+      if (rig.glints) {
+        for (const gl of rig.glints) gl.visible = blinkMul > 0.3;
+      }
+      if (rig.mouth) {
+        rig.mouth.scale.set(
+          isLaughing
+            ? 1.35 + Math.sin(elapsed * 9 + rig.phase) * 0.25
+            : isSpeaking
+              ? 1.25 + Math.sin(elapsed * 12 + rig.phase) * 0.25
+              : isRelaxing
+                ? 1.2
+                : 0.95,
+          isLaughing
+            ? 1.5 + Math.abs(Math.sin(elapsed * 8 + rig.phase)) * 0.55
+            : isSpeaking
+              ? 1.45 + Math.abs(Math.sin(elapsed * 10 + rig.phase)) * 0.6
+              : isRelaxing
+                ? 1.15
+                : 0.85,
+          1
+        );
+      }
+
+      if (rig.coffeeMug) rig.coffeeMug.visible = roam.active ? roam.hasDrink : false;
+      rig.headGroup.rotation.z = 0;
 
       if (meetingMode) {
         // Executive meeting posture: relaxed lean, deliberate speaking gestures
@@ -518,6 +1097,97 @@ export function createEmployeeSystem(deptAnchors, employeeRigs, stationWorldPosi
         rig.headGroup.rotation.y = isSpeaking
           ? Math.sin(elapsed * 3.2 + rig.phase) * 0.25
           : Math.sin(elapsed * 0.55 + rig.phase) * 0.16;
+        if (rig.moodSprite) {
+          if (isSpeaking) {
+            rig.setMood('💡');
+            rig.moodSprite.visible = true;
+            rig.moodSprite.position.y = 0.26 + Math.sin(elapsed * 4 + rig.phase) * 0.02;
+          } else {
+            rig.moodSprite.visible = false;
+          }
+        }
+      } else if (roam.active) {
+        // Roaming Break Animations: walking, getting coffee/water, chatting & laughing in lounge
+        if (isWalking) {
+          const armSwing = Math.sin(roam.walkCycle) * 0.45;
+          rig.torsoGroup.rotation.x = -0.06;
+          rig.leftForearm.rotation.x = -armSwing;
+          rig.rightForearm.rotation.x = roam.hasDrink ? -0.52 : armSwing;
+          rig.headGroup.rotation.x = 0.02;
+          rig.headGroup.rotation.y = Math.sin(elapsed * 1.4 + rig.phase) * 0.12;
+          rig.setMood?.(roam.state === 'returning' ? '💼' : roam.hasDrink ? roam.drinkEmoji : '🚶');
+        } else if (roam.state === 'at_bar') {
+          rig.torsoGroup.rotation.x = -0.05 + Math.sin(elapsed * 3 + rig.phase) * 0.02;
+          rig.leftForearm.rotation.x = -0.12;
+          rig.rightForearm.rotation.x = -0.78 + Math.sin(elapsed * 4.2 + rig.phase) * 0.14;
+          rig.headGroup.rotation.x = -0.06;
+          rig.headGroup.rotation.y = Math.sin(elapsed * 1.2 + rig.phase) * 0.15;
+          rig.setMood?.(roam.drinkEmoji);
+        } else if (roam.state === 'at_door') {
+          rig.torsoGroup.rotation.x = 0.03;
+          rig.leftForearm.rotation.x = -0.85 + Math.sin(elapsed * 5.2 + rig.phase) * 0.25;
+          rig.rightForearm.rotation.x = roam.hasDrink ? -0.55 : -0.1;
+          rig.headGroup.rotation.x = -0.04;
+          rig.headGroup.rotation.y = Math.sin(elapsed * 1.5 + rig.phase) * 0.28;
+          rig.setMood?.('👋');
+        } else {
+          // Chatting & laughing together with drinks
+          const laughEmojis = ['😄', '😂', '💬', roam.drinkEmoji, '🎵', '✨'];
+          const emoIdx = Math.floor(elapsed * 0.45 + rig.empSpec.stationIndex) % laughEmojis.length;
+          rig.torsoGroup.rotation.x = -0.03 + Math.abs(Math.sin(elapsed * 4.2 + rig.phase)) * 0.05;
+          rig.leftForearm.rotation.x = -0.28 + Math.sin(elapsed * 5.2 + rig.phase) * 0.22;
+          rig.rightForearm.rotation.x = roam.hasDrink
+            ? -0.52 - Math.max(0, Math.sin(elapsed * 1.8 + rig.phase)) * 0.28
+            : -0.25 + Math.cos(elapsed * 4.8 + rig.phase) * 0.2;
+          rig.headGroup.rotation.z = Math.sin(elapsed * 3.4 + rig.phase) * 0.12;
+          rig.headGroup.rotation.x = -0.04 + Math.sin(elapsed * 6.5 + rig.phase) * 0.05;
+          rig.headGroup.rotation.y = Math.sin(elapsed * 2.1 + rig.phase) * 0.24;
+          rig.setMood?.(laughEmojis[emoIdx]);
+        }
+        if (rig.moodSprite) {
+          rig.moodSprite.visible = true;
+          rig.moodSprite.position.y = 0.56 + Math.sin(elapsed * 3.4 + rig.phase) * 0.028;
+        }
+      } else if (isRelaxing) {
+        // Seated Micro-break / Paused Relax animations
+        if (rig.relaxKind === 'stretch') {
+          const stretchWave = 0.5 + 0.5 * Math.sin(elapsed * 1.6 + rig.phase);
+          rig.torsoGroup.rotation.x = 0.08 * stretchWave;
+          rig.leftForearm.rotation.x = -1.15 * stretchWave;
+          rig.rightForearm.rotation.x = -1.15 * stretchWave;
+          rig.headGroup.rotation.x = -0.18 * stretchWave;
+          rig.headGroup.rotation.y = Math.sin(elapsed * 0.8 + rig.phase) * 0.14;
+          rig.setMood?.('🙆');
+        } else if (rig.relaxKind === 'coffee') {
+          if (rig.coffeeMug) rig.coffeeMug.visible = true;
+          const sipWave = 0.5 + 0.5 * Math.sin(elapsed * 1.9 + rig.phase);
+          rig.torsoGroup.rotation.x = -0.04 + Math.sin(t * 1.0) * 0.02;
+          rig.leftForearm.rotation.x = -0.08;
+          rig.rightForearm.rotation.x = -0.45 - 0.35 * sipWave;
+          rig.headGroup.rotation.x = -0.06 + 0.08 * sipWave;
+          rig.headGroup.rotation.y = Math.sin(elapsed * 0.7 + rig.phase) * 0.12;
+          rig.setMood?.('☕');
+        } else if (rig.relaxKind === 'music') {
+          rig.torsoGroup.rotation.x = -0.03 + Math.sin(elapsed * 3.2 + rig.phase) * 0.035;
+          rig.leftForearm.rotation.x = -0.18 + Math.sin(elapsed * 3.2 + rig.phase) * 0.1;
+          rig.rightForearm.rotation.x = -0.18 - Math.sin(elapsed * 3.2 + rig.phase) * 0.1;
+          rig.headGroup.rotation.z = Math.sin(elapsed * 3.2 + rig.phase) * 0.14;
+          rig.headGroup.rotation.x = Math.sin(elapsed * 6.4 + rig.phase) * 0.05;
+          rig.headGroup.rotation.y = Math.sin(elapsed * 1.1 + rig.phase) * 0.16;
+          rig.setMood?.('🎵');
+        } else {
+          // 'happy' cheerful chat / vibe
+          rig.torsoGroup.rotation.x = -0.04 + Math.abs(Math.sin(elapsed * 3.8 + rig.phase)) * 0.04;
+          rig.leftForearm.rotation.x = -0.24 + Math.sin(elapsed * 4.5 + rig.phase) * 0.16;
+          rig.rightForearm.rotation.x = -0.24 + Math.cos(elapsed * 4.5 + rig.phase) * 0.16;
+          rig.headGroup.rotation.z = Math.sin(elapsed * 2.2 + rig.phase) * 0.08;
+          rig.headGroup.rotation.y = Math.sin(elapsed * 1.8 + rig.phase) * 0.22;
+          rig.setMood?.('😊');
+        }
+        if (rig.moodSprite) {
+          rig.moodSprite.visible = true;
+          rig.moodSprite.position.y = 0.56 + Math.sin(elapsed * 3.2 + rig.phase) * 0.028;
+        }
       } else {
         rig.torsoGroup.rotation.x = -0.08 + Math.sin(t * 1.1) * 0.025;
         rig.leftForearm.rotation.x = Math.sin(t * 6.5) * (isTeamActive ? 0.09 : 0.035);
@@ -528,9 +1198,19 @@ export function createEmployeeSystem(deptAnchors, employeeRigs, stationWorldPosi
         rig.headGroup.rotation.y = isSpeaking
           ? Math.sin(elapsed * 4.5 + rig.phase) * 0.22
           : Math.sin(elapsed * 0.55 + rig.phase) * 0.08;
+
+        if (rig.moodSprite) {
+          if (isSpeaking) {
+            rig.setMood?.('⚡');
+            rig.moodSprite.visible = true;
+            rig.moodSprite.position.y = 0.56 + Math.sin(elapsed * 5 + rig.phase) * 0.02;
+          } else {
+            rig.moodSprite.visible = false;
+          }
+        }
       }
 
-      rig.badgeMat.emissiveIntensity = isSpeaking ? 2.6 : isTeamActive ? 1.8 : 0.45;
+      rig.badgeMat.emissiveIntensity = isSpeaking ? 2.6 : isRelaxing ? 1.1 : isTeamActive ? 1.8 : 0.45;
     }
 
     // 2. Update Floor Zone Glows
@@ -653,5 +1333,5 @@ export function createEmployeeSystem(deptAnchors, employeeRigs, stationWorldPosi
     }
   }
 
-  return { group, update, setBubblesVisible, setMeetingMode, setFloorZonesVisible, setOutfitStyle };
+  return { group, update, setBubblesVisible, setMeetingMode, setBreakMode, setFloorZonesVisible, setOutfitStyle };
 }

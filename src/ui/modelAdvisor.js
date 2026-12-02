@@ -21,6 +21,8 @@ import {
   LEADER_STATION_IDX,
 } from '../sim/agentNetwork.js';
 import { tr } from './i18n.js';
+import { renderEnergyBarHtml, probeApiKeyEnergy, onEnergyChange } from './modelEnergy.js';
+import { renderProviderSwitcherHtml, bindProviderSwitcher, getProviderConfig, onProviderConfigChange } from './apiProviders.js';
 
 const ALL_PROFILES = [LEADER_PROFILE, ...AGENT_PROFILES_18];
 
@@ -104,10 +106,25 @@ export function createAiModelAdvisor({ windowEl, onStateChange }) {
           </div>
         </div>
         <div class="aim-advice-line">${fleet.adviceText}</div>
+        ${renderProviderSwitcherHtml()}
+        ${renderEnergyBarHtml()}
       `;
 
+      bindProviderSwitcher(fleetScoreEl, () => renderOptimalTab());
       fleetScoreEl.querySelector('[data-apply-recommended]')?.addEventListener('click', () => {
         applyOptimalProfile('balanced');
+      });
+      fleetScoreEl.querySelector('[data-probe-energy]')?.addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        btn.disabled = true;
+        btn.textContent = '⏳ Đang kiểm tra...';
+        const cfg = getProviderConfig();
+        try {
+          await probeApiKeyEnergy(cfg.keys?.gemini || '', cfg.keys);
+        } finally {
+          btn.disabled = false;
+          renderOptimalTab();
+        }
       });
     }
 
@@ -388,6 +405,8 @@ export function createAiModelAdvisor({ windowEl, onStateChange }) {
     btnClose?.addEventListener('click', () => toggle(false));
 
     onAgentAssignmentChange(() => renderAll());
+    onEnergyChange(() => renderOptimalTab());
+    onProviderConfigChange(() => renderOptimalTab());
     renderAll();
   }
 

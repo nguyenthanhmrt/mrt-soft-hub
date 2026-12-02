@@ -102,3 +102,54 @@ export async function stopAiPro() {
   managedPid = 0;
   return { ...(await getAiProStatus()), stopped: true };
 }
+
+const CHECK_PC_CANDIDATES = [
+  process.env.CHECKPC_EXE,
+  path.resolve(AI_PRO_DIR, '..', '..', 'checkpc', 'CheckPC.exe'),
+  'E:\\PROJECT BY AG\\checkpc\\CheckPC.exe',
+  'C:\\PROJECT BY AG\\checkpc\\CheckPC.exe',
+].filter(Boolean);
+
+export async function findCheckPcExe() {
+  for (const p of CHECK_PC_CANDIDATES) if (await exists(p)) return p;
+  return '';
+}
+
+export async function runCheckPc({ mode = 'json', notify = false, enforceLock = false } = {}) {
+  const exe = await findCheckPcExe();
+  if (!exe) {
+    throw new Error('Không tìm thấy CheckPC.exe tại E:\\PROJECT BY AG\\checkpc\\CheckPC.exe.');
+  }
+  if (mode === 'gui') {
+    const child = spawn(exe, [notify ? '--notify-and-open' : '--tray'], {
+      cwd: path.dirname(exe),
+      detached: true,
+      stdio: 'ignore',
+    });
+    child.on('error', () => {});
+    child.unref();
+    return { ok: true, launched: true, exe };
+  }
+
+  const args = [mode === 'summary' ? '--ai-summary' : '--json'];
+  if (notify) args.push('--notify');
+  if (enforceLock) args.push('--enforce-lock');
+
+  let stdout = '';
+  try {
+    const res = await execFileAsync(exe, args, { windowsHide: true, timeout: 15000, maxBuffer: 1024 * 1024 });
+    stdout = res.stdout || '';
+  } catch (err) {
+    // Exit code 2 means PC status is NotReady, which still emits full valid output on stdout
+    if (err && typeof err.stdout === 'string' && err.stdout.trim()) {
+      stdout = err.stdout;
+    } else {
+      throw new Error(`Lỗi khi chạy CheckPC: ${(err && err.message) || err}`);
+    }
+  }
+
+  if (mode === 'summary') {
+    return { ok: true, exe, summary: stdout.trim() };
+  }
+  return { ok: true, exe, report: JSON.parse(stdout) };
+}

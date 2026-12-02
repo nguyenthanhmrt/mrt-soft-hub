@@ -16,6 +16,235 @@ export function geminiConfigured() {
   return Boolean(String(process.env.GEMINI_API_KEY || '').trim());
 }
 
+/** Probe core AI provider models (Gemini, ChatGPT, Claude, DeepSeek) to report real quota/energy status. */
+export async function probeGeminiModelsQuota({ apiKey = '', keys = null } = {}) {
+  const keyMap = {
+    gemini: String(keys?.gemini || apiKey || process.env.GEMINI_API_KEY || '').trim(),
+    openai: String(keys?.openai || process.env.OPENAI_API_KEY || '').trim(),
+    anthropic: String(keys?.anthropic || process.env.ANTHROPIC_API_KEY || '').trim(),
+    deepseek: String(keys?.deepseek || process.env.DEEPSEEK_API_KEY || '').trim(),
+  };
+
+  const geminiTargets = [
+    { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen' },
+    { id: 'gemini-4-neon', label: 'Gemini 4 Neon' },
+    { id: 'gemini-4-carbon', label: 'Gemini 4 Carbon' },
+    { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash' },
+    { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite' },
+  ];
+
+  const geminiResults = !keyMap.gemini
+    ? geminiTargets.map((t) => ({
+        ...t,
+        provider: 'gemini',
+        energy: 0,
+        usable: false,
+        statusCode: 401,
+        subscription: 'Chưa gắn Key',
+        version: t.label,
+        remainingQuota: '0%',
+        reason: 'Chưa có API Key',
+      }))
+    : await Promise.all(
+        geminiTargets.map(async (t) => {
+          try {
+            await callGemini({ apiKey: keyMap.gemini, model: t.id, prompt: 'OK', maxTokens: 4, timeoutMs: 8000 });
+            const isTier1 = t.id.includes('carbon') || t.id.includes('neon') || t.id.includes('pro');
+            return {
+              ...t,
+              provider: 'gemini',
+              energy: 100,
+              usable: true,
+              statusCode: 200,
+              subscription: isTier1 ? 'Google AI Pro / Pay-as-you-go' : 'Gemini API Free / Standard',
+              version: `${t.label} (${t.id})`,
+              remainingQuota: '100% • Khả dụng',
+              reason: 'Khả dụng',
+            };
+          } catch (err) {
+            const code = err?.statusCode || 500;
+            const msg = String(err?.message || 'Lỗi');
+            return {
+              ...t,
+              provider: 'gemini',
+              energy: 0,
+              usable: false,
+              statusCode: code,
+              subscription: code === 429 ? 'Đạt giới hạn gói hiện tại' : 'Không xác định',
+              version: `${t.label} (${t.id})`,
+              remainingQuota: code === 429 ? '0% (Hết hạn mức 429)' : '0%',
+              reason: code === 429 ? 'Hết hạn mức (429)' : msg.slice(0, 80),
+            };
+          }
+        })
+      );
+
+  const otherResults = [];
+
+  if (keyMap.openai) {
+    try {
+      const r = await fetch('https://api.openai.com/v1/models', {
+        headers: { Authorization: `Bearer ${keyMap.openai}` },
+        signal: AbortSignal.timeout(7000),
+      });
+      const data = await r.json().catch(() => ({}));
+      const modelIds = (data?.data || []).map((m) => m.id);
+      const hasGpt5 = modelIds.some((id) => id.startsWith('gpt-5'));
+      const remReq = r.headers.get('x-ratelimit-remaining-requests');
+      const limReq = r.headers.get('x-ratelimit-limit-requests');
+      const remTok = r.headers.get('x-ratelimit-remaining-tokens');
+      const quotaTxt = remReq && limReq
+        ? `${remReq}/${limReq} req${remTok ? ` • ${remTok} tok` : ''}`
+        : r.ok ? '100% • Khả dụng' : '0%';
+      otherResults.push({
+        id: 'gpt-5-mini',
+        label: 'ChatGPT (GPT-5 mini)',
+        provider: 'openai',
+        energy: r.ok ? 100 : 0,
+        usable: r.ok,
+        statusCode: r.status,
+        subscription: r.ok ? (hasGpt5 ? 'OpenAI Tier 1+ (GPT-5)' : 'OpenAI API Standard') : 'Key chưa hợp lệ',
+        version: hasGpt5 ? 'GPT-5 / GPT-5 mini / GPT-4.1' : modelIds.slice(0, 2).join(', ') || 'GPT-5 mini',
+        remainingQuota: r.status === 429 ? '0% (Hết hạn mức 429)' : quotaTxt,
+        reason: r.ok ? `Khả dụng (${quotaTxt})` : r.status === 429 ? 'Hết hạn mức (429)' : `Key lỗi (${r.status})`,
+      });
+    } catch {
+      otherResults.push({
+        id: 'gpt-5-mini',
+        label: 'ChatGPT (GPT-5 mini)',
+        provider: 'openai',
+        energy: 0,
+        usable: false,
+        statusCode: 502,
+        subscription: 'Không kết nối được',
+        version: 'GPT-5 mini',
+        remainingQuota: '0%',
+        reason: 'Lỗi kết nối OpenAI',
+      });
+    }
+  } else {
+    otherResults.push({
+      id: 'gpt-5-mini',
+      label: 'ChatGPT (GPT-5 mini)',
+      provider: 'openai',
+      energy: 0,
+      usable: false,
+      statusCode: 401,
+      subscription: 'Chưa gắn Key',
+      version: 'GPT-5 / GPT-5 mini',
+      remainingQuota: '0%',
+      reason: 'Chưa có API Key',
+    });
+  }
+
+  if (keyMap.anthropic) {
+    try {
+      const r = await fetch('https://api.anthropic.com/v1/models', {
+        headers: { 'x-api-key': keyMap.anthropic, 'anthropic-version': '2023-06-01' },
+        signal: AbortSignal.timeout(7000),
+      });
+      const data = await r.json().catch(() => ({}));
+      const modelIds = (data?.data || []).map((m) => m.id);
+      const remReq = r.headers.get('anthropic-ratelimit-requests-remaining');
+      const limReq = r.headers.get('anthropic-ratelimit-requests-limit');
+      const quotaTxt = remReq && limReq ? `${remReq}/${limReq} req` : r.ok ? '100% • Khả dụng' : '0%';
+      otherResults.push({
+        id: 'claude-sonnet-4-5-20250929',
+        label: 'Claude Sonnet 4.5',
+        provider: 'anthropic',
+        energy: r.ok ? 100 : 0,
+        usable: r.ok,
+        statusCode: r.status,
+        subscription: r.ok ? 'Anthropic Build Tier' : 'Key chưa hợp lệ',
+        version: modelIds.slice(0, 2).join(', ') || 'Claude 4.5 Sonnet / Opus',
+        remainingQuota: r.status === 429 ? '0% (Hết hạn mức 429)' : quotaTxt,
+        reason: r.ok ? `Khả dụng (${quotaTxt})` : r.status === 429 ? 'Hết hạn mức (429)' : `Key lỗi (${r.status})`,
+      });
+    } catch {
+      otherResults.push({
+        id: 'claude-sonnet-4-5-20250929',
+        label: 'Claude Sonnet 4.5',
+        provider: 'anthropic',
+        energy: 0,
+        usable: false,
+        statusCode: 502,
+        subscription: 'Không kết nối được',
+        version: 'Claude 4.5 Sonnet',
+        remainingQuota: '0%',
+        reason: 'Lỗi kết nối Anthropic',
+      });
+    }
+  } else {
+    otherResults.push({
+      id: 'claude-sonnet-4-5-20250929',
+      label: 'Claude Sonnet 4.5',
+      provider: 'anthropic',
+      energy: 0,
+      usable: false,
+      statusCode: 401,
+      subscription: 'Chưa gắn Key',
+      version: 'Claude 4.5 Sonnet / Haiku',
+      remainingQuota: '0%',
+      reason: 'Chưa có API Key',
+    });
+  }
+
+  if (keyMap.deepseek) {
+    try {
+      const r = await fetch('https://api.deepseek.com/user/balance', {
+        headers: { Authorization: `Bearer ${keyMap.deepseek}` },
+        signal: AbortSignal.timeout(7000),
+      });
+      const data = await r.json().catch(() => ({}));
+      const avail = r.ok && data?.is_available !== false;
+      const balInfo = data?.balance_infos?.[0];
+      const bal = balInfo?.total_balance;
+      const cur = balInfo?.currency || 'USD';
+      const quotaTxt = avail ? (bal !== undefined ? `Số dư: ${bal} ${cur}` : '100% • Khả dụng') : '0 (Hết số dư)';
+      otherResults.push({
+        id: 'deepseek-v4.1-flash',
+        label: 'DeepSeek-V4.1-Flash',
+        provider: 'deepseek',
+        energy: avail ? 100 : 0,
+        usable: avail,
+        statusCode: r.status,
+        subscription: r.ok ? (avail ? 'DeepSeek API Active (Top-up)' : 'DeepSeek Hết số dư') : 'Key lỗi',
+        version: 'DeepSeek-V4.1-Flash / Reasoner',
+        remainingQuota: quotaTxt,
+        reason: avail ? quotaTxt : r.status === 402 || data?.is_available === false ? 'Hết số dư / hạn mức' : `Key lỗi (${r.status})`,
+      });
+    } catch {
+      otherResults.push({
+        id: 'deepseek-v4.1-flash',
+        label: 'DeepSeek-V4.1-Flash',
+        provider: 'deepseek',
+        energy: 0,
+        usable: false,
+        statusCode: 502,
+        subscription: 'Không kết nối được',
+        version: 'DeepSeek-V4.1-Flash',
+        remainingQuota: '0%',
+        reason: 'Lỗi kết nối DeepSeek',
+      });
+    }
+  } else {
+    otherResults.push({
+      id: 'deepseek-v4.1-flash',
+      label: 'DeepSeek-V4.1-Flash',
+      provider: 'deepseek',
+      energy: 0,
+      usable: false,
+      statusCode: 401,
+      subscription: 'Chưa gắn Key',
+      version: 'DeepSeek-V4.1-Flash',
+      remainingQuota: '0%',
+      reason: 'Chưa có API Key',
+    });
+  }
+
+  return { ok: true, hasKey: Boolean(keyMap.gemini || keyMap.openai || keyMap.anthropic || keyMap.deepseek), models: [...geminiResults, ...otherResults] };
+}
+
 function resolveKey(apiKey) {
   const key = String(apiKey || process.env.GEMINI_API_KEY || '').trim();
   if (!key) throw fail('Chưa có API key Gemini — dán key vào ô "API key Gemini" (lấy tại aistudio.google.com/apikey).');

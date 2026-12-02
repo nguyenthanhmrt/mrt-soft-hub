@@ -223,7 +223,45 @@
   "#btn-settings span": "⚙ ปรับแต่ง",
   "#btn-ops-board span": "📺 บอร์ดปฏิบัติการ",
   "#btn-zoom-screen span": "🔍 ซูม HD",
-  "#btn-reset span": "รีเซ็ต"
+  "#btn-reset span": "รีเซ็ต",
+  ".welcome-head span": "🌐 MRT SOFT HUB • บัญชีและโควตา AI",
+  ".fs-badge": "⚙ โรงงานจริง • ขั้นตอน AI",
+  "[data-fs-tab=\"analysis\"]": "🧠 วิเคราะห์และแผน",
+  "[data-fs-tab=\"timeline\"]": "⏱ ไทม์ไลน์ส่งมอบ",
+  "[data-fs-tab=\"agents\"]": "🤖 AI เอเจนต์",
+  "[data-fs-tab=\"coderoom\"]": "🏛 ห้องโค้ด",
+  "#btn-fs-view-preview": "👁 UI สมบูรณ์",
+  "#btn-fs-view-code": "</> ซอร์สโค้ดจริง",
+  "#btn-fs-view-design": "🎨 เดโมดีไซน์",
+  "#btn-fs-studio-page": "🪟 ส่งไปสตูดิโอเต็มจอ",
+  "#btn-fs-both": "⇄ ดูคู่กัน",
+  "#btn-fs-mobile": "📱 มือถือ",
+  "#btn-fs-desktop": "🖥 เดสก์ท็อป",
+  "#btn-fs-revise": "🛠 แก้ไข — ให้ AI ปรับ",
+  "#btn-fs-focus-coderoom": "👁 ดูห้องโค้ด 3D",
+  "#btn-fs-copy-prompt": "📋 คัดลอกพรอมต์",
+  "#btn-fs-open-studio-gate": "🪟 แก้ไขในสตูดิโอ",
+  "#btn-fs-antigravity": "🚀 ทำต่อใน Antigravity",
+  "#btn-fs-approve": "✓ อนุมัติ → บิลด์และส่งห้องโค้ด",
+  ".fs-chip-label": "ข้อเสนอแนะด่วนถึง AI:",
+  "#ds-send": "ส่ง ▶",
+  "#ds-sync": "🔨 ซิงค์โค้ดและบิลด์ใหม่",
+  "#fs-project-title": "โปรเจกต์โรงงานจริง",
+  "#fs-status-pill": "พร้อม",
+  ".fs-dev-app-title": "Windows • แอป",
+  "#ds-state": "พร้อมรับคำสั่งออกแบบ",
+  "#ds-bar-title": "Windows • ม็อกอัปสด",
+  "#fs-footer-status": "ตรวจสอบ UI แล้วกดอนุมัติเพื่อบิลด์หรือขอให้ AI แก้ไข",
+  "#fs-code-viewer": "// ยังไม่มีซอร์สโค้ด",
+  "#ds-chips button:nth-child(1)": "🟣 ม่วง + ขอบมน",
+  "#ds-chips button:nth-child(2)": "☀ สว่าง + ตัวใหญ่",
+  "#ds-chips button:nth-child(3)": "🟢 เขียว + กะทัดรัด",
+  "#ds-chips button:nth-child(4)": "🌙 มืด + ชมพู + เหลี่ยม",
+  "#ds-chips button:nth-child(5)": "↺ ค่าเริ่มต้น",
+  ".fs-rev-chips-row button:nth-child(2)": "☀ ธีมสว่าง",
+  ".fs-rev-chips-row button:nth-child(3)": "📞 เพิ่มโทรด่วน",
+  ".fs-rev-chips-row button:nth-child(4)": "📊 เพิ่มสถิติและประวัติ",
+  ".fs-rev-chips-row button:nth-child(5)": "📱 ย่อหน้าจอมือถือ"
  },
  "placeholder": {
   "#input-proj-name": "เช่น SmartPOS Omnichannel",
@@ -248,7 +286,9 @@
   "#voice-gemini-key": "วางคีย์ Gemini API (เก็บในเบราว์เซอร์เท่านั้น)...",
   "#voice-remote-url": "URL ของ CIT Voice Clone (เว้นว่าง = ตรวจหาอัตโนมัติ 127.0.0.1:8002 หรือ Tunnel https://...)",
   "#voice-test-input": "พิมพ์ข้อความให้ Leader MRT พูด...",
-  "#rep-cfg-title": "เช่น รายงานความคืบหน้าโปรเจกต์ — MRT SOFT HUB"
+  "#rep-cfg-title": "เช่น รายงานความคืบหน้าโปรเจกต์ — MRT SOFT HUB",
+  "#ds-input": "สั่ง AI ปรับ UI ทันที เช่น สีส้ม ขอบมน ตัวอักษรใหญ่",
+  "#fs-revision-input": "ต้องการแก้ไข? พิมพ์คำสั่งให้ AI ปรับ UI และโค้ด..."
  },
  "label": {
   "#col-wall": "สีผนัง",
@@ -360,5 +400,24 @@
    "short": "6. ปฏิบัติการและ SLA",
    "full": "6. ปฏิบัติการและรับประกัน"
   }
- ]
+ ],
+ "tr": {
+  "AI Analysis & Plan": "การวิเคราะห์และแผน AI",
+  "UI Design Demo Screen": "หน้าจอเดโมดีไซน์ UI",
+  "Full Studio (Edit & Apply)": "สตูดิโอเต็มจอ (แก้ไขและใช้)",
+  "Compile & Source (Code Phase)": "คอมไพล์และโค้ด (ขั้นเขียนโค้ด)",
+  "Code Room & Antigravity": "ห้องโค้ด & Antigravity",
+  "Waiting for AI Agents to analyze requirements...": "กำลังรอ AI วิเคราะห์ความต้องการ...",
+  "📥 Submitted Requirements": "📥 ความต้องการที่กรอก",
+  "🧠 AI Analysts": "🧠 AI ผู้วิเคราะห์",
+  "📐 Implementation Plan": "📐 แนวทางการเขียนโค้ด",
+  "🧩 AI Module Assignments": "🧩 การแบ่งโมดูล AI",
+  "🔊 Speak Report": "🔊 ฟังรายงาน",
+  "No handoff milestones yet.": "ยังไม่มีประวัติการส่งมอบ",
+  "⚡ Available Model Energy Bar:": "⚡ แถบพลังงานโมเดลที่ใช้ได้:",
+  "🔄 Check Key": "🔄 ตรวจคีย์",
+  "Usable now:": "ใช้งานได้:",
+  "Usable": "ใช้ได้",
+  "Exhausted": "หมดโควตา"
+ }
 }

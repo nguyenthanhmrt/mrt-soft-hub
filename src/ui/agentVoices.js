@@ -1,39 +1,51 @@
-// Mỗi AI Agent một giọng đọc riêng (Cit Voice Studio) — đọc báo cáo theo chuyên môn của agent.
-const LS_KEY = 'mrt_agent_voices';
+// Mỗi AI Agent một giọng đọc riêng trong 19 giọng CIT Voice Studio — đồng bộ 1-1 với agentModels.js.
+import {
+  getAgentAssignment,
+  updateAgentAssignment,
+  resolveVoiceForStation,
+  filterVoicesByGender,
+} from '../sim/agentModels.js';
+import { AGENT_PROFILES_18, LEADER_STATION_IDX } from '../sim/agentNetwork.js';
 
-// Giọng mặc định (id lấy từ danh sách giọng của Cit Voice). Có thể đổi trong thẻ agent.
-export const DEFAULT_AGENT_VOICES = {
-  'AGENT-BA-02': 'Mai Anh', // Minh Thư — BA (nữ, tin tức)
-  'AGENT-ARC-04': 'Hải Đăng', // Huy Hoàng — Architect (nam, tự nhiên)
-  'AGENT-UX-03': 'Thiện Minh', // Quốc Anh — UX/UI (nam, kể chuyện)
-  'AGENT-TL-05': 'Minh Đức', // Tuấn Kiệt — Tech Lead (nam, tin tức)
-  'AGENT-AND-10': 'Quốc Tuấn', // Phúc Thịnh — Android
-  'AGENT-WIN-11': 'Thanh Bình', // Bảo Long — Windows
-  'AGENT-BE-12': 'Thùy Dung', // Linh Trần — Backend (nữ, miền Nam)
-  'AGENT-QA-13': 'Đức Trí', // Khang Đỗ — QA
-  LEADER: 'Phạm Tuyên', // Leader MRT
-};
+export const AGENT_ID_TO_STATION = Object.fromEntries([
+  ['LEADER', LEADER_STATION_IDX],
+  ['AGENT-CEO-MRT', LEADER_STATION_IDX],
+  ...AGENT_PROFILES_18.map((p) => [p.code, p.stationIndex]),
+]);
+
+export const DEFAULT_AGENT_VOICES = Object.fromEntries(
+  Object.entries(AGENT_ID_TO_STATION).map(([agentId, stIdx]) => [agentId, getAgentAssignment(stIdx).voiceId])
+);
 
 let voiceCache = null;
 let current = { token: 0, audio: null, url: '' };
 
-function loadMap() {
-  try {
-    return { ...DEFAULT_AGENT_VOICES, ...JSON.parse(localStorage.getItem(LS_KEY) || '{}') };
-  } catch {
-    return { ...DEFAULT_AGENT_VOICES };
+export function getAgentVoice(agentId, availableVoices = voiceCache) {
+  const stIdx = AGENT_ID_TO_STATION[agentId];
+  if (Number.isInteger(stIdx)) {
+    return resolveVoiceForStation(stIdx, availableVoices);
   }
+  return DEFAULT_AGENT_VOICES[agentId] || getAgentAssignment(LEADER_STATION_IDX).voiceId;
 }
 
-export function getAgentVoice(agentId) {
-  return loadMap()[agentId] || '';
+const DEFAULT_VOICE_CATALOG = [LEADER_STATION_IDX, ...AGENT_PROFILES_18.map((p) => p.stationIndex)].map((stIdx) => {
+  const assign = getAgentAssignment(stIdx);
+  return { id: assign.voiceId, name: assign.voiceId, gender: assign.gender };
+});
+
+export function getVoicesForAgent(agentId, availableVoices = voiceCache) {
+  const all = Array.isArray(availableVoices) && availableVoices.length > 0 ? availableVoices : DEFAULT_VOICE_CATALOG;
+  const stIdx = AGENT_ID_TO_STATION[agentId];
+  if (!Number.isInteger(stIdx)) return all;
+  const assign = getAgentAssignment(stIdx);
+  return filterVoicesByGender(all, assign.gender);
 }
 
 export function setAgentVoice(agentId, voiceId) {
-  let own = {};
-  try { own = JSON.parse(localStorage.getItem(LS_KEY) || '{}'); } catch { own = {}; }
-  own[agentId] = voiceId;
-  localStorage.setItem(LS_KEY, JSON.stringify(own));
+  const stIdx = AGENT_ID_TO_STATION[agentId];
+  if (Number.isInteger(stIdx)) {
+    updateAgentAssignment(stIdx, { voiceId });
+  }
 }
 
 export async function listVoices(force = false) {
@@ -46,7 +58,7 @@ export async function listVoices(force = false) {
   } catch {
     voiceCache = null;
   }
-  return voiceCache || Object.values(DEFAULT_AGENT_VOICES).map((id) => ({ id, name: id }));
+  return voiceCache || DEFAULT_VOICE_CATALOG;
 }
 
 export function cleanForSpeech(text) {
@@ -134,9 +146,10 @@ export async function speakSegments(segments, { speed = 1, onSegment, onEnd, onE
         if (i === 19) throw new Error('Cit Voice chưa sẵn sàng — mô hình đang tải, hãy thử lại sau ít giây.');
       }
     }
+    const liveVoices = await listVoices().catch(() => null);
     for (let s = 0; s < segments.length && token === current.token; s++) {
       const seg = segments[s];
-      const voice = getAgentVoice(seg.agentId);
+      const voice = getAgentVoice(seg.agentId, liveVoices);
       onSegment?.({ index: s, total: segments.length, label: seg.label, agentId: seg.agentId, voice });
       const pieces = chunk(seg.text);
       let next = pieces.length ? fetchAudio(pieces[0], voice, speed) : null;

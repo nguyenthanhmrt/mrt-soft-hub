@@ -306,6 +306,52 @@ export async function proxyVoiceConversation({
   };
 }
 
+export async function proxyVoiceClone(rawBodyBuffer, contentTypeHeader) {
+  let res;
+  try {
+    res = await fetchWithTimeout(
+      `${DEFAULT_CIT_VOICE_URL}/api/voices/clone`,
+      {
+        method: 'POST',
+        headers: contentTypeHeader ? { 'Content-Type': contentTypeHeader } : {},
+        body: rawBodyBuffer,
+      },
+      60000
+    );
+  } catch (err) {
+    throw new Error(`Không kết nối được CIT Voice Studio (${DEFAULT_CIT_VOICE_URL}): ${err?.message || err}`);
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const statusErr = new Error(data?.detail || data?.error || `CIT Voice trả về lỗi HTTP ${res.status}`);
+    statusErr.statusCode = res.status;
+    throw statusErr;
+  }
+  return data;
+}
+
+export async function proxyVoiceDelete(voiceId) {
+  const cleanId = String(voiceId || '').trim();
+  if (!cleanId) throw new Error('Thiếu voice_id cần xóa.');
+  let res;
+  try {
+    res = await fetchWithTimeout(
+      `${DEFAULT_CIT_VOICE_URL}/api/voices/${encodeURIComponent(cleanId)}`,
+      { method: 'DELETE' },
+      15000
+    );
+  } catch (err) {
+    throw new Error(`Không kết nối được CIT Voice Studio (${DEFAULT_CIT_VOICE_URL}): ${err?.message || err}`);
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const statusErr = new Error(data?.detail || data?.error || `CIT Voice trả về lỗi HTTP ${res.status}`);
+    statusErr.statusCode = res.status;
+    throw statusErr;
+  }
+  return data;
+}
+
 export async function openCitVoiceStream({ text, voice_id }) {
   const cleanText = String(text || '').trim().slice(0, 1500);
   if (!cleanText) {

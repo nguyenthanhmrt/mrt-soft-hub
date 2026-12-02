@@ -68,6 +68,8 @@ export function createReportScreen({
   onSelectDepartment,
   onSpeakReport,
   getRealProjects,
+  hasFactoryStarted,
+  getFactoryProgress,
 }) {
   const headerTitleEl = document.getElementById('rep-header-title');
   const btnCustomize = document.getElementById('btn-rep-customize');
@@ -179,36 +181,45 @@ export function createReportScreen({
     syncControlInputs();
   }
 
+  function isFactoryActive() {
+    return typeof hasFactoryStarted === 'function' ? Boolean(hasFactoryStarted()) : true;
+  }
+
   function renderReportData(simState, agentState, alertMode, force = false) {
     if (!simState || !isOpen()) return;
 
+    const factoryActive = isFactoryActive();
     const realProjects = typeof getRealProjects === 'function' ? getRealProjects() || [] : [];
     const matchedReal = realProjects.find((p) => p.slug === simState.project?.slug) || realProjects[0] || null;
     const realSig = matchedReal ? `${matchedReal.slug}:${(matchedReal.outputs || []).length}:${matchedReal.lastBuildAt || ''}` : 'none';
-    const overallPct = Math.round((simState.overallProgress ?? 0) * 100);
-    const stagePct = Math.round((simState.stageProgress ?? 0) * 100);
+    const factoryPct = typeof getFactoryProgress === 'function' ? Number(getFactoryProgress()) : null;
+    const rawPct = factoryPct !== null && factoryPct > 0 ? factoryPct : Math.round((simState.overallProgress ?? 0) * 100);
+    const overallPct = factoryActive ? Math.max(1, Math.min(100, rawPct)) : 0;
+    const stagePct = factoryActive ? Math.round((simState.stageProgress ?? 0) * 100) : 0;
     const langTag = tr('vi', 'en');
-    const sig = `${langTag}:${simState.project?.slug}:${simState.stageIndex}:${stagePct}:${overallPct}:${simState.version}:${simState.paused}:${alertMode}:${(simState.warrantyTickets || []).length}:${realSig}:${agentState?.latestMessage?.id || ''}`;
+    const sig = `${langTag}:${factoryActive}:${simState.project?.slug}:${simState.stageIndex}:${stagePct}:${overallPct}:${simState.version}:${simState.paused}:${alertMode}:${(simState.warrantyTickets || []).length}:${realSig}:${agentState?.latestMessage?.id || ''}`;
 
     if (!force && sig === lastRenderSig) return;
     lastRenderSig = sig;
 
     const proj = simState.project || {};
     const dept = simState.currentDept || DEPARTMENTS[0];
-    const doneCount = simState.stageStatus.filter((s) => s === 'done').length;
+    const doneCount = factoryActive ? simState.stageStatus.filter((s) => s === 'done').length : 0;
 
     if (heroEl) {
-      const statusBadge = alertMode
-        ? `<span class="rep-status-tag crit">${tr('CẢNH BÁO P1', 'ALERT P1')}</span>`
-        : simState.paused
-          ? `<span class="rep-status-tag warn">${tr('TẠM DỪNG', 'PAUSED')}</span>`
-          : `<span class="rep-status-tag good">${tr('ĐANG CHẠY • BƯỚC', 'RUNNING • STAGE')} ${simState.stageIndex + 1}/6</span>`;
+      const statusBadge = !factoryActive
+        ? `<span class="rep-status-tag warn">${tr('⏳ CHƯA CHẠY XƯỞNG THẬT', '⏳ FACTORY NOT STARTED')}</span>`
+        : alertMode
+          ? `<span class="rep-status-tag crit">${tr('CẢNH BÁO P1', 'ALERT P1')}</span>`
+          : simState.paused
+            ? `<span class="rep-status-tag warn">${tr('TẠM DỪNG', 'PAUSED')}</span>`
+            : `<span class="rep-status-tag good">${tr('ĐANG CHẠY • BƯỚC', 'RUNNING • STAGE')} ${simState.stageIndex + 1}/6</span>`;
 
       heroEl.innerHTML = `
         <div class="rep-hero-top">
           <div>
-            <div class="rep-proj-title">${escapeHtml(proj.name || tr('SmartPOS Bán Hàng', 'SmartPOS Omnichannel Suite'))}</div>
-            <div class="rep-proj-meta">${escapeHtml((proj.platformLabels || ['Android', 'Windows']).join(' + '))} • ${escapeHtml(simState.version || 'v1.0.0')} • ${tr('Bảo hành', 'Warranty')} ${proj.warrantyMonths || 24} ${tr('tháng', 'months')}</div>
+            <div class="rep-proj-title">${escapeHtml(factoryActive ? (proj.name || 'MRT Soft App') : tr('Chưa khởi chạy Xưởng Thật', 'Real Factory Not Started'))}</div>
+            <div class="rep-proj-meta">${factoryActive ? `${escapeHtml((proj.platformLabels || ['Android', 'Windows']).join(' + '))} • ${escapeHtml(simState.version || 'v1.0.0')} • ${tr('Bảo hành', 'Warranty')} ${proj.warrantyMonths || 24} ${tr('tháng', 'months')}` : tr('Hãy nhập yêu cầu ở góc trái hoặc mở Xưởng Thật để bắt đầu build trước khi báo cáo.', 'Submit a project requirement or open Real Factory to start building before reporting.')}</div>
           </div>
           <div class="rep-hero-right">
             ${statusBadge}
@@ -316,6 +327,12 @@ export function createReportScreen({
   }
 
   function buildVoiceSummary() {
+    if (!isFactoryActive()) {
+      return tr(
+        'Chưa chạy Xưởng Thật nên chưa có tiến độ dự án để báo cáo. Vui lòng nhập yêu cầu và khởi chạy Xưởng Thật trước.',
+        'Real Factory has not started yet, so there is no project progress to report. Please start Real Factory first.'
+      );
+    }
     const st = lastSimState;
     if (!st) return tr('Hệ thống MRT SOFT HUB đang sẵn sàng báo cáo.', 'MRT SOFT HUB is ready to report.');
     const overallPct = Math.round((st.overallProgress ?? 0) * 100);
@@ -327,6 +344,44 @@ export function createReportScreen({
       `Báo cáo tiến độ dự án ${st.project?.name || 'SmartPOS'}. Tiến độ tổng đạt ${overallPct} phần trăm, đã hoàn thành ${doneCount} trên 6 phòng ban. Hiện tại bộ phận ${dept.name} đang xử lý đạt ${stagePct} phần trăm.${memoBit}`,
       `Progress report for ${st.project?.name || 'SmartPOS'}. Overall completion is ${overallPct} percent with ${doneCount} of 6 departments complete. Active department ${dept.name} is at ${stagePct} percent.${memoBit}`
     );
+  }
+
+  function buildVoiceTurns() {
+    const st = lastSimState;
+    if (!isFactoryActive() || !st) {
+      return [
+        {
+          stationIndex: LEADER_STATION_IDX,
+          speaker: 'Leader MRT',
+          text: buildVoiceSummary(),
+        },
+      ];
+    }
+    const overallPct = Math.round((st.overallProgress ?? 0) * 100);
+    const stagePct = Math.round((st.stageProgress ?? 0) * 100);
+    const doneCount = st.stageStatus.filter((s) => s === 'done').length;
+    const dept = st.currentDept || DEPARTMENTS[0];
+    const turns = [
+      {
+        stationIndex: LEADER_STATION_IDX,
+        speaker: 'Leader MRT',
+        text: buildVoiceSummary(),
+      },
+    ];
+    for (const stIdx of dept.stations || [0, 1, 2]) {
+      const emp = EMPLOYEES_18[stIdx];
+      if (!emp) continue;
+      const assign = getAgentAssignment(stIdx);
+      turns.push({
+        stationIndex: stIdx,
+        speaker: emp.name,
+        text: tr(
+          `Tôi là ${emp.name}, phụ trách ${emp.role} tại ${dept.name}. Hiện đang xử lý ${assign.mission}, tiến độ phòng ban đạt ${stagePct} phần trăm.`,
+          `I am ${emp.name}, handling ${emp.role} in ${dept.name}. Currently working on ${assign.mission}, department progress at ${stagePct} percent.`
+        ),
+      });
+    }
+    return turns;
   }
 
   function exportMarkdownReport() {
@@ -450,7 +505,7 @@ export function createReportScreen({
     });
 
     btnClose?.addEventListener('click', () => toggle(false));
-    btnSpeak?.addEventListener('click', () => onSpeakReport?.(buildVoiceSummary()));
+    btnSpeak?.addEventListener('click', () => onSpeakReport?.(buildVoiceSummary(), buildVoiceTurns()));
     btnExport?.addEventListener('click', exportMarkdownReport);
 
     applyConfigStyles();

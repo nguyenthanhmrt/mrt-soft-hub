@@ -240,18 +240,18 @@ export function createLeaderMrt(materials) {
     roughness: 0.25,
   });
 
-  // Hip-pivoted Legs for smooth walking stride
+  // Chibi Hip-pivoted Legs for cute bouncy walking stride
   const buildLeg = (sx) => {
     const hip = new THREE.Group();
-    hip.position.set(sx, 0.82, 0);
+    hip.position.set(sx, 0.52, 0);
 
-    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.062, 0.68, 6, 12), suitMat);
-    leg.position.y = -0.4;
+    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.064, 0.38, 6, 12), suitMat);
+    leg.position.y = -0.24;
     leg.castShadow = true;
     hip.add(leg);
 
-    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.06, 0.19), materials.matteBlack);
-    shoe.position.set(0, -0.79, 0.04);
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.07, 0.18), materials.matteBlack);
+    shoe.position.set(0, -0.48, 0.04);
     shoe.castShadow = true;
     hip.add(shoe);
 
@@ -261,61 +261,82 @@ export function createLeaderMrt(materials) {
   const leftLegPivot = buildLeg(-0.095);
   const rightLegPivot = buildLeg(0.095);
 
-  // Articulated Upper Body
+  // Chibi Upper Body
   const torsoGroup = new THREE.Group();
-  torsoGroup.position.set(0, 0.82, 0);
+  torsoGroup.position.set(0, 0.52, 0);
 
-  const blazer = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.14, 0.52, 14), suitMat);
-  blazer.position.y = 0.26;
-  blazer.scale.set(1.16, 1, 0.72);
+  const blazer = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.175, 0.35, 14), suitMat);
+  blazer.position.y = 0.175;
+  blazer.scale.set(1.14, 1, 0.78);
   blazer.castShadow = true;
   torsoGroup.add(blazer);
 
-  const shirtV = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.32, 0.025), shirtMat);
-  shirtV.position.set(0, 0.34, 0.105);
+  const shirtV = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.22, 0.025), shirtMat);
+  shirtV.position.set(0, 0.23, 0.115);
   torsoGroup.add(shirtV);
 
-  const tie = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.28, 0.018), tieMat);
-  tie.position.set(0, 0.3, 0.118);
+  const tie = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.2, 0.018), tieMat);
+  tie.position.set(0, 0.2, 0.128);
   torsoGroup.add(tie);
 
-  const lapelPin = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.055, 0.014), badgeMat);
-  lapelPin.position.set(0.085, 0.38, 0.114);
+  const lapelPin = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.06, 0.014), badgeMat);
+  lapelPin.position.set(0.088, 0.26, 0.124);
   torsoGroup.add(lapelPin);
 
   const headGroup = new THREE.Group();
-  headGroup.position.set(0, 0.56, 0);
+  headGroup.position.set(0, 0.36, 0);
 
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.052, 0.08, 10), skinMat);
-  neck.position.y = 0.02;
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.054, 0.04, 10), skinMat);
+  neck.position.y = 0.015;
   headGroup.add(neck);
 
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.114, 18, 16), skinMat);
-  head.position.y = 0.13;
-  head.scale.set(0.95, 1.06, 0.98);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.23, 22, 18), skinMat);
+  head.position.y = 0.235;
+  head.scale.set(1.06, 0.96, 1.0);
   head.castShadow = true;
   headGroup.add(head);
 
+  // Chibi Eyes + Catchlights + Blush Cheeks (facing +Z forward)
+  const eyeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.15, metalness: 0.2 });
+  const glintMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const blushMat = new THREE.MeshBasicMaterial({ color: 0xfb7185, transparent: true, opacity: 0.52 });
+  for (const ex of [-0.078, 0.078]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 10), eyeMat);
+    eye.scale.set(0.85, 1.18, 0.55);
+    eye.position.set(ex, 0.23, 0.212);
+    headGroup.add(eye);
+
+    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.01, 8, 8), glintMat);
+    glint.position.set(ex + 0.008, 0.244, 0.226);
+    headGroup.add(glint);
+
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 8), blushMat);
+    cheek.scale.set(1.2, 0.7, 0.35);
+    cheek.position.set(ex * 1.48, 0.188, 0.198);
+    headGroup.add(cheek);
+  }
+
   const hair = new THREE.Mesh(
-    new THREE.SphereGeometry(0.12, 16, 14, 0, Math.PI * 2, 0, Math.PI * 0.56),
+    new THREE.SphereGeometry(0.242, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.56),
     hairMat
   );
-  hair.position.set(0, 0.142, -0.008);
-  hair.rotation.x = -0.2;
+  hair.position.set(0, 0.252, -0.012);
+  hair.scale.set(1.06, 0.98, 1.02);
+  hair.rotation.x = -0.22;
   headGroup.add(hair);
 
   const glasses = new THREE.Mesh(
-    new THREE.BoxGeometry(0.155, 0.03, 0.014),
+    new THREE.BoxGeometry(0.265, 0.046, 0.018),
     new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2, metalness: 0.7 })
   );
-  glasses.position.set(0, 0.135, 0.108);
+  glasses.position.set(0, 0.235, 0.225);
   headGroup.add(glasses);
 
   torsoGroup.add(headGroup);
 
   // Left arm holds a glowing executive tablet when briefing
   const leftArm = new THREE.Group();
-  leftArm.position.set(-0.205, 0.46, 0);
+  leftArm.position.set(-0.19, 0.31, 0);
   const lUpper = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.24, 6, 8), suitMat);
   lUpper.position.set(0, -0.12, 0.04);
   lUpper.rotation.x = -0.35;

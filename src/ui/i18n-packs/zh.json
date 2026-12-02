@@ -223,7 +223,45 @@
   "#btn-settings span": "⚙ 自定义",
   "#btn-ops-board span": "📺 运营看板",
   "#btn-zoom-screen span": "🔍 高清放大",
-  "#btn-reset span": "重置"
+  "#btn-reset span": "重置",
+  ".welcome-head span": "🌐 MRT SOFT HUB • 账户与 AI 额度",
+  ".fs-badge": "⚙ 真实工厂 • AI 流程",
+  "[data-fs-tab=\"analysis\"]": "🧠 分析与方案",
+  "[data-fs-tab=\"timeline\"]": "⏱ 交付时间线",
+  "[data-fs-tab=\"agents\"]": "🤖 AI 智能体与指令",
+  "[data-fs-tab=\"coderoom\"]": "🏛 代码室 (Leader)",
+  "#btn-fs-view-preview": "👁 完整界面",
+  "#btn-fs-view-code": "</> 真实源码",
+  "#btn-fs-view-design": "🎨 设计演示",
+  "#btn-fs-studio-page": "🪟 发送到全屏工作室",
+  "#btn-fs-both": "⇄ 并排对比",
+  "#btn-fs-mobile": "📱 手机",
+  "#btn-fs-desktop": "🖥 桌面",
+  "#btn-fs-revise": "🛠 修改 — 让 AI 调整",
+  "#btn-fs-focus-coderoom": "👁 查看 3D 代码室",
+  "#btn-fs-copy-prompt": "📋 复制提示词",
+  "#btn-fs-open-studio-gate": "🪟 全屏工作室编辑",
+  "#btn-fs-antigravity": "🚀 在 Antigravity 继续",
+  "#btn-fs-approve": "✓ 通过 → 构建并送入代码室",
+  ".fs-chip-label": "快速反馈给 AI:",
+  "#ds-send": "发送 ▶",
+  "#ds-sync": "🔨 同步源码并重新构建",
+  "#fs-project-title": "真实工厂项目",
+  "#fs-status-pill": "就绪",
+  ".fs-dev-app-title": "Windows • 应用",
+  "#ds-state": "准备接收设计指令",
+  "#ds-bar-title": "Windows • 实时原型",
+  "#fs-footer-status": "检查界面后点击通过以构建，或输入修改意见让 AI 调整。",
+  "#fs-code-viewer": "// 暂无源码。",
+  "#ds-chips button:nth-child(1)": "🟣 紫色 + 圆角",
+  "#ds-chips button:nth-child(2)": "☀ 浅色 + 大字体",
+  "#ds-chips button:nth-child(3)": "🟢 绿色 + 紧凑",
+  "#ds-chips button:nth-child(4)": "🌙 深色 + 粉色 + 方角",
+  "#ds-chips button:nth-child(5)": "↺ 默认",
+  ".fs-rev-chips-row button:nth-child(2)": "☀ 浅色主题",
+  ".fs-rev-chips-row button:nth-child(3)": "📞 添加一键拨号",
+  ".fs-rev-chips-row button:nth-child(4)": "📊 添加统计与历史",
+  ".fs-rev-chips-row button:nth-child(5)": "📱 精简移动端布局"
  },
  "placeholder": {
   "#input-proj-name": "例如：SmartPOS 全渠道",
@@ -248,7 +286,9 @@
   "#voice-gemini-key": "粘贴 Gemini API 密钥（仅存储在浏览器本地）……",
   "#voice-remote-url": "CIT Voice Clone URL（留空 = 自动检测 127.0.0.1:8002，或隧道 https://...）",
   "#voice-test-input": "输入要让领导 MRT 朗读的文字……",
-  "#rep-cfg-title": "例如：项目进度报告 — MRT SOFT HUB"
+  "#rep-cfg-title": "例如：项目进度报告 — MRT SOFT HUB",
+  "#ds-input": "给设计智能体发指令实时改界面，如：橙色、圆角、大字体",
+  "#fs-revision-input": "需要修改？输入要求让 AI 智能体调整界面与代码..."
  },
  "label": {
   "#col-wall": "墙面颜色",
@@ -360,5 +400,24 @@
    "short": "6. 运维与 SLA",
    "full": "6. 运维与质保"
   }
- ]
+ ],
+ "tr": {
+  "AI Analysis & Plan": "AI 分析与开发方案",
+  "UI Design Demo Screen": "UI 设计演示屏",
+  "Full Studio (Edit & Apply)": "全屏工作室（编辑与应用）",
+  "Compile & Source (Code Phase)": "编译与源码（代码阶段）",
+  "Code Room & Antigravity": "代码室与 Antigravity",
+  "Waiting for AI Agents to analyze requirements...": "正在等待 AI 智能体分析需求...",
+  "📥 Submitted Requirements": "📥 已提交需求（对照）",
+  "🧠 AI Analysts": "🧠 负责分析的 AI 智能体",
+  "📐 Implementation Plan": "📐 具体编程方向",
+  "🧩 AI Module Assignments": "🧩 AI 模块分工",
+  "🔊 Speak Report": "🔊 语音播报",
+  "No handoff milestones yet.": "暂无交付里程碑。",
+  "⚡ Available Model Energy Bar:": "⚡ 可用模型能量条:",
+  "🔄 Check Key": "🔄 检测密钥",
+  "Usable now:": "当前可用:",
+  "Usable": "可用",
+  "Exhausted": "额度耗尽"
+ }
 }

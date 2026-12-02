@@ -223,7 +223,45 @@
   "#btn-settings span": "⚙ Personnaliser",
   "#btn-ops-board span": "📺 Tableau Ops",
   "#btn-zoom-screen span": "🔍 Zoom HD",
-  "#btn-reset span": "Réinit."
+  "#btn-reset span": "Réinit.",
+  ".welcome-head span": "🌐 MRT SOFT HUB • COMPTE & QUOTA IA",
+  ".fs-badge": "⚙ USINE RÉELLE • PIPELINE IA",
+  "[data-fs-tab=\"analysis\"]": "🧠 Analyse & Plan",
+  "[data-fs-tab=\"timeline\"]": "⏱ Chronologie",
+  "[data-fs-tab=\"agents\"]": "🤖 Agents IA & Prompt",
+  "[data-fs-tab=\"coderoom\"]": "🏛 Salle de Code",
+  "#btn-fs-view-preview": "👁 UI Complète",
+  "#btn-fs-view-code": "</> Code Source",
+  "#btn-fs-view-design": "🎨 Démo Design",
+  "#btn-fs-studio-page": "🪟 Ouvrir dans Studio",
+  "#btn-fs-both": "⇄ Côte à côte",
+  "#btn-fs-mobile": "📱 Mobile",
+  "#btn-fs-desktop": "🖥 Bureau",
+  "#btn-fs-revise": "🛠 Réviser — IA",
+  "#btn-fs-focus-coderoom": "👁 Voir Salle 3D",
+  "#btn-fs-copy-prompt": "📋 Copier Prompt",
+  "#btn-fs-open-studio-gate": "🪟 Éditer en Studio",
+  "#btn-fs-antigravity": "🚀 Continuer Antigravity",
+  "#btn-fs-approve": "✓ Approuver → Build & Code",
+  ".fs-chip-label": "Retour rapide IA:",
+  "#ds-send": "Envoyer ▶",
+  "#ds-sync": "🔨 Synchroniser & Recompiler",
+  "#fs-project-title": "Projet Usine Réelle",
+  "#fs-status-pill": "PRÊT",
+  ".fs-dev-app-title": "Windows • App",
+  "#ds-state": "Prêt pour les directives",
+  "#ds-bar-title": "Windows • Maquette Live",
+  "#fs-footer-status": "Vérifiez l’UI puis approuvez pour compiler ou réviser.",
+  "#fs-code-viewer": "// Pas encore de code source.",
+  "#ds-chips button:nth-child(1)": "🟣 Violet + Arrondi",
+  "#ds-chips button:nth-child(2)": "☀ Clair + Grand texte",
+  "#ds-chips button:nth-child(3)": "🟢 Vert + Compact",
+  "#ds-chips button:nth-child(4)": "🌙 Sombre + Rose + Carré",
+  "#ds-chips button:nth-child(5)": "↺ Défaut",
+  ".fs-rev-chips-row button:nth-child(2)": "☀ Thème Clair",
+  ".fs-rev-chips-row button:nth-child(3)": "📞 Appel Rapide",
+  ".fs-rev-chips-row button:nth-child(4)": "📊 Stats & Historique",
+  ".fs-rev-chips-row button:nth-child(5)": "📱 Mobile Compact"
  },
  "placeholder": {
   "#input-proj-name": "ex. : SmartPOS Omnicanal",
@@ -248,7 +286,9 @@
   "#voice-gemini-key": "Collez la clé API Gemini (stockée uniquement dans le navigateur)...",
   "#voice-remote-url": "URL CIT Voice Clone (vide = détection auto de 127.0.0.1:8002, ou Tunnel https://...)",
   "#voice-test-input": "Saisissez le texte que Leader MRT doit prononcer...",
-  "#rep-cfg-title": "ex. : RAPPORT D'AVANCEMENT DU PROJET — MRT SOFT HUB"
+  "#rep-cfg-title": "ex. : RAPPORT D'AVANCEMENT DU PROJET — MRT SOFT HUB",
+  "#ds-input": "Demandez une retouche UI en direct (ex: orange, arrondi)...",
+  "#fs-revision-input": "Besoin de modifications ? Saisissez votre retour pour l’IA..."
  },
  "label": {
   "#col-wall": "Couleur des murs",
@@ -360,5 +400,24 @@
    "short": "6. Ops & SLA",
    "full": "6. Exploitation & garantie"
   }
- ]
+ ],
+ "tr": {
+  "AI Analysis & Plan": "Analyse & Plan IA",
+  "UI Design Demo Screen": "Écran Démo UI",
+  "Full Studio (Edit & Apply)": "Studio Complet (Éditer)",
+  "Compile & Source (Code Phase)": "Compilation & Code",
+  "Code Room & Antigravity": "Salle Code & Antigravity",
+  "Waiting for AI Agents to analyze requirements...": "En attente de l’analyse IA...",
+  "📥 Submitted Requirements": "📥 Exigences saisies",
+  "🧠 AI Analysts": "🧠 Analystes IA",
+  "📐 Implementation Plan": "📐 Plan d’implémentation",
+  "🧩 AI Module Assignments": "🧩 Modules IA",
+  "🔊 Speak Report": "🔊 Lire le rapport",
+  "No handoff milestones yet.": "Aucun jalon pour l’instant.",
+  "⚡ Available Model Energy Bar:": "⚡ Énergie des modèles disponibles:",
+  "🔄 Check Key": "🔄 Vérifier Clé",
+  "Usable now:": "Utilisables:",
+  "Usable": "Dispo",
+  "Exhausted": "Épuisé"
+ }
 }

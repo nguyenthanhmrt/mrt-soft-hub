@@ -49,6 +49,8 @@
         <span class="meta-pill" id="live-clock">--:--:--</span>
         <span class="meta-pill" id="header-version">v1.0.0</span>
         <span class="meta-pill status-healthy" id="ops-status-pill">SYSTEM HEALTHY</span>
+        <button id="btn-header-energy" type="button" class="mini-ctrl-btn" title="Xem thanh năng lượng các mô hình AI khả dụng">⚡ 100%</button>
+        <button id="btn-header-gmail" type="button" class="mini-ctrl-btn" title="Đăng nhập Gmail & nhận diện hạn mức nhà cung cấp AI">👤 Gmail</button>
         <a id="link-agensi-skill" class="meta-pill" href="https://www.agensi.io/skills/mrt-soft-hub" target="_blank" rel="noopener" style="text-decoration:none;color:#38bdf8;" title="Install MRT Soft Hub Agent Skill on Agensi.io">⚡ Cài trên Agensi</a>
         <a id="link-zalo-contact" class="meta-pill" href="https://zalo.me/0918499779" target="_blank" rel="noopener" style="text-decoration:none;color:#38bdf8;" title="Liên hệ qua Zalo">Zalo 0918 499 779</a>
       </div>
@@ -78,10 +80,10 @@
 
       <!-- Tab 1: Create / Input Requirements -->
       <div id="tab-create" class="drawer-body">
-        <div class="field-block">
-          <span class="field-label">Mẫu dự án nhanh</span>
-          <div id="template-chips" class="chip-grid"></div>
-        </div>
+        <label class="field-block">
+          <span class="field-label">Mẫu dự án nhanh (10 mẫu)</span>
+          <select id="template-select" class="tpl-select" aria-label="Mẫu dự án nhanh"></select>
+        </label>
 
         <form id="project-form" class="project-form">
           <label class="field-block">
@@ -836,14 +838,14 @@
         <div class="voice-conn-card">
           <div class="voice-conn-head">
             <span id="voice-status-badge" class="voice-status-badge offline">○ CHƯA BẬT</span>
-            <span id="voice-dir-path" class="voice-dir-path">E:\New\SOFT\cit-voice-clone</span>
+            <span id="voice-dir-path" class="voice-dir-path">cit voice (127.0.0.1:8001)</span>
           </div>
           <div id="voice-engine-info" class="voice-engine-info">Đang kiểm tra trạng thái CIT Voice Clone...</div>
           <div class="voice-url-row">
             <input
               id="voice-remote-url"
               type="url"
-              placeholder="URL CIT Voice Clone (trống = Tự dò 127.0.0.1:8002, hoặc Tunnel https://...)"
+              placeholder="URL CIT Voice Clone (trống = Tự dò 127.0.0.1:8001, hoặc Tunnel https://...)"
             />
             <button id="btn-voice-connect-url" type="button" class="mini-ctrl-btn">Kết nối</button>
           </div>
@@ -851,7 +853,39 @@
             <button id="btn-voice-start" type="button" class="mini-ctrl-btn send-btn">▶ Bật CIT Voice</button>
             <button id="btn-voice-stop" type="button" class="mini-ctrl-btn">■ Tắt</button>
             <button id="btn-voice-refresh" type="button" class="mini-ctrl-btn">↻ Kiểm tra</button>
+            <button id="btn-voice-open-studio" type="button" class="mini-ctrl-btn" title="Mở giao diện web CIT Voice Clone Studio (127.0.0.1:8001)">🌐 Studio Clone</button>
           </div>
+        </div>
+
+        <div id="voice-clone-card" class="voice-clone-card">
+          <div class="voice-conn-head">
+            <span class="detail-tag">🧬 CLONE GIỌNG TIẾNG VIỆT (CIT VOICE)</span>
+            <span id="voice-clone-count" class="voice-clone-count">0 giọng clone</span>
+          </div>
+          <form id="voice-clone-form" class="voice-clone-form">
+            <div class="voice-clone-row">
+              <input id="voice-clone-name" type="text" maxlength="48" placeholder="Tên giọng clone (VD: Giọng Sếp)" required />
+              <select id="voice-clone-gender" title="Giới tính">
+                <option value="male">♂ Nam</option>
+                <option value="female">♀ Nữ</option>
+              </select>
+              <select id="voice-clone-region" title="Vùng miền">
+                <option value="Bắc">Bắc</option>
+                <option value="Trung">Trung</option>
+                <option value="Nam">Nam</option>
+              </select>
+            </div>
+            <div class="voice-clone-row">
+              <input id="voice-clone-file" type="file" accept="audio/*,.wav,.mp3,.ogg" title="Chọn file mẫu 3-15 giây" />
+              <button id="btn-voice-record" type="button" class="mini-ctrl-btn" title="Thu âm trực tiếp 5 giây từ micro">🎙 Thu 5s</button>
+            </div>
+            <input id="voice-clone-ref-text" type="text" maxlength="200" placeholder="Câu thoại trong file mẫu (tùy chọn)..." />
+            <div class="voice-clone-actions">
+              <button id="btn-voice-clone-submit" type="submit" class="mini-ctrl-btn send-btn">✨ Tạo &amp; Lưu Giọng Clone</button>
+              <span id="voice-clone-status" class="voice-clone-status">Chọn file âm thanh hoặc bấm Thu 5s để test clone.</span>
+            </div>
+          </form>
+          <div id="voice-clone-list" class="voice-clone-list"></div>
         </div>
 
         <div class="voice-roster-head">
@@ -1213,6 +1247,15 @@
           <button id="btn-report" class="ctrl-btn" title="Mở màn hình hiển thị tiến độ báo cáo tùy chỉnh (Phím R)">
             <span>📊 Báo cáo</span><kbd>R</kbd>
           </button>
+          <button id="btn-break-time" class="ctrl-btn" title="Bật/Tắt Giờ giải lao thư giãn cho 18 AI Agent (Phím G)">
+            <span>☕ Giải lao</span><kbd>G</kbd>
+          </button>
+          <button id="btn-office-tour" class="ctrl-btn" title="Hướng dẫn tham quan văn phòng 3D (Phím H)">
+            <span>🧭 Tham quan</span><kbd>H</kbd>
+          </button>
+          <button id="btn-ai-guide" class="ctrl-btn" title="Bật/Tắt AI hướng dẫn theo ngữ cảnh click chuột (Phím I)">
+            <span>🤖 AI Hướng dẫn</span><kbd>I</kbd>
+          </button>
           <button id="btn-youtube" class="ctrl-btn" title="Mở YouTube Mini giải trí (Phím Y)">
             <span>YouTube</span><kbd>Y</kbd>
           </button>
@@ -1263,9 +1306,15 @@
           <span id="fs-status-pill" class="fs-status-pill" data-state="idle">SẴN SÀNG</span>
         </div>
         <div class="win-actions">
+          <button id="btn-max-factory-stage" type="button" class="icon-btn max-btn" title="Phóng to toàn màn hình Xưởng Thật" aria-label="Phóng to">⛶</button>
           <button id="btn-min-factory-stage" type="button" class="icon-btn min-btn" title="Thu nhỏ cửa sổ Xưởng Thật" aria-label="Thu nhỏ">–</button>
           <button id="btn-close-factory-stage" type="button" class="icon-btn" title="Đóng" aria-label="Đóng">✕</button>
         </div>
+      </div>
+
+      <div class="fs-progress-bar-wrap" aria-label="Tiến độ Xưởng Thật">
+        <div class="fs-progress-track"><div id="fs-progress-fill" class="fs-progress-fill" style="width:0%"></div></div>
+        <span id="fs-progress-pct" class="fs-progress-pct">0%</span>
       </div>
 
       <div id="fs-stepper" class="fs-stepper"></div>
@@ -1287,10 +1336,10 @@
         <div class="fs-right">
           <div class="fs-toolbar">
             <div class="fs-tool-group">
-              <button type="button" id="btn-fs-view-preview" class="mini-ctrl-btn send-btn active">👁 Giao diện Build</button>
+              <button type="button" id="btn-fs-view-preview" class="mini-ctrl-btn send-btn active" title="Màn hình hiển thị giao diện hoàn chỉnh sau khi phân tích">👁 Giao diện hoàn chỉnh</button>
               <button type="button" id="btn-fs-view-code" class="mini-ctrl-btn">&lt;/&gt; Mã nguồn thật</button>
-              <button type="button" id="btn-fs-view-design" class="mini-ctrl-btn ds-open-btn" title="Màn hình mô phỏng giao diện của AI Agent thiết kế">🎨 Studio Thiết kế</button>
-              <button type="button" id="btn-fs-studio-page" class="mini-ctrl-btn ds-open-btn" title="Mở trang Studio toàn màn hình để build theo prompt hoặc dán prompt từ AI">🪟 Studio toàn trang</button>
+              <button type="button" id="btn-fs-view-design" class="mini-ctrl-btn ds-open-btn" title="Màn hình mô phỏng giao diện của AI Agent thiết kế">🎨 Thiết kế Demo</button>
+              <button type="button" id="btn-fs-studio-page" class="mini-ctrl-btn ds-open-btn" title="Đưa thiết kế demo cuối cùng sang Studio toàn trang để chỉnh sửa và áp dụng">🪟 Đưa Demo qua Studio toàn trang</button>
             </div>
             <span id="fs-preview-build-badge" class="fs-build-badge hidden">⚙ Đang build...</span>
             <div class="fs-tool-group">
@@ -1396,12 +1445,61 @@
           <div class="fs-action-btns">
             <button type="button" id="btn-fs-focus-coderoom" class="mini-ctrl-btn" title="Đưa camera 3D tới Phòng Code">👁 Xem Phòng Code 3D</button>
             <button type="button" id="btn-fs-copy-prompt" class="mini-ctrl-btn">📋 Copy Prompt</button>
+            <button type="button" id="btn-fs-open-studio-gate" class="mini-ctrl-btn ds-open-btn hidden">🪟 Đưa Demo qua Studio toàn trang</button>
+            <button type="button" id="btn-fs-proceed-code" class="primary-btn hidden">⚡ Áp dụng thiết kế → Sang phần Code</button>
             <button type="button" id="btn-fs-antigravity" class="mini-ctrl-btn send-btn">🚀 Tiếp tục Code trên Antigravity</button>
-            <button type="button" id="btn-fs-approve" class="primary-btn fs-approve-btn">✓ Đạt yêu cầu → Leader tổng hợp vào Phòng Code</button>
+            <button type="button" id="btn-fs-approve" class="primary-btn fs-approve-btn">✓ Đạt yêu cầu → Build &amp; Tổng hợp Phòng Code</button>
           </div>
         </div>
       </div>
     </section>
+
+    <!-- Welcome & Gmail Provider Quota Modal -->
+    <section id="welcome-modal" class="welcome-modal hidden" role="dialog" aria-modal="true" aria-label="Chào mừng & Đăng nhập Gmail">
+      <div class="welcome-card glass-panel">
+        <div class="welcome-head">
+          <span>🌐 MRT SOFT HUB • TÀI KHOẢN &amp; HẠN MỨC AI</span>
+          <button id="btn-close-welcome" type="button" class="icon-btn" aria-label="Đóng">✕</button>
+        </div>
+        <div id="welcome-body" class="welcome-body"></div>
+      </div>
+    </section>
+
+    <!-- Guided 3D Office Tour Overlay Card -->
+    <aside id="office-tour-card" class="office-tour-card glass-panel hidden" role="region" aria-label="Hướng dẫn tham quan văn phòng 3D">
+      <div class="tour-head">
+        <span id="tour-step-pill" class="tour-step-pill">1 / 7</span>
+        <h3 id="tour-title" class="tour-title">Toàn cảnh Trung tâm Điều hành 3D</h3>
+        <button id="btn-tour-close" type="button" class="icon-btn" title="Đóng (ESC)" aria-label="Đóng">✕</button>
+      </div>
+      <p id="tour-desc" class="tour-desc"></p>
+      <div id="tour-tip" class="tour-tip"></div>
+      <div class="tour-footer">
+        <div id="tour-dots" class="tour-dots"></div>
+        <div class="tour-actions">
+          <button id="btn-tour-prev" type="button" class="mini-ctrl-btn">◀ Trước</button>
+          <button id="btn-tour-auto" type="button" class="mini-ctrl-btn active">⏸ Tạm dừng</button>
+          <button id="btn-tour-next" type="button" class="mini-ctrl-btn send-btn">Tiếp ▶</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- AI Contextual Click Guide Card -->
+    <aside id="ai-context-guide" class="ai-context-guide glass-panel hidden" role="complementary" aria-label="AI Hướng dẫn theo ngữ cảnh">
+      <div class="ai-guide-head">
+        <span id="ai-guide-badge" class="tour-step-pill">AI GUIDE</span>
+        <h3 id="ai-guide-title" class="tour-title">AI Hướng dẫn</h3>
+        <button id="btn-ai-guide-close" type="button" class="icon-btn" title="Tắt AI Hướng dẫn" aria-label="Đóng">✕</button>
+      </div>
+      <p id="ai-guide-body" class="tour-desc"></p>
+      <div id="ai-guide-next" class="tour-tip"></div>
+      <div id="ai-guide-status" class="ai-guide-status"></div>
+      <form id="ai-guide-ask-form" class="ai-guide-ask-row">
+        <input id="ai-guide-ask-input" type="text" placeholder="Hỏi thêm AI về mục này..." autocomplete="off" />
+        <button id="btn-ai-guide-deep" type="button" class="mini-ctrl-btn">✨ AI sâu</button>
+        <button type="submit" class="mini-ctrl-btn send-btn">Hỏi</button>
+      </form>
+    </aside>
 
     <!-- Full-Screen Live HD Screen Zoom Modal -->
     <section id="screen-zoom-modal" class="screen-zoom-modal hidden" role="dialog" aria-modal="true" aria-label="Phóng to màn hình xem chi tiết">

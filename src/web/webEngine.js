@@ -123,6 +123,31 @@ async function handleInner(method, url, bodyText) {
     case '/api/factory/gemini-test': { const t = await gem.testGemini(body); return json({ ...t, passed: t.ok, ok: true }); }
     case '/api/factory/gemini-image': return json({ ok: true, ...(await gem.generateGeminiImage(body)) });
     case '/api/factory/gemini-brief': return json({ ok: true, brief: await gem.generateGeminiBrief(body) });
+    case '/api/factory/quota-probe': return json(await gem.probeGeminiModelsQuota(body));
+    case '/api/factory/auth-send-otp': {
+      const email = String(body.email || '').trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return json({ ok: false, error: 'Địa chỉ email không hợp lệ (VD: ten@gmail.com hoặc ten@congty.vn).' }, 400);
+      }
+      const code = String(Math.floor(100000 + Math.random() * 900000));
+      globalThis.__mrtOtpStore = globalThis.__mrtOtpStore || new Map();
+      globalThis.__mrtOtpStore.set(email, { code, exp: Date.now() + 5 * 60 * 1000 });
+      return json({ ok: true, email, expiresInSec: 300, verificationCode: code });
+    }
+    case '/api/factory/auth-verify-otp': {
+      const email = String(body.email || '').trim().toLowerCase();
+      const code = String(body.code || '').trim();
+      const store = globalThis.__mrtOtpStore || new Map();
+      const rec = store.get(email);
+      if (!rec || rec.exp < Date.now()) {
+        return json({ ok: false, error: 'Mã xác nhận đã hết hạn — hãy bấm Gửi lại mã.' }, 400);
+      }
+      if (rec.code !== code) {
+        return json({ ok: false, error: 'Mã xác nhận không đúng.' }, 400);
+      }
+      store.delete(email);
+      return json({ ok: true, email, verified: true });
+    }
     default: return json({ ok: false, error: NEED_LOCAL }, 403);
   }
 }

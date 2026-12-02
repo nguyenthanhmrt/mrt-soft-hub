@@ -362,10 +362,19 @@ function buildClientFallbackBlueprint(payload = {}) {
   const prev = payload.previousBlueprint || null;
   const revNote = String(payload.revisionNote || '').trim();
   const revNum = revNote ? (Number(prev?.revisionNumber) || 1) + 1 : Number(prev?.revisionNumber) || 1;
+  const clauses = description
+    .split(/[\n.;•+|]+|\s*[-–—]\s+|,\s+|\s+(?:và|gồm|bao gồm|kèm|hỗ trợ|với)\s+/i)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 4 && s.length <= 120)
+    .slice(0, 5);
+  const defaultScreens =
+    clauses.length >= 2
+      ? clauses.slice(0, 4).map((c, i) => `${i + 1}. ${c.slice(0, 48)}`)
+      : [`Không gian chính: ${name}`, 'Quản lý Dữ liệu & Tác vụ', 'Cấu hình & Xuất dữ liệu'];
   const prevUi = prev?.uiSpec || { theme: 'dark', accentColor: '#38bdf8', layoutMode: 'standard', screens: [], extraFeatures: [], extraControls: [] };
   const nextUi = {
     ...prevUi,
-    screens: prevUi.screens?.length ? [...prevUi.screens] : ['Màn hình Chính', 'Quản lý Dữ liệu', 'Cài đặt & Bảo hành'],
+    screens: prevUi.screens?.length ? [...prevUi.screens] : defaultScreens,
     extraFeatures: [...(prevUi.extraFeatures || [])],
     extraControls: [...(prevUi.extraControls || [])],
   };
@@ -374,22 +383,31 @@ function buildClientFallbackBlueprint(payload = {}) {
     if (/tối|đêm|dark/i.test(revNote)) nextUi.theme = 'dark';
     nextUi.extraFeatures.push(revNote);
   }
+  const requirementTrace = clauses.map((c, idx) => ({
+    id: `clause-${idx + 1}`,
+    label: c,
+    screen: nextUi.screens[idx % nextUi.screens.length] || 'Màn hình chính',
+  }));
   return {
     analyzedAt: new Date().toISOString(),
     analystAgent: { code: 'AGENT-BA-02', name: 'Minh Thư', role: 'Business Analyst AI' },
     architectAgent: { code: 'AGENT-ARC-04', name: 'Huy Hoàng', role: 'Solution Architect AI' },
     uxAgent: { code: 'AGENT-UX-03', name: 'Quốc Anh', role: 'UX/UI Designer AI' },
     domain: 'smart_workspace',
-    domainLabel: 'Web & Cross-Platform App',
-    problemSummary: `Phân tích & xây dựng "${name}" cho ${platforms.map((p) => p.toUpperCase()).join(' + ')}.`,
+    domainLabel: name,
+    problemSummary: `Phân tích & xây dựng "${name}" (${platforms.map((p) => p.toUpperCase()).join(' + ')}) bám sát yêu cầu: ${description}.`,
     programmingDirection: [
-      'Chuẩn hóa mô hình dữ liệu & nghiệp vụ cốt lõi theo yêu cầu.',
+      `Yêu cầu gốc cần bám sát: "${description.slice(0, 160)}".`,
+      ...(clauses.length
+        ? [`Tổ chức chức năng theo đúng ${clauses.length} ý chính: ${clauses.join(' • ')}.`]
+        : ['Chuẩn hóa mô hình dữ liệu & nghiệp vụ cốt lõi theo yêu cầu.']),
       'Dựng giao diện tương tác trực quan, hỗ trợ desktop & mobile.',
       'Lưu trữ trạng thái cục bộ & kiểm thử nghiệm thu trước khi đóng gói.',
       ...(revNote ? [`[Chỉnh sửa #${revNum}] ${revNote}`] : []),
     ],
+    requirementTrace,
     modules: [
-      { name: 'Core Logic', owner: 'AGENT-TL-05 Tuấn Kiệt', detail: 'Xử lý nghiệp vụ chính' },
+      { name: 'Core Logic', owner: 'AGENT-TL-05 Tuấn Kiệt', detail: `Xử lý nghiệp vụ "${name}"` },
       { name: 'Interactive UI', owner: 'AGENT-UX-03 Quốc Anh', detail: 'Giao diện đáp ứng đa thiết bị' },
     ],
     uiSpec: nextUi,

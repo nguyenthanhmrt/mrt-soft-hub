@@ -15,6 +15,7 @@ import {
   LEADER_PROFILE,
   LEADER_STATION_IDX,
 } from '../sim/agentNetwork.js';
+import { markModelQuotaExhausted, markModelHealthy, getEnergySnapshot, autoSwitchOnQuotaExhausted, consumeModelEnergy } from './modelEnergy.js';
 
 const STORAGE_KEY = 'mrt_cit_voice_cfg_v1';
 const LOCAL_DIRECT_CANDIDATES = ['http://127.0.0.1:8002', 'http://127.0.0.1:8001'];
@@ -107,6 +108,34 @@ function pcmBase64ToAudioBlob(base64Data, mimeType = '') {
   return new Blob([wavBuf], { type: 'audio/wav' });
 }
 
+function encodeMonoWav(samples, sampleRate) {
+  const dataSize = samples.length * 2;
+  const buf = new ArrayBuffer(44 + dataSize);
+  const view = new DataView(buf);
+  const writeStr = (off, s) => {
+    for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i));
+  };
+  writeStr(0, 'RIFF');
+  view.setUint32(4, 36 + dataSize, true);
+  writeStr(8, 'WAVE');
+  writeStr(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, 'data');
+  view.setUint32(40, dataSize, true);
+  let off = 44;
+  for (let i = 0; i < samples.length; i++, off += 2) {
+    const s = Math.max(-1, Math.min(1, samples[i]));
+    view.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+  }
+  return new Blob([buf], { type: 'audio/wav' });
+}
+
 function getBrowserVietnameseVoice(gender) {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
   const all = window.speechSynthesis.getVoices() || [];
@@ -137,7 +166,20 @@ export function createCitVoiceController({
   const btnStart = document.getElementById('btn-voice-start');
   const btnStop = document.getElementById('btn-voice-stop');
   const btnRefresh = document.getElementById('btn-voice-refresh');
+  const btnOpenStudio = document.getElementById('btn-voice-open-studio');
   const btnClose = document.getElementById('btn-close-voice');
+
+  const cloneCountEl = document.getElementById('voice-clone-count');
+  const cloneForm = document.getElementById('voice-clone-form');
+  const cloneNameInput = document.getElementById('voice-clone-name');
+  const cloneGenderSel = document.getElementById('voice-clone-gender');
+  const cloneRegionSel = document.getElementById('voice-clone-region');
+  const cloneFileInput = document.getElementById('voice-clone-file');
+  const btnRecord = document.getElementById('btn-voice-record');
+  const cloneRefTextInput = document.getElementById('voice-clone-ref-text');
+  const btnCloneSubmit = document.getElementById('btn-voice-clone-submit');
+  const cloneStatusEl = document.getElementById('voice-clone-status');
+  const cloneListEl = document.getElementById('voice-clone-list');
 
   const engineModeSel = document.getElementById('voice-engine-mode');
   const geminiModelSel = document.getElementById('voice-gemini-model');
@@ -173,12 +215,29 @@ export function createCitVoiceController({
     status: 'offline',
     voices: [],
     health: null,
-    dir: 'E:\\New\\SOFT\\cit-voice-clone',
+    dir: 'cit voice (http://127.0.0.1:8001)',
   };
   let activeAbort = null;
   let currentObjectUrl = null;
   let pollTimer = null;
   let speechSessionToken = 0;
+  let autoStartAttempted = false;
+  let webAudioCtx = null;
+  let webAudioSource = null;
+  let recordedCloneBlob = null;
+  let isRecordingSample = false;
+
+  function unlockAudioPlayback() {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) {
+        if (!webAudioCtx || webAudioCtx.state === 'closed') webAudioCtx = new Ctx();
+        if (webAudioCtx.state === 'suspended') void webAudioCtx.resume();
+      }
+    } catch {
+      // Ignore AudioContext unlock error
+    }
+  }
 
   const isBrowserTtsSupported =
     typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
@@ -190,7 +249,11 @@ export function createCitVoiceController({
   function resolveActiveEngine() {
     const mode = config.engineMode || 'auto';
     if (mode === 'cit') return 'cit';
-    if (mode === 'gemini') return 'gemini';
+    if (mode === 'gemini') {
+      if (String(config.geminiApiKey || '').trim()) return 'gemini';
+      if (serverState.ready) return 'cit';
+      return 'gemini';
+    }
     if (mode === 'browser') return 'browser';
     if (serverState.ready) return 'cit';
     if (String(config.geminiApiKey || '').trim()) return 'gemini';
@@ -293,6 +356,7 @@ export function createCitVoiceController({
 
     for (const btn of rosterEl.querySelectorAll('[data-test-station]')) {
       btn.addEventListener('click', () => {
+        unlockAudioPlayback();
         const stIdx = Number(btn.dataset.testStation);
         const profile = ALL_PROFILES.find((item) => item.stationIndex === stIdx) || LEADER_PROFILE;
         const assign = getAgentAssignment(stIdx);
@@ -329,7 +393,7 @@ export function createCitVoiceController({
     }
 
     if (dirPathEl) {
-      dirPathEl.textContent = remote || detectedDirectUrl || serverState.dir || 'E:\\New\\SOFT\\cit-voice-clone';
+      dirPathEl.textContent = remote || detectedDirectUrl || serverState.dir || 'cit voice (127.0.0.1:8001)';
     }
 
     if (engineInfoEl) {
@@ -365,8 +429,74 @@ export function createCitVoiceController({
     if (btnSpeak) btnSpeak.disabled = !canSpeak;
     if (btnConvo) btnConvo.disabled = !canSpeak;
 
+    renderCloneList();
     renderRoster();
     notifyState();
+  }
+
+  function renderCloneList() {
+    const customVoices = (serverState.voices || []).filter((v) => v.preset === false);
+    if (cloneCountEl) {
+      cloneCountEl.textContent = `${customVoices.length} giọng clone`;
+    }
+    if (!cloneListEl) return;
+    if (customVoices.length === 0) {
+      cloneListEl.innerHTML = '';
+      return;
+    }
+    cloneListEl.innerHTML = customVoices
+      .map((v) => {
+        const f0 = v.f0_hz ? ` • F0 ${v.f0_hz}Hz` : '';
+        const meta = `${v.gender === 'female' ? '♀ Nữ' : '♂ Nam'} • ${v.region || 'VN'}${f0}`;
+        return `
+          <div class="voice-clone-item">
+            <div class="voice-clone-item-meta">
+              <b>🧬 ${v.name || v.id}</b>
+              <span>${meta}</span>
+            </div>
+            <div class="voice-clone-item-btns">
+              <button type="button" class="mini-ctrl-btn send-btn" data-clone-play="${v.id}" title="Nghe thử giọng clone này">▶</button>
+              <button type="button" class="mini-ctrl-btn" data-clone-leader="${v.id}" title="Gán cho Leader MRT">👑</button>
+              <button type="button" class="mini-ctrl-btn" data-clone-del="${v.id}" title="Xóa giọng clone">🗑</button>
+            </div>
+          </div>`;
+      })
+      .join('');
+
+    for (const btn of cloneListEl.querySelectorAll('[data-clone-play]')) {
+      btn.addEventListener('click', () => {
+        unlockAudioPlayback();
+        const vid = btn.dataset.clonePlay;
+        const txt = testInput?.value.trim() || 'Xin chào Sếp, đây là giọng tiếng Việt đã được clone.';
+        playCitEndpoint('speak', { text: txt, voice_id: vid, speed: config.speed, format: 'wav' }, vid);
+      });
+    }
+    for (const btn of cloneListEl.querySelectorAll('[data-clone-leader]')) {
+      btn.addEventListener('click', () => {
+        const vid = btn.dataset.cloneLeader;
+        updateAgentAssignment(LEADER_STATION_IDX, { voiceId: vid });
+        renderRoster();
+        if (cloneStatusEl) cloneStatusEl.textContent = `✓ Đã gán "${vid}" cho Leader MRT.`;
+      });
+    }
+    for (const btn of cloneListEl.querySelectorAll('[data-clone-del]')) {
+      btn.addEventListener('click', async () => {
+        const vid = btn.dataset.cloneDel;
+        const remote = normalizeBaseUrl(config.remoteUrl);
+        const directBase = remote || detectedDirectUrl;
+        const url = directBase
+          ? `${directBase}/api/voices/${encodeURIComponent(vid)}`
+          : `/api/voice/clone/${encodeURIComponent(vid)}`;
+        try {
+          const r = await fetch(url, { method: 'DELETE' });
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          if (cloneStatusEl) cloneStatusEl.textContent = `Đã xóa giọng "${vid}".`;
+          await refreshStatus();
+        } catch (err) {
+          if (cloneStatusEl) cloneStatusEl.textContent = `Lỗi xóa: ${err.message}`;
+        }
+      });
+    }
   }
 
   function schedulePolling() {
@@ -440,6 +570,16 @@ export function createCitVoiceController({
             const prevStatus = serverState.status;
             serverState = data;
             renderStatus();
+            if (
+              !autoStartAttempted &&
+              data.installed &&
+              !data.serverReachable &&
+              data.status === 'offline' &&
+              (config.engineMode === 'auto' || config.engineMode === 'cit')
+            ) {
+              autoStartAttempted = true;
+              void startServer();
+            }
             if (prevStatus !== serverState.status) {
               schedulePolling();
             }
@@ -552,6 +692,26 @@ export function createCitVoiceController({
     }
   }
 
+  function stopAudioElements() {
+    if (audioPlayer) {
+      audioPlayer.onended = null;
+      audioPlayer.onerror = null;
+      audioPlayer.pause();
+      audioPlayer.removeAttribute('src');
+      audioPlayer.load();
+    }
+    if (webAudioSource) {
+      try {
+        webAudioSource.onended = null;
+        webAudioSource.stop();
+      } catch {
+        // ignore
+      }
+      webAudioSource = null;
+    }
+    revokeCurrentUrl();
+  }
+
   function stopSpeaking() {
     speechSessionToken += 1;
     if (activeAbort) {
@@ -561,22 +721,18 @@ export function createCitVoiceController({
     if (isBrowserTtsSupported) {
       window.speechSynthesis.cancel();
     }
-    if (audioPlayer) {
-      audioPlayer.pause();
-      audioPlayer.removeAttribute('src');
-      audioPlayer.load();
-    }
-    revokeCurrentUrl();
+    stopAudioElements();
     if (speakingStatusEl) speakingStatusEl.textContent = 'Đã dừng phát âm thanh.';
   }
 
-  async function playBlobAudio(blob, speakerLabel, durationSec = '', waitForEnd = false) {
-    revokeCurrentUrl();
+  async function playBlobAudio(blob, speakerLabel, durationSec = '', waitForEnd = false, playbackRateOverride = null) {
+    stopAudioElements();
     currentObjectUrl = URL.createObjectURL(blob);
     if (!audioPlayer) return true;
 
+    const effectiveRate = playbackRateOverride !== null ? Number(playbackRateOverride) || 1.0 : Number(config.speed) || 1.0;
     audioPlayer.src = currentObjectUrl;
-    audioPlayer.playbackRate = Number(config.speed) || 1.05;
+    audioPlayer.playbackRate = effectiveRate;
 
     if (speakingStatusEl) {
       speakingStatusEl.textContent = durationSec
@@ -601,7 +757,32 @@ export function createCitVoiceController({
         .then(() => {
           if (!waitForEnd) done(true);
         })
-        .catch(() => {
+        .catch(async () => {
+          // Fallback to Web Audio API if <audio>.play() was blocked after async fetch
+          try {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) {
+              if (!webAudioCtx || webAudioCtx.state === 'closed') webAudioCtx = new Ctx();
+              if (webAudioCtx.state === 'suspended') await webAudioCtx.resume();
+              const arrBuf = await blob.arrayBuffer();
+              const decoded = await webAudioCtx.decodeAudioData(arrBuf);
+              const src = webAudioCtx.createBufferSource();
+              src.buffer = decoded;
+              src.playbackRate.value = effectiveRate;
+              src.connect(webAudioCtx.destination);
+              webAudioSource = src;
+              src.onended = () => {
+                if (webAudioSource === src) webAudioSource = null;
+                if (speakingStatusEl) speakingStatusEl.textContent = `Đã đọc xong (${speakerLabel}).`;
+                done(true);
+              };
+              src.start(0);
+              if (!waitForEnd) done(true);
+              return;
+            }
+          } catch {
+            // Fall through to manual play hint
+          }
           if (speakingStatusEl) {
             speakingStatusEl.textContent = `Đã tạo audio (${speakerLabel}) — bấm ▶ trên trình phát để nghe.`;
           }
@@ -647,7 +828,7 @@ export function createCitVoiceController({
       if (controller.signal.aborted) return false;
 
       const dur = res.headers.get('X-Duration-Seconds') || '';
-      return await playBlobAudio(blob, speakerLabel, dur, false);
+      return await playBlobAudio(blob, speakerLabel, dur, false, 1.0);
     } catch (err) {
       if (err?.name === 'AbortError') return false;
       if (speakingStatusEl) speakingStatusEl.textContent = `Lỗi tạo giọng CIT: ${err.message}`;
@@ -709,8 +890,18 @@ export function createCitVoiceController({
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         const msg = data?.error?.message || `HTTP ${res.status}`;
+        if (res.status === 429 || /quota|resource_exhausted/i.test(msg)) {
+          const nextModel = autoSwitchOnQuotaExhausted(modelId);
+          if (nextModel && nextModel.id.startsWith('gemini-') && nextModel.id !== modelId) {
+            config.geminiModel = nextModel.id;
+            saveConfig(config);
+          }
+          const usable = getEnergySnapshot().filter((m) => m.usable).map((m) => m.label).join(', ');
+          throw new Error(`Hết hạn mức ${modelId} (429) — đã tự chuyển sang ${nextModel?.label || 'CIT Voice'}. Dùng được: ${usable}`);
+        }
         throw new Error(msg);
       }
+      consumeModelEnergy(modelId, 10);
 
       const parts = data?.candidates?.[0]?.content?.parts || [];
       const audioPart = parts.find((p) => p?.inlineData?.data);
@@ -952,6 +1143,126 @@ export function createCitVoiceController({
     btnStart?.addEventListener('click', startServer);
     btnStop?.addEventListener('click', stopServer);
     btnRefresh?.addEventListener('click', refreshStatus);
+    btnOpenStudio?.addEventListener('click', async () => {
+      const targetUrl = normalizeBaseUrl(config.remoteUrl) || detectedDirectUrl || serverState.url || 'http://127.0.0.1:8001';
+      if (!serverState.ready && !normalizeBaseUrl(config.remoteUrl) && hasLocalBridge) {
+        await startServer();
+      }
+      window.open(targetUrl.replace(/\/+$/, '') + '/', '_blank', 'noopener');
+    });
+
+    btnRecord?.addEventListener('click', async () => {
+      if (isRecordingSample) return;
+      if (!navigator.mediaDevices?.getUserMedia) {
+        if (cloneStatusEl) cloneStatusEl.textContent = '⚠ Trình duyệt không hỗ trợ thu micro.';
+        return;
+      }
+      isRecordingSample = true;
+      btnRecord.disabled = true;
+      btnRecord.textContent = '⏺ 5s...';
+      if (cloneStatusEl) cloneStatusEl.textContent = '🎙 Đang thu âm mẫu 5 giây — hãy nói 1 câu tiếng Việt rõ ràng...';
+      let stream = null;
+      let ctx = null;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        ctx = new Ctx();
+        const src = ctx.createMediaStreamSource(stream);
+        const proc = ctx.createScriptProcessor(4096, 1, 1);
+        const chunks = [];
+        proc.onaudioprocess = (ev) => {
+          chunks.push(new Float32Array(ev.inputBuffer.getChannelData(0)));
+        };
+        src.connect(proc);
+        proc.connect(ctx.destination);
+        for (let sec = 5; sec > 0; sec--) {
+          btnRecord.textContent = `⏺ ${sec}s...`;
+          await new Promise((r) => setTimeout(r, 1000));
+        }
+        proc.disconnect();
+        src.disconnect();
+        const total = chunks.reduce((acc, c) => acc + c.length, 0);
+        const merged = new Float32Array(total);
+        let pos = 0;
+        for (const c of chunks) {
+          merged.set(c, pos);
+          pos += c.length;
+        }
+        recordedCloneBlob = encodeMonoWav(merged, ctx.sampleRate || 44100);
+        if (cloneFileInput) cloneFileInput.value = '';
+        if (cloneStatusEl) cloneStatusEl.textContent = '✓ Đã thu xong 5s WAV — nhập tên giọng rồi bấm "Tạo & Lưu Giọng Clone"!';
+      } catch (err) {
+        if (cloneStatusEl) cloneStatusEl.textContent = `⚠ Lỗi micro: ${err.message}`;
+      } finally {
+        stream?.getTracks().forEach((t) => t.stop());
+        ctx?.close().catch(() => {});
+        isRecordingSample = false;
+        btnRecord.disabled = false;
+        btnRecord.textContent = '🎙 Thu 5s';
+      }
+    });
+
+    cloneFileInput?.addEventListener('change', () => {
+      if (cloneFileInput.files?.length) {
+        recordedCloneBlob = null;
+        if (cloneStatusEl) cloneStatusEl.textContent = `Đã chọn: ${cloneFileInput.files[0].name}`;
+      }
+    });
+
+    cloneForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      unlockAudioPlayback();
+      const name = (cloneNameInput?.value || '').trim();
+      const file = cloneFileInput?.files?.[0] || null;
+      const audioBlob = file || recordedCloneBlob;
+      if (!name) {
+        if (cloneStatusEl) cloneStatusEl.textContent = '⚠ Hãy nhập tên giọng clone.';
+        return;
+      }
+      if (!audioBlob) {
+        if (cloneStatusEl) cloneStatusEl.textContent = '⚠ Hãy chọn file âm thanh (.wav/.mp3) hoặc bấm "Thu 5s".';
+        return;
+      }
+      if (!serverState.ready && hasLocalBridge) {
+        await startServer();
+      }
+      const fd = new FormData();
+      fd.append('name', name);
+      fd.append('gender', cloneGenderSel?.value || 'male');
+      fd.append('region', cloneRegionSel?.value || 'Bắc');
+      fd.append('ref_text', (cloneRefTextInput?.value || '').trim());
+      fd.append('description', 'Giọng clone từ MRT SOFT HUB');
+      fd.append('audio', audioBlob, file ? file.name : 'recorded-sample.wav');
+
+      if (btnCloneSubmit) btnCloneSubmit.disabled = true;
+      if (cloneStatusEl) cloneStatusEl.textContent = '⏳ Đang phân tích & lưu giọng clone...';
+      try {
+        const remote = normalizeBaseUrl(config.remoteUrl);
+        const directBase = remote || detectedDirectUrl;
+        const url = directBase ? `${directBase}/api/voices/clone` : '/api/voice/clone';
+        const res = await fetch(url, { method: 'POST', body: fd });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.ok === false) {
+          throw new Error(data.detail || data.error || `HTTP ${res.status}`);
+        }
+        const created = data.voice;
+        recordedCloneBlob = null;
+        if (cloneNameInput) cloneNameInput.value = '';
+        if (cloneRefTextInput) cloneRefTextInput.value = '';
+        if (cloneFileInput) cloneFileInput.value = '';
+        if (cloneStatusEl) {
+          cloneStatusEl.textContent = `✅ Đã tạo "${created.name}" (F0 ${created.f0_hz || '?'}Hz) — đang đọc thử...`;
+        }
+        await refreshStatus();
+        const sampleTxt = testInput?.value.trim() || `Xin chào Sếp, đây là giọng clone ${name} vừa tạo thành công.`;
+        await playCitEndpoint('speak', { text: sampleTxt, voice_id: created.id, speed: config.speed, format: 'wav' }, created.name);
+      } catch (err) {
+        if (cloneStatusEl) cloneStatusEl.textContent = `⚠ Lỗi clone: ${err.message}`;
+      } finally {
+        if (btnCloneSubmit) btnCloneSubmit.disabled = false;
+      }
+    });
+
     btnClose?.addEventListener('click', () => toggle(false));
     btnCancel?.addEventListener('click', stopSpeaking);
     btnResetRoster?.addEventListener('click', () => {
@@ -961,12 +1272,14 @@ export function createCitVoiceController({
 
     testForm?.addEventListener('submit', (e) => {
       e.preventDefault();
+      unlockAudioPlayback();
       const txt = testInput?.value.trim();
       if (!txt) return;
       speakAsLeader(txt, true);
     });
 
     btnConvo?.addEventListener('click', () => {
+      unlockAudioPlayback();
       const turns = getLatestConversationTurns?.() || [];
       if (turns.length === 0) {
         if (speakingStatusEl) speakingStatusEl.textContent = 'Chưa có lượt hội thoại nào giữa các AI Agent.';

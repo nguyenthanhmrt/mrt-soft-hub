@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
-import { designSpecFromGemini, generateGeminiBrief, geminiConfigured, listGeminiModels, testGemini, generateGeminiImage, chatGemini } from './geminiStudio.js';
+import { designSpecFromGemini, generateGeminiBrief, geminiConfigured, listGeminiModels, probeGeminiModelsQuota, testGemini, generateGeminiImage, chatGemini } from './geminiStudio.js';
 import {
   buildAppSpec,
   tryEnrichSpecWithAi,
@@ -17,6 +17,8 @@ import {
 const execFileAsync = promisify(execFile);
 
 export const DEFAULT_PROJECTS_DIR = path.resolve(process.cwd(), 'projects');
+export const DEFAULT_APK_START_EXE =
+  process.env.MRT_APK_START_EXE || path.resolve(process.cwd(), 'ApkStart', 'ApkStart.exe');
 
 // LOCAL-ONLY: while building, nothing may reach GitHub (push, gh workflow, gh auth). Set MRT_LOCAL_ONLY=0 to re-enable.
 export const LOCAL_ONLY = process.env.MRT_LOCAL_ONLY !== '0';
@@ -253,6 +255,7 @@ export async function analyzeProjectRequirement({
   revisionNote = '',
   previousBlueprint = null,
   geminiApiKey = '',
+  providerConfig = null,
 } = {}) {
   const cleanName = (name || 'MRT Smart App').trim();
   const slug = toSlug(cleanName);
@@ -264,6 +267,7 @@ export async function analyzeProjectRequirement({
     revisionNote,
     previousBlueprint,
     geminiApiKey,
+    providerConfig,
   });
   return {
     ok: true,
@@ -1023,6 +1027,23 @@ export async function launchProjectTest({ slug, platform, baseDir = DEFAULT_PROJ
 
   if (targetOut.platform === 'android') {
     if (targetOut.status === 'BUILT' && (await pathExists(resolvedPath))) {
+      if (await pathExists(DEFAULT_APK_START_EXE)) {
+        const child = spawn(DEFAULT_APK_START_EXE, [resolvedPath], {
+          cwd: path.dirname(DEFAULT_APK_START_EXE),
+          detached: true,
+          stdio: 'ignore',
+        });
+        child.unref();
+        return {
+          ok: true,
+          action: 'launched_apkstart',
+          platform: 'android',
+          fullPath: resolvedPath,
+          launcher: DEFAULT_APK_START_EXE,
+          message: `Đã mở ApkStart để chạy test ${path.basename(resolvedPath)}!`,
+        };
+      }
+
       const adbDevices = await runTool('adb', ['devices'], projectDir, 8000);
       const hasOnlineDevice =
         adbDevices.ok &&
@@ -1916,3 +1937,5 @@ export async function geminiChat({ slug = '', includeProject = false, baseDir = 
   }
   return chatGemini({ ...rest, context });
 }
+
+export { probeGeminiModelsQuota };

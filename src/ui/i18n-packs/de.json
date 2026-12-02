@@ -223,7 +223,45 @@
   "#btn-settings span": "⚙ Anpassen",
   "#btn-ops-board span": "📺 Ops Board",
   "#btn-zoom-screen span": "🔍 HD-Zoom",
-  "#btn-reset span": "Zurücksetzen"
+  "#btn-reset span": "Zurücksetzen",
+  ".welcome-head span": "🌐 MRT SOFT HUB • KONTO & KI-KONTINGENT",
+  ".fs-badge": "⚙ ECHTE FABRIK • KI-PIPELINE",
+  "[data-fs-tab=\"analysis\"]": "🧠 Analyse & Plan",
+  "[data-fs-tab=\"timeline\"]": "⏱ Zeitachse",
+  "[data-fs-tab=\"agents\"]": "🤖 KI-Agenten",
+  "[data-fs-tab=\"coderoom\"]": "🏛 Code-Raum",
+  "#btn-fs-view-preview": "👁 Vollständige UI",
+  "#btn-fs-view-code": "</> Quellcode",
+  "#btn-fs-view-design": "🎨 Design-Demo",
+  "#btn-fs-studio-page": "🪟 Im Studio öffnen",
+  "#btn-fs-both": "⇄ Nebeneinander",
+  "#btn-fs-mobile": "📱 Mobil",
+  "#btn-fs-desktop": "🖥 Desktop",
+  "#btn-fs-revise": "🛠 Überarbeiten — KI",
+  "#btn-fs-focus-coderoom": "👁 3D-Coderaum",
+  "#btn-fs-copy-prompt": "📋 Prompt kopieren",
+  "#btn-fs-open-studio-gate": "🪟 Im Studio bearbeiten",
+  "#btn-fs-antigravity": "🚀 In Antigravity fortsetzen",
+  "#btn-fs-approve": "✓ Genehmigen → Build",
+  ".fs-chip-label": "Schnell-Feedback KI:",
+  "#ds-send": "Senden ▶",
+  "#ds-sync": "🔨 Synchronisieren & Bauen",
+  "#fs-project-title": "Echtes Fabrikprojekt",
+  "#fs-status-pill": "BEREIT",
+  ".fs-dev-app-title": "Windows • App",
+  "#ds-state": "Bereit für Design-Anweisungen",
+  "#ds-bar-title": "Windows • Live-Mockup",
+  "#fs-footer-status": "UI prüfen, dann zum Bauen freigeben oder überarbeiten.",
+  "#fs-code-viewer": "// Noch kein Quellcode.",
+  "#ds-chips button:nth-child(1)": "🟣 Lila + Rund",
+  "#ds-chips button:nth-child(2)": "☀ Hell + Großer Text",
+  "#ds-chips button:nth-child(3)": "🟢 Grün + Kompakt",
+  "#ds-chips button:nth-child(4)": "🌙 Dunkel + Pink + Eckig",
+  "#ds-chips button:nth-child(5)": "↺ Standard",
+  ".fs-rev-chips-row button:nth-child(2)": "☀ Helles Design",
+  ".fs-rev-chips-row button:nth-child(3)": "📞 Kurzwahl hinzufügen",
+  ".fs-rev-chips-row button:nth-child(4)": "📊 Statistik & Verlauf",
+  ".fs-rev-chips-row button:nth-child(5)": "📱 Mobil Kompakt"
  },
  "placeholder": {
   "#input-proj-name": "z. B. SmartPOS Omnichannel",
@@ -248,7 +286,9 @@
   "#voice-gemini-key": "Gemini-API-Schlüssel einfügen (wird nur lokal im Browser gespeichert) …",
   "#voice-remote-url": "CIT-Voice-Clone-URL (leer = automatisch 127.0.0.1:8002 erkennen, oder Tunnel https://...)",
   "#voice-test-input": "Text eingeben, den Leader MRT sprechen soll …",
-  "#rep-cfg-title": "z. B. PROJEKTFORTSCHRITTSBERICHT — MRT SOFT HUB"
+  "#rep-cfg-title": "z. B. PROJEKTFORTSCHRITTSBERICHT — MRT SOFT HUB",
+  "#ds-input": "UI-Änderung anfordern (z. B. Orange, rund, größer)...",
+  "#fs-revision-input": "Änderungen nötig? Feedback für KI-Agenten eingeben..."
  },
  "label": {
   "#col-wall": "Wandfarbe",
@@ -360,5 +400,24 @@
    "short": "6. Ops & SLA",
    "full": "6. Betrieb & Gewährleistung"
   }
- ]
+ ],
+ "tr": {
+  "AI Analysis & Plan": "KI-Analyse & Plan",
+  "UI Design Demo Screen": "UI-Design-Demo",
+  "Full Studio (Edit & Apply)": "Voll-Studio (Bearbeiten)",
+  "Compile & Source (Code Phase)": "Kompilierung & Code",
+  "Code Room & Antigravity": "Coderaum & Antigravity",
+  "Waiting for AI Agents to analyze requirements...": "Warte auf KI-Analyse...",
+  "📥 Submitted Requirements": "📥 Eingereichte Anforderungen",
+  "🧠 AI Analysts": "🧠 KI-Analysten",
+  "📐 Implementation Plan": "📐 Implementierungsplan",
+  "🧩 AI Module Assignments": "🧩 KI-Module",
+  "🔊 Speak Report": "🔊 Bericht vorlesen",
+  "No handoff milestones yet.": "Noch keine Meilensteine.",
+  "⚡ Available Model Energy Bar:": "⚡ Verfügbare Modell-Energie:",
+  "🔄 Check Key": "🔄 Key prüfen",
+  "Usable now:": "Nutzbar:",
+  "Usable": "Nutzbar",
+  "Exhausted": "Erschöpft"
+ }
 }

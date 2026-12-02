@@ -223,7 +223,45 @@
   "#btn-settings span": "⚙ Kustomisasi",
   "#btn-ops-board span": "📺 Papan Ops",
   "#btn-zoom-screen span": "🔍 Zoom HD",
-  "#btn-reset span": "Reset"
+  "#btn-reset span": "Reset",
+  ".welcome-head span": "🌐 MRT SOFT HUB • AKUN & KUOTA AI",
+  ".fs-badge": "⚙ PABRIK NYATA • ALUR AI",
+  "[data-fs-tab=\"analysis\"]": "🧠 Analisis & Rencana",
+  "[data-fs-tab=\"timeline\"]": "⏱ Linimasa Serah Terima",
+  "[data-fs-tab=\"agents\"]": "🤖 Agen AI & Prompt",
+  "[data-fs-tab=\"coderoom\"]": "🏛 Ruang Kode",
+  "#btn-fs-view-preview": "👁 UI Lengkap",
+  "#btn-fs-view-code": "</> Kode Sumber",
+  "#btn-fs-view-design": "🎨 Demo Desain",
+  "#btn-fs-studio-page": "🪟 Kirim ke Studio Penuh",
+  "#btn-fs-both": "⇄ Berdampingan",
+  "#btn-fs-mobile": "📱 Ponsel",
+  "#btn-fs-desktop": "🖥 Desktop",
+  "#btn-fs-revise": "🛠 Revisi — Minta AI",
+  "#btn-fs-focus-coderoom": "👁 Lihat Ruang Kode 3D",
+  "#btn-fs-copy-prompt": "📋 Salin Prompt",
+  "#btn-fs-open-studio-gate": "🪟 Edit di Studio Penuh",
+  "#btn-fs-antigravity": "🚀 Lanjut di Antigravity",
+  "#btn-fs-approve": "✓ Setujui → Build & Kirim",
+  ".fs-chip-label": "Umpan balik cepat AI:",
+  "#ds-send": "Kirim ▶",
+  "#ds-sync": "🔨 Sinkronkan & Build Ulang",
+  "#fs-project-title": "Proyek Pabrik Nyata",
+  "#fs-status-pill": "SIAP",
+  ".fs-dev-app-title": "Windows • Aplikasi",
+  "#ds-state": "Siap menerima arahan desain",
+  "#ds-bar-title": "Windows • Mockup Langsung",
+  "#fs-footer-status": "Tinjau UI, lalu setujui untuk build atau minta revisi AI.",
+  "#fs-code-viewer": "// Belum ada kode sumber.",
+  "#ds-chips button:nth-child(1)": "🟣 Ungu + Bulat",
+  "#ds-chips button:nth-child(2)": "☀ Terang + Teks Besar",
+  "#ds-chips button:nth-child(3)": "🟢 Hijau + Ringkas",
+  "#ds-chips button:nth-child(4)": "🌙 Gelap + Pink + Kotak",
+  "#ds-chips button:nth-child(5)": "↺ Default",
+  ".fs-rev-chips-row button:nth-child(2)": "☀ Tema Terang",
+  ".fs-rev-chips-row button:nth-child(3)": "📞 Tambah Panggil Cepat",
+  ".fs-rev-chips-row button:nth-child(4)": "📊 Tambah Statistik",
+  ".fs-rev-chips-row button:nth-child(5)": "📱 Ringkas Mobile"
  },
  "placeholder": {
   "#input-proj-name": "mis. SmartPOS Omnichannel",
@@ -248,7 +286,9 @@
   "#voice-gemini-key": "Tempel API Key Gemini (disimpan lokal di browser saja)...",
   "#voice-remote-url": "URL CIT Voice Clone (kosong = deteksi otomatis 127.0.0.1:8002, atau Tunnel https://...)",
   "#voice-test-input": "Masukkan teks untuk dibacakan Leader MRT...",
-  "#rep-cfg-title": "mis. LAPORAN KEMAJUAN PROYEK — MRT SOFT HUB"
+  "#rep-cfg-title": "mis. LAPORAN KEMAJUAN PROYEK — MRT SOFT HUB",
+  "#ds-input": "Pesan untuk ubah UI langsung (mis: oranye, bulat, teks besar)",
+  "#fs-revision-input": "Perlu ubahan? Masukkan masukan untuk revisi AI..."
  },
  "label": {
   "#col-wall": "Warna Dinding",
@@ -360,5 +400,24 @@
    "short": "6. Ops & SLA",
    "full": "6. Operasi & Garansi"
   }
- ]
+ ],
+ "tr": {
+  "AI Analysis & Plan": "Analisis & Rencana AI",
+  "UI Design Demo Screen": "Layar Demo Desain UI",
+  "Full Studio (Edit & Apply)": "Studio Penuh (Edit & Terapkan)",
+  "Compile & Source (Code Phase)": "Kompilasi & Kode",
+  "Code Room & Antigravity": "Ruang Kode & Antigravity",
+  "Waiting for AI Agents to analyze requirements...": "Menunggu agen AI menganalisis...",
+  "📥 Submitted Requirements": "📥 Kebutuhan Masuk",
+  "🧠 AI Analysts": "🧠 Analis AI",
+  "📐 Implementation Plan": "📐 Rencana Implementasi",
+  "🧩 AI Module Assignments": "🧩 Pembagian Modul AI",
+  "🔊 Speak Report": "🔊 Baca Laporan",
+  "No handoff milestones yet.": "Belum ada riwayat serah terima.",
+  "⚡ Available Model Energy Bar:": "⚡ Bar Energi Model Tersedia:",
+  "🔄 Check Key": "🔄 Cek Kunci",
+  "Usable now:": "Dapat digunakan:",
+  "Usable": "Tersedia",
+  "Exhausted": "Habis"
+ }
 }

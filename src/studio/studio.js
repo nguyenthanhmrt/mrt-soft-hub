@@ -1,5 +1,6 @@
 // MRT Studio — full-page builder: type a prompt, paste a brief written by another AI, or create a new app from it.
 import { installWebEngine } from '../web/webEngine.js';
+import { STUDIO_LANGS, getStudioLang, setStudioLang, applyStudioI18n, stTr } from './studioI18n.js';
 installWebEngine();
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -587,6 +588,13 @@ function init() {
 
   initGemini();
   initAiStudio();
+  const langSel = $('#studio-lang');
+  if (langSel) {
+    langSel.innerHTML = STUDIO_LANGS.map((l) => `<option value="${l.id}">${l.label}</option>`).join('');
+    langSel.value = getStudioLang();
+    langSel.addEventListener('change', () => setStudioLang(langSel.value));
+  }
+  applyStudioI18n(getStudioLang());
   setDevice('desktop');
   boot();
 }
@@ -596,10 +604,10 @@ async function boot() {
   try {
     await api('/api/factory/status');
     $('#srv-pill').dataset.kind = 'ok';
-    $('#srv-pill').textContent = '● PC Local đã kết nối';
+    $('#srv-pill').textContent = stTr('● PC Local đã kết nối', '● PC Local Connected');
   } catch (e) {
     $('#srv-pill').dataset.kind = 'bad';
-    $('#srv-pill').textContent = '○ Chưa kết nối server';
+    $('#srv-pill').textContent = stTr('○ Chưa kết nối server', '○ Server Offline');
     stageState('bad', e.message);
     return;
   }
@@ -607,7 +615,17 @@ async function boot() {
     await loadProjects(q.get('slug') || '');
     if (q.get('mode')) setMode(q.get('mode'));
     if (q.get('slug')) await selectProject(q.get('slug'));
+    if (q.get('from') === 'demo') {
+      stageState('ok', stTr('🖼 Đã nhận thiết kế Demo cuối cùng từ Xưởng Thật — chỉnh sửa rồi bấm Áp dụng!', '🖼 Received final Demo UI from Real Factory — edit & Apply!'));
+    }
   } catch (e) { toast(e.message, true); }
 }
+
+window.addEventListener('message', (ev) => {
+  if (ev?.data?.type === 'mrt-demo-snapshot' && ev.data.html && !$('#fr-desktop')?.srcdoc) {
+    showPreview(ev.data.html);
+    stageState('ok', '🖼 Đã nạp hình ảnh Demo cuối cùng vào Studio toàn trang');
+  }
+});
 
 init();

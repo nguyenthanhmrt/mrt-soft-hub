@@ -223,7 +223,45 @@
   "#btn-settings span": "⚙ 사용자 설정",
   "#btn-ops-board span": "📺 운영 보드",
   "#btn-zoom-screen span": "🔍 HD 확대",
-  "#btn-reset span": "초기화"
+  "#btn-reset span": "초기화",
+  ".welcome-head span": "🌐 MRT SOFT HUB • 계정 & AI 한도",
+  ".fs-badge": "⚙ 실제 공장 • AI 파이프라인",
+  "[data-fs-tab=\"analysis\"]": "🧠 분석 및 계획",
+  "[data-fs-tab=\"timeline\"]": "⏱ 전달 타임라인",
+  "[data-fs-tab=\"agents\"]": "🤖 AI 에이전트",
+  "[data-fs-tab=\"coderoom\"]": "🏛 코드 룸",
+  "#btn-fs-view-preview": "👁 완성 UI",
+  "#btn-fs-view-code": "</> 실제 소스 코드",
+  "#btn-fs-view-design": "🎨 디자인 데모",
+  "#btn-fs-studio-page": "🪟 전체 스튜디오로 보내기",
+  "#btn-fs-both": "⇄ 나란히 보기",
+  "#btn-fs-mobile": "📱 모바일",
+  "#btn-fs-desktop": "🖥 데스크톱",
+  "#btn-fs-revise": "🛠 수정 — AI에 요청",
+  "#btn-fs-focus-coderoom": "👁 3D 코드실 보기",
+  "#btn-fs-copy-prompt": "📋 프롬프트 복사",
+  "#btn-fs-open-studio-gate": "🪟 전체 스튜디오 편집",
+  "#btn-fs-antigravity": "🚀 Antigravity에서 계속",
+  "#btn-fs-approve": "✓ 승인 → 빌드 및 코드실 전달",
+  ".fs-chip-label": "빠른 AI 피드백:",
+  "#ds-send": "전송 ▶",
+  "#ds-sync": "🔨 소스 동기화 및 재빌드",
+  "#fs-project-title": "실제 공장 프로젝트",
+  "#fs-status-pill": "준비됨",
+  ".fs-dev-app-title": "Windows • 앱",
+  "#ds-state": "디자인 지시 대기 중",
+  "#ds-bar-title": "Windows • 실시간 목업",
+  "#fs-footer-status": "UI를 확인한 후 승인(빌드)하거나 AI 수정을 요청하세요.",
+  "#fs-code-viewer": "// 아직 소스 코드가 없습니다.",
+  "#ds-chips button:nth-child(1)": "🟣 보라 + 둥글게",
+  "#ds-chips button:nth-child(2)": "☀ 밝게 + 큰 글자",
+  "#ds-chips button:nth-child(3)": "🟢 초록 + 간결",
+  "#ds-chips button:nth-child(4)": "🌙 어둡게 + 핑크 + 각지게",
+  "#ds-chips button:nth-child(5)": "↺ 기본값",
+  ".fs-rev-chips-row button:nth-child(2)": "☀ 라이트 테마",
+  ".fs-rev-chips-row button:nth-child(3)": "📞 빠른 통화 추가",
+  ".fs-rev-chips-row button:nth-child(4)": "📊 통계 및 기록 추가",
+  ".fs-rev-chips-row button:nth-child(5)": "📱 모바일 최적화"
  },
  "placeholder": {
   "#input-proj-name": "예: SmartPOS Omnichannel",
@@ -248,7 +286,9 @@
   "#voice-gemini-key": "Gemini API 키를 붙여넣으세요 (브라우저에만 로컬 저장됩니다)...",
   "#voice-remote-url": "CIT Voice Clone URL (비워 두면 127.0.0.1:8002 자동 감지 또는 터널 https://...)",
   "#voice-test-input": "리더 MRT가 읽을 텍스트를 입력하세요...",
-  "#rep-cfg-title": "예: 프로젝트 진행 보고서 — MRT SOFT HUB"
+  "#rep-cfg-title": "예: 프로젝트 진행 보고서 — MRT SOFT HUB",
+  "#ds-input": "디자인 AI에게 지시 (예: 주황색, 둥근 모서리, 큰 글자)",
+  "#fs-revision-input": "수정이 필요하신가요? AI 에이전트에게 요청을 입력하세요..."
  },
  "label": {
   "#col-wall": "벽 색상",
@@ -360,5 +400,24 @@
    "short": "6. 운영 & SLA",
    "full": "6. 운영 & 보증"
   }
- ]
+ ],
+ "tr": {
+  "AI Analysis & Plan": "AI 분석 및 설계 계획",
+  "UI Design Demo Screen": "UI 디자인 데모 화면",
+  "Full Studio (Edit & Apply)": "전체 스튜디오(편집·적용)",
+  "Compile & Source (Code Phase)": "컴파일 및 소스(코드 단계)",
+  "Code Room & Antigravity": "코드실 & Antigravity",
+  "Waiting for AI Agents to analyze requirements...": "AI 에이전트 분석 대기 중...",
+  "📥 Submitted Requirements": "📥 입력된 요구사항",
+  "🧠 AI Analysts": "🧠 분석 담당 AI",
+  "📐 Implementation Plan": "📐 구현 계획",
+  "🧩 AI Module Assignments": "🧩 AI 모듈 배정",
+  "🔊 Speak Report": "🔊 음성 보고",
+  "No handoff milestones yet.": "아직 전달 내역이 없습니다.",
+  "⚡ Available Model Energy Bar:": "⚡ 사용 가능 모델 에너지:",
+  "🔄 Check Key": "🔄 키 확인",
+  "Usable now:": "사용 가능:",
+  "Usable": "사용 가능",
+  "Exhausted": "한도 소진"
+ }
 }
