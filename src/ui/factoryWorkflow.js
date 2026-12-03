@@ -20,6 +20,16 @@ import { getAgentVoice, getVoicesForAgent, setAgentVoice, listVoices, speakSegme
 import { renderEnergyBarHtml, probeApiKeyEnergy, hasAnyExhaustedModel, markModelQuotaExhausted, onEnergyChange, autoSwitchOnQuotaExhausted, consumeModelEnergy } from './modelEnergy.js';
 import { getActiveApiConfig, getProviderConfig, saveProviderConfig, resolveModelForTask } from './apiProviders.js';
 import { tr } from './i18n.js';
+import { isUnreachablePreviewUrl } from './titleUtils.js';
+
+// Trên web tĩnh, đường /preview/<slug>/ không mở được trong iframe (chỉ
+// fetch() mới qua được Web Engine) — kiểm tra bằng helper thuần này.
+function previewRouteIsDead(url) {
+  return isUnreachablePreviewUrl(
+    url,
+    typeof window !== 'undefined' && Boolean(window.__MRT_WEB_ENGINE__)
+  );
+}
 
 function formatClock(date = new Date()) {
   const hh = String(date.getHours()).padStart(2, '0');
@@ -549,12 +559,17 @@ export function createFactoryWorkflowController({
     if (state.dsDevice !== 'desktop') frames.push(dsFrame2El);
     const name = state.blueprint?.name || state.projectCfg?.name || '';
     if (devAppTitleEl) devAppTitleEl.textContent = `Windows • ${name || 'Ứng dụng'} (mô phỏng)`;
+    // Đường /preview/<slug>/ trên web tĩnh mở ra 404 GitHub Pages trong
+    // iframe (Web Engine chỉ chặn được fetch, không chặn được điều hướng
+    // khung): ưu tiên bản HTML dự phòng qua srcdoc, và không bao giờ điều
+    // hướng khung vào đường chết khi không có bản dự phòng.
+    const previewDead = previewRouteIsDead(state.previewUrl);
     for (const fr of frames) {
       if (!fr) continue;
-      if (state.previewHtmlFallback && !state.previewUrl) {
+      if (state.previewHtmlFallback && (!state.previewUrl || previewDead)) {
         fr.removeAttribute('src');
         fr.srcdoc = state.previewHtmlFallback;
-      } else if (state.previewUrl) {
+      } else if (state.previewUrl && !previewDead) {
         const abs = resolveFactoryAssetUrl(state.previewUrl);
         const sep = abs.includes('?') ? '&' : '?';
         fr.removeAttribute('srcdoc');
@@ -1245,7 +1260,14 @@ export function createFactoryWorkflowController({
     };
     state.blueprint = proj.blueprint || null;
     state.handoffs = Array.isArray(proj.workflow?.handoffs) ? [...proj.workflow.handoffs] : [];
-    state.previewUrl = proj.previewUrl || `/preview/${proj.slug}/`;
+    // Chỉ giữ link xem trước khi nó mở được thật: URL tuyệt đối (VD link công
+    // khai của Worker) hoặc khi có máy chủ thật. Đường /preview/<slug>/ trên
+    // web tĩnh mở ra 404 GitHub Pages trong iframe — để trống để
+    // refreshCodeBundle nạp bản HTML dự phòng qua srcdoc.
+    const rawPreview = proj.previewUrl || '';
+    state.previewUrl = /^https?:\/\//i.test(rawPreview)
+      ? rawPreview
+      : (typeof window !== 'undefined' && window.__MRT_WEB_ENGINE__ ? '' : `/preview/${proj.slug}/`);
     state.buildResult = { ok: true, slug: proj.slug, projectDir: proj.projectDir, outputs: proj.outputs || [], meta: proj };
     state.stepState = proj.workflow?.status === 'code_room_ready'
       ? ['done', 'done', 'done', 'done', 'done']
@@ -1300,11 +1322,12 @@ export function createFactoryWorkflowController({
   modeDesktopBtn?.addEventListener('click', () => setPreviewDevice('desktop'));
   reloadPreviewBtn?.addEventListener('click', () => loadPreviewFrame(true));
   openTabBtn?.addEventListener('click', () => {
-    if (state.previewUrl) {
+    if (state.previewUrl && !previewRouteIsDead(state.previewUrl)) {
       window.open(resolveFactoryAssetUrl(state.previewUrl), '_blank', 'noopener');
       return;
     }
-    // Chế độ Web Engine không có previewUrl: mở bản HTML đang xem bằng blob URL.
+    // Chế độ Web Engine không có previewUrl (hoặc đường preview chết trên web
+    // tĩnh): mở bản HTML đang xem bằng blob URL.
     const html = state.aiHtml || state.previewHtmlFallback;
     if (html) {
       const blob = new Blob([html], { type: 'text/html;charset=utf-8' });

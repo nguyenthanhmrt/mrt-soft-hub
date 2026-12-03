@@ -59,7 +59,7 @@ import {
 } from './ui/factoryClient.js';
 import { createFactoryWorkflowController } from './ui/factoryWorkflow.js';
 import { describeBuildResult } from './ui/buildSummary.js';
-import { formatHeaderProjectName } from './ui/titleUtils.js';
+import { formatHeaderProjectName, isUnreachablePreviewUrl } from './ui/titleUtils.js';
 import {
   openBrowserOutputPreview,
   downloadBrowserOutput,
@@ -1099,6 +1099,19 @@ async function handleTestOutput(slug, platform, testUrl, isBrowserBuilt = false)
     return;
   }
   if (platform === 'web' && testUrl) {
+    // Trên web tĩnh, đường /preview/<slug>/ mở ra 404 GitHub Pages (tab mới
+    // không qua được Web Engine như fetch): mở bản HTML đang chạy trong
+    // Xưởng bằng blob URL thay vì điều hướng vào đường chết.
+    if (isUnreachablePreviewUrl(testUrl, typeof window !== 'undefined' && Boolean(window.__MRT_WEB_ENGINE__))) {
+      const html = factoryWorkflow.getState().aiHtml || factoryWorkflow.getState().previewHtmlFallback;
+      if (html) {
+        window.open(URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' })), '_blank', 'noopener');
+        appendFactoryLog('[TEST WEB] Đã mở bản chạy thử (blob) — đường /preview/ không phục vụ được trên web tĩnh.');
+      } else {
+        appendFactoryLog('[TEST WEB] ⚠ Chưa có giao diện để mở — hãy chạy Xưởng Thật trước.');
+      }
+      return;
+    }
     const absUrl = resolveFactoryAssetUrl(testUrl);
     window.open(absUrl, '_blank', 'noopener');
     appendFactoryLog(`[TEST WEB] Đã mở bản chạy thử tại ${absUrl}`);

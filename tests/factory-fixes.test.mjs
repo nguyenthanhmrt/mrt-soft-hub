@@ -2,6 +2,9 @@
 // Chạy: node tests/factory-fixes.test.mjs
 // Không cần test runner, không cần trình duyệt: fetch + localStorage được mock.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { register } from 'node:module';
 
 // i18n thật dùng import.meta.glob (Vite-only) -> stub nó trong Node thuần.
@@ -35,9 +38,10 @@ const {
 } = await import('../src/ui/aiCodeGen.js');
 const { buildProjectReadme } = await import('../src/ui/projectReadme.js');
 const { hasRealBinary, describeBuildResult } = await import('../src/ui/buildSummary.js');
-const { formatHeaderProjectName } = await import('../src/ui/titleUtils.js');
+const { formatHeaderProjectName, isUnreachablePreviewUrl } = await import('../src/ui/titleUtils.js');
+const { canonicalProjectName: canonicalBrowserName, scaffoldBrowserProject, listBrowserProjects } = await import('../src/ui/browserBuilder.js');
 const { analyzeRequirementSpec } = await import('../server/appGenerators.js');
-const { analyzeProjectRequirement } = await import('../server/factoryEngine.js');
+const { analyzeProjectRequirement, canonicalProjectName, scaffoldProject, listProjects, consolidateToCodeRoom } = await import('../server/factoryEngine.js');
 
 function sampleHtml() {
   const pad = 'x'.repeat(600);
@@ -298,6 +302,106 @@ await test('extractHtml / sanitizeGeneratedHtml / checkAiWebAppHtml / injectPrev
   const once = injectPreviewErrorCollector(sampleHtml());
   assert.equal(injectPreviewErrorCollector(once), once);
   assert.match(once, /mrt-preview-error/);
+});
+
+// ---------- Gap 1 (re-check): trùng mục dự án đã lưu ----------
+await test('canonicalProjectName bỏ hậu tố nền tảng, giữ hậu tố khác', () => {
+  assert.equal(canonicalProjectName('SmartPOS Bán Hàng Đa Chi Nhánh (Android + Windows)'), 'SmartPOS Bán Hàng Đa Chi Nhánh');
+  assert.equal(canonicalProjectName('SmartPOS Bán Hàng Đa Chi Nhánh (android, windows)'), 'SmartPOS Bán Hàng Đa Chi Nhánh');
+  assert.equal(canonicalProjectName('App Quản Lý (Web)'), 'App Quản Lý');
+  assert.equal(canonicalProjectName('SmartPOS Bán Hàng Đa Chi Nhánh'), 'SmartPOS Bán Hàng Đa Chi Nhánh');
+  assert.equal(canonicalProjectName('App (Beta)'), 'App (Beta)');
+  assert.equal(canonicalProjectName('App (v2)'), 'App (v2)');
+  assert.equal(canonicalProjectName('(Android)'), '(Android)');
+  assert.equal(canonicalBrowserName('SmartPOS (Android + Windows)'), 'SmartPOS');
+  assert.equal(canonicalBrowserName('App (Beta)'), 'App (Beta)');
+});
+
+await test('listProjects gộp 2 thư mục trùng (tên có/không có hậu tố) thành 1 mục', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mrt-test-list-'));
+  try {
+    const writeMeta = (slug, name, createdAt) => {
+      fs.mkdirSync(path.join(dir, slug), { recursive: true });
+      fs.writeFileSync(path.join(dir, slug, 'project.meta.json'), JSON.stringify({
+        name, slug, platforms: ['android', 'windows'], createdAt, outputs: [],
+      }));
+    };
+    // Thư mục cũ: tên đầy đủ, slug bị cắt ở 36 ký tự.
+    writeMeta('smartpos-ban-hang-da-chi-nhanh-andr', 'SmartPOS Bán Hàng Đa Chi Nhánh (Android + Windows)', '2026-12-03T02:00:00.000Z');
+    // Thư mục mới: tên trần, slug chuẩn.
+    writeMeta('smartpos-ban-hang-da-chi-nhanh', 'SmartPOS Bán Hàng Đa Chi Nhánh', '2026-12-03T03:00:00.000Z');
+    const list = await listProjects(dir);
+    assert.equal(list.length, 1);
+    assert.equal(list[0].slug, 'smartpos-ban-hang-da-chi-nhanh');
+    assert.equal(list[0].name, 'SmartPOS Bán Hàng Đa Chi Nhánh');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+await test('scaffoldProject: tên có hậu tố vẫn ra slug chuẩn + tên trần; tổng hợp 2 lần cho LEADER_HANDOFF.md cùng số dòng', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mrt-test-scaf-'));
+  try {
+    const scaf = await scaffoldProject({
+      name: 'SmartPOS Bán Hàng Đa Chi Nhánh (Android + Windows)',
+      platforms: ['android', 'windows'],
+      description: 'Quản lý bán hàng tại quầy',
+      baseDir: dir,
+    });
+    assert.equal(scaf.ok, true);
+    assert.equal(scaf.slug, 'smartpos-ban-hang-da-chi-nhanh');
+    assert.equal(scaf.meta.name, 'SmartPOS Bán Hàng Đa Chi Nhánh');
+    // Chạy lại với tên trần: cùng slug, không tạo thêm thư mục.
+    const scaf2 = await scaffoldProject({
+      name: 'SmartPOS Bán Hàng Đa Chi Nhánh',
+      platforms: ['android', 'windows'],
+      description: 'Quản lý bán hàng tại quầy',
+      baseDir: dir,
+    });
+    assert.equal(scaf2.slug, 'smartpos-ban-hang-da-chi-nhanh');
+    const list = await listProjects(dir);
+    assert.equal(list.length, 1);
+    // Tổng hợp 2 lần giống hệt nhau: số dòng LEADER_HANDOFF.md không đổi.
+    const lineCount = () => fs.readFileSync(path.join(dir, scaf.slug, 'docs', 'LEADER_HANDOFF.md'), 'utf8').split('\n').length;
+    await consolidateToCodeRoom({ slug: scaf.slug, handoffs: [], baseDir: dir });
+    const first = lineCount();
+    await consolidateToCodeRoom({ slug: scaf.slug, handoffs: [], baseDir: dir });
+    const second = lineCount();
+    assert.equal(second, first);
+    assert.ok(first > 10);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+await test('listBrowserProjects gộp 2 mục trùng tên (có/không có hậu tố) thành 1', () => {
+  const a = scaffoldBrowserProject({ name: 'SmartPOS Bán Hàng Đa Chi Nhánh (Android + Windows)', platforms: ['android', 'windows'] });
+  const b = scaffoldBrowserProject({ name: 'SmartPOS Bán Hàng Đa Chi Nhánh', platforms: ['android', 'windows'] });
+  assert.equal(a.slug, b.slug);
+  // Lưu ý: toBrowserSlug không đổi đ→d như toSlug của engine nên slug ở đây
+  // thiếu chữ d ("...-hang-a-chi-..."); quan trọng là 2 tên biến thể ra cùng 1 slug.
+  assert.equal(a.slug, 'smartpos-ban-hang-a-chi-nhanh');
+  const list = listBrowserProjects();
+  assert.equal(list.length, 1);
+  assert.equal(list[0].name, 'SmartPOS Bán Hàng Đa Chi Nhánh');
+});
+
+// ---------- Gap 2 (re-check): nút Nghiệm thu không được đẩy khung vào 404 ----------
+await test('isUnreachablePreviewUrl: đường /preview/ trên web tĩnh là chết, link Worker thì không', () => {
+  // Giả lập origin của trang đang chạy (Node không có globalThis.location).
+  globalThis.location = { origin: 'https://nguyenthanhazt.tech' };
+  try {
+    assert.equal(isUnreachablePreviewUrl('/preview/smartpos-ban-hang-da-chi-nhanh/', true), true);
+    assert.equal(isUnreachablePreviewUrl('preview/smartpos/', true), true);
+    assert.equal(isUnreachablePreviewUrl('https://nguyenthanhazt.tech/mrt-soft-hub/preview/smartpos/', true), true);
+    assert.equal(isUnreachablePreviewUrl('https://mrt-factory-api.tiktoknguyenthanh952.workers.dev/api/factory/preview/abc123', true), false);
+    assert.equal(isUnreachablePreviewUrl('https://mrt-factory-api.tiktoknguyenthanh952.workers.dev/preview/abc123/', true), false);
+    assert.equal(isUnreachablePreviewUrl('/preview/smartpos/', false), false);
+    assert.equal(isUnreachablePreviewUrl('', true), false);
+    assert.equal(isUnreachablePreviewUrl(null, true), false);
+  } finally {
+    delete globalThis.location;
+  }
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

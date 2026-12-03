@@ -1,5 +1,36 @@
 const STORAGE_KEY = 'mrt_browser_factory_projects_v1';
 
+// Tên dự án chuẩn: bỏ hậu tố nền tảng ở cuối tên (VD "SmartPOS (Android +
+// Windows)") để cùng 1 dự án — dù người dùng gõ tên có hay không có hậu tố —
+// luôn ra cùng 1 slug và cùng 1 mục lưu, thay vì 2 mục trùng trong danh
+// sách. Chỉ bỏ khi trong ngoặc toàn là tên nền tảng; "(Beta)", "(v2)"...
+// được giữ nguyên. (Bản mirror của canonicalProjectName trong
+// server/factoryEngine.js — giữ đồng bộ khi sửa một bên.)
+const PLATFORM_WORDS = new Set(['android', 'windows', 'web', 'ios']);
+export function canonicalProjectName(name) {
+  let clean = String(name || '').trim();
+  for (let i = 0; i < 3; i++) {
+    const m = clean.match(/^(.*?)\s*\(([^()]*)\)\s*$/);
+    if (!m) break;
+    const inner = m[2].trim();
+    if (!inner) break;
+    const parts = inner.split(/[^A-Za-z]+/).filter(Boolean);
+    if (parts.length === 0) break;
+    if (!parts.every((p) => PLATFORM_WORDS.has(p.toLowerCase()))) break;
+    const base = m[1].trim();
+    if (!base) break;
+    clean = base;
+  }
+  return clean;
+}
+
+function dedupeKey(p) {
+  return `${canonicalProjectName(p.name || '').toLowerCase()}::${[...(p.platforms || [])]
+    .map((x) => String(x).toLowerCase())
+    .sort()
+    .join(',')}`;
+}
+
 export function toBrowserSlug(name) {
   const s = String(name || 'mrt-app')
     .normalize('NFD')
@@ -277,16 +308,27 @@ export function generateSourceBundleText({ name, description, platforms = [], wa
 
 export function listBrowserProjects() {
   const store = loadStore();
-  return Object.values(store).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  const all = Object.values(store).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  // Gộp các mục trùng của cùng 1 dự án (tên chuẩn + cùng bộ nền tảng) —
+  // các bản lưu cũ có thể khác slug vì tên từng chứa hậu tố nền tảng.
+  const byKey = new Map();
+  for (const p of all) {
+    const key = dedupeKey(p);
+    if (!byKey.has(key)) byKey.set(key, p);
+  }
+  return [...byKey.values()];
 }
 
 export function scaffoldBrowserProject({ name, description = '', platforms = ['web'], warrantyMonths = 24 }) {
-  const slug = toBrowserSlug(name);
+  // Slug + tên lưu lấy từ tên chuẩn (đã bỏ hậu tố nền tảng) để cùng 1 dự án
+  // không tạo 2 mục khác nhau chỉ vì tên gõ có/không có "(Android + Windows)".
+  const canonicalName = canonicalProjectName(name) || 'MRT SmartApp';
+  const slug = toBrowserSlug(canonicalName);
   const store = loadStore();
   const normPlatforms = Array.isArray(platforms) && platforms.length > 0 ? platforms : ['web'];
   const meta = {
     slug,
-    name: String(name || 'MRT SmartApp').trim(),
+    name: canonicalName,
     description: String(description || '').trim(),
     platforms: normPlatforms,
     warrantyMonths: Number(warrantyMonths) || 24,

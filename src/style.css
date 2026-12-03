@@ -1301,7 +1301,9 @@ canvas {
   bottom: 12px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 25;
+  /* Thanh điều khiển chung luôn nổi trên drawer (28) và cửa sổ Xưởng (44)
+     để không nút nào — VD "Đặt lại ESC" — bị che ở màn hình thấp. */
+  z-index: 50;
   padding: 6px 10px;
   border-radius: 12px;
   display: flex;

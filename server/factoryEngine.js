@@ -45,6 +45,29 @@ function toSlug(name) {
   return s || 'mrt-app';
 }
 
+// Tên dự án chuẩn: bỏ hậu tố nền tảng ở cuối tên (VD "SmartPOS (Android +
+// Windows)") để cùng 1 dự án — dù người dùng gõ tên có hay không có hậu tố —
+// luôn ra cùng 1 slug và cùng 1 thư mục, thay vì 2 mục trùng trong danh sách
+// dự án đã lưu. Chỉ bỏ khi trong ngoặc toàn là tên nền tảng; "(Beta)",
+// "(v2)"... được giữ nguyên. Lặp để xử lý tên có 2 hậu tố chồng nhau.
+const PLATFORM_WORDS = new Set(['android', 'windows', 'web', 'ios']);
+export function canonicalProjectName(name) {
+  let clean = String(name || '').trim();
+  for (let i = 0; i < 3; i++) {
+    const m = clean.match(/^(.*?)\s*\(([^()]*)\)\s*$/);
+    if (!m) break;
+    const inner = m[2].trim();
+    if (!inner) break;
+    const parts = inner.split(/[^A-Za-z]+/).filter(Boolean);
+    if (parts.length === 0) break;
+    if (!parts.every((p) => PLATFORM_WORDS.has(p.toLowerCase()))) break;
+    const base = m[1].trim();
+    if (!base) break;
+    clean = base;
+  }
+  return clean;
+}
+
 function toSafeIdentifier(slug) {
   const pascal = slug
     .split(/[^a-zA-Z0-9]+/)
@@ -338,7 +361,11 @@ export async function scaffoldProject({
   baseDir = DEFAULT_PROJECTS_DIR,
 }) {
   const cleanName = (name || 'MRT Smart App').trim();
-  const slug = slugOverride ? resolveProjectDir(slugOverride, baseDir).slug : toSlug(cleanName);
+  // Slug + tên lưu trong meta lấy từ tên chuẩn (đã bỏ hậu tố nền tảng) để
+  // cùng 1 dự án không tạo 2 thư mục khác nhau chỉ vì tên gõ có/không có
+  // "(Android + Windows)". Nội dung tài liệu/mã nguồn vẫn dùng tên gốc.
+  const canonicalName = canonicalProjectName(cleanName);
+  const slug = slugOverride ? resolveProjectDir(slugOverride, baseDir).slug : toSlug(canonicalName);
   const { target: projectDir } = resolveProjectDir(slug, baseDir);
   const safeId = toSafeIdentifier(slug);
   const pkgSlug = slug.replace(/[^a-z0-9]/g, '').slice(0, 20) || 'mrtapp';
@@ -634,7 +661,7 @@ struct ${safeId}App: App {
   }
 
   const meta = {
-    name: cleanName,
+    name: canonicalName,
     slug,
     safeId,
     domain: spec.domain,
@@ -1126,7 +1153,31 @@ export async function listProjects(baseDir = DEFAULT_PROJECTS_DIR) {
       }
     }
   }
-  return list.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  // Gộp các mục trùng của cùng 1 dự án (tên chuẩn + cùng bộ nền tảng): các
+  // bản lưu cũ có thể khác slug vì tên từng chứa hậu tố nền tảng
+  // ("... (Android + Windows)" ra slug khác với tên trần). Giữ mục mới nhất;
+  // nếu cùng thời gian thì ưu tiên mục có slug chuẩn.
+  const byKey = new Map();
+  for (const p of list) {
+    const key =
+      `${canonicalProjectName(p.name || '').toLowerCase()}::${[...(p.platforms || [])]
+        .map((x) => String(x).toLowerCase())
+        .sort()
+        .join(',')}`;
+    const prev = byKey.get(key);
+    if (!prev) {
+      byKey.set(key, p);
+      continue;
+    }
+    const prevTime = prev.createdAt || '';
+    const curTime = p.createdAt || '';
+    const prevCanon = prev.slug === toSlug(canonicalProjectName(prev.name || ''));
+    const curCanon = p.slug === toSlug(canonicalProjectName(p.name || ''));
+    if (curTime > prevTime || (curTime === prevTime && curCanon && !prevCanon)) {
+      byKey.set(key, p);
+    }
+  }
+  return [...byKey.values()].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
 }
 
 /**
@@ -1462,6 +1513,11 @@ export async function consolidateToCodeRoom({
     'utf8'
   );
 
+  // Tài liệu bàn giao không tự liệt kê chính nó: nó được ghi SAU khi thu
+  // thập danh sách tệp, nên lần tổng hợp thứ 2 sẽ thấy thêm 1 tệp và tài
+  // liệu đổi số dòng dù yêu cầu giống hệt nhau. Danh sách tệp trả về
+  // (Phòng Code / ZIP) vẫn giữ đủ.
+  const handoffFiles = files.filter((f) => f.path !== 'docs/LEADER_HANDOFF.md');
   const leaderHandoffMd =
     `# Hồ Sơ Tổng Hợp Leader MRT → Phòng Code\n\n` +
     `- **Dự án**: ${meta.name} (\`${cleanSlug}\`)\n` +
@@ -1471,7 +1527,7 @@ export async function consolidateToCodeRoom({
     `## Hướng lập trình đã chốt\n` +
     `${(bundle.programmingDirection || []).map((d, i) => `${i + 1}. ${d}`).join('\n')}\n\n` +
     `## Tệp mã nguồn bàn giao cho Phòng Code\n` +
-    `${files.map((f) => `- \`${f.path}\` (${f.platform.toUpperCase()}, ${f.lineCount} dòng)`).join('\n')}\n\n` +
+    `${handoffFiles.map((f) => `- \`${f.path}\` (${f.platform.toUpperCase()}, ${f.lineCount} dòng)`).join('\n')}\n\n` +
     `## Prompt tiếp tục code trên Antigravity\n> ${antigravityPrompt}\n`;
   await fs.writeFile(path.join(projectDir, 'docs', 'LEADER_HANDOFF.md'), leaderHandoffMd, 'utf8');
 
