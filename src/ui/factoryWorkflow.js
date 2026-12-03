@@ -684,7 +684,12 @@ export function createFactoryWorkflowController({
     if (!state.slug) return;
     if (btnDownloadZip) btnDownloadZip.disabled = true;
     try {
-      if (!state.files.length) await refreshCodeBundle(state.slug);
+      // Tải lại bundle từ đĩa trước khi đóng gói: state.files có thể còn giữ
+      // bản LEADER_HANDOFF.md thu thập trước khi lần tổng hợp ghi bản mới
+      // (đặc biệt khi project đã lưu sẵn handoff cũ từ phiên trước). Tải
+      // lại thì ZIP luôn dùng đúng nội dung vừa ghi trên đĩa. Nếu tải lại
+      // lỗi (máy chủ offline) thì giữ nguyên state.files hiện tại.
+      await refreshCodeBundle(state.slug);
       const { default: JSZip } = await import('jszip');
       const zip = new JSZip();
       let included = 0;

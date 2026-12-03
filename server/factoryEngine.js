@@ -1497,35 +1497,9 @@ export async function consolidateToCodeRoom({
 
   const files = await collectProjectCodeFiles(projectDir, meta);
 
-  const bundle = {
-    projectName: meta.name,
-    slug: cleanSlug,
-    domain: meta.domain,
-    domainLabel: meta.domainLabel,
-    revision: rev,
-    approvedAt: nowIso,
-    previewUrl: `/preview/${cleanSlug}/`,
-    theme: blueprint.uiSpec?.theme || 'dark',
-    accentColor: blueprint.uiSpec?.accentColor || '#38bdf8',
-    programmingDirection: blueprint.programmingDirection || [],
-    uiScreens: blueprint.uiSpec?.screens || [],
-    outputs: meta.outputs || [],
-    files: files.map((f) => ({
-      path: f.path,
-      platform: f.platform,
-      language: f.language,
-      lineCount: f.lineCount,
-      excerpt: f.excerpt,
-    })),
-    antigravityPrompt,
-  };
-
-  await fs.mkdir(path.join(projectDir, 'docs'), { recursive: true });
-  await fs.writeFile(
-    path.join(projectDir, 'docs', 'CODE_ROOM_BUNDLE.json'),
-    JSON.stringify(bundle, null, 2),
-    'utf8'
-  );
+  const bundleTheme = blueprint.uiSpec?.theme || 'dark';
+  const bundleAccentColor = blueprint.uiSpec?.accentColor || '#38bdf8';
+  const bundleProgrammingDirection = blueprint.programmingDirection || [];
 
   // Tài liệu bàn giao phải giống hệt nhau (byte-identical) giữa 2 lần tổng
   // hợp cùng một yêu cầu, nên (1) nó không tự liệt kê chính nó: nó được
@@ -1541,13 +1515,54 @@ export async function consolidateToCodeRoom({
     `# Hồ Sơ Tổng Hợp Leader MRT → Phòng Code\n\n` +
     `- **Dự án**: ${meta.name} (\`${cleanSlug}\`)\n` +
     `- **Phiên bản nghiệm thu**: v${rev}\n` +
-    `- **Giao diện đã duyệt**: \`ui-preview/index.html\` (${bundle.theme}, accent ${bundle.accentColor})\n\n` +
+    `- **Giao diện đã duyệt**: \`ui-preview/index.html\` (${bundleTheme}, accent ${bundleAccentColor})\n\n` +
     `## Hướng lập trình đã chốt\n` +
-    `${(bundle.programmingDirection || []).map((d, i) => `${i + 1}. ${d}`).join('\n')}\n\n` +
+    `${(bundleProgrammingDirection || []).map((d, i) => `${i + 1}. ${d}`).join('\n')}\n\n` +
     `## Tệp mã nguồn bàn giao cho Phòng Code\n` +
     `${handoffFiles.map((f) => `- \`${f.path}\` (${f.platform.toUpperCase()}, ${f.lineCount} dòng)`).join('\n')}\n\n` +
     `## Prompt tiếp tục code trên Antigravity\n> ${antigravityPrompt}\n`;
+  await fs.mkdir(path.join(projectDir, 'docs'), { recursive: true });
   await fs.writeFile(path.join(projectDir, 'docs', 'LEADER_HANDOFF.md'), leaderHandoffMd, 'utf8');
+
+  // Thu thập lại SAU khi đã ghi handoff mới: danh sách tệp trả về (Phòng
+  // Code / ZIP) phải chứa đúng nội dung handoff vừa ghi, không phải bản đã
+  // lưu từ phiên trước. Danh sách thu thập trước khi ghi vẫn giữ entry
+  // handoff cũ (có dòng timestamp của bundle cũ, liệt kê brief 12 dòng),
+  // nên lần chạy đầu tiên trên project đã lưu sẽ đóng gói bản cũ vào ZIP
+  // trong khi trên đĩa đã là bản mới — lần chạy sau mới đúng. Thu thập lại
+  // thì cả bundle, danh sách trả về và trên đĩa đều khớp nhau. Nội dung
+  // tài liệu không đổi vì nó tự loại mình khỏi danh sách liệt kê, và các
+  // tệp khác không thay đổi giữa 2 lần thu thập.
+  const freshFiles = await collectProjectCodeFiles(projectDir, meta);
+
+  const bundle = {
+    projectName: meta.name,
+    slug: cleanSlug,
+    domain: meta.domain,
+    domainLabel: meta.domainLabel,
+    revision: rev,
+    approvedAt: nowIso,
+    previewUrl: `/preview/${cleanSlug}/`,
+    theme: bundleTheme,
+    accentColor: bundleAccentColor,
+    programmingDirection: bundleProgrammingDirection,
+    uiScreens: blueprint.uiSpec?.screens || [],
+    outputs: meta.outputs || [],
+    files: freshFiles.map((f) => ({
+      path: f.path,
+      platform: f.platform,
+      language: f.language,
+      lineCount: f.lineCount,
+      excerpt: f.excerpt,
+    })),
+    antigravityPrompt,
+  };
+
+  await fs.writeFile(
+    path.join(projectDir, 'docs', 'CODE_ROOM_BUNDLE.json'),
+    JSON.stringify(bundle, null, 2),
+    'utf8'
+  );
 
   if (Array.isArray(handoffs) && handoffs.length > 0) {
     await fs.writeFile(
@@ -1581,10 +1596,10 @@ export async function consolidateToCodeRoom({
     projectDir,
     bundle,
     antigravityPrompt,
-    files,
+    files: freshFiles,
     meta,
     logs: [
-      `[LEADER-MRT] Đã tổng hợp giao diện v${rev} + ${files.length} tệp mã nguồn vào Phòng Code.`,
+      `[LEADER-MRT] Đã tổng hợp giao diện v${rev} + ${freshFiles.length} tệp mã nguồn vào Phòng Code.`,
       `[CODE-ROOM] Đã lưu docs/LEADER_HANDOFF.md & docs/CODE_ROOM_BUNDLE.json.`,
     ],
   };

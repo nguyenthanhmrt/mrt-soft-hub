@@ -381,6 +381,65 @@ await test('scaffoldProject: tên có hậu tố vẫn ra slug chuẩn + tên tr
   }
 });
 
+await test('consolidate trên project đã lưu handoff cũ (bundle cũ): files trả về phải là bản mới, không phải bản cũ trong ZIP', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mrt-test-stale-'));
+  try {
+    const scaf = await scaffoldProject({
+      name: 'SmartPOS Bán Hàng Đa Chi Nhánh (Android + Windows)',
+      platforms: ['android', 'windows'],
+      description: 'Quản lý bán hàng tại quầy',
+      baseDir: dir,
+    });
+    assert.equal(scaf.ok, true);
+    const handoffPath = path.join(dir, scaf.slug, 'docs', 'LEADER_HANDOFF.md');
+    const readHandoff = () => fs.readFileSync(handoffPath, 'utf8');
+    const handoffEntry = (res) => (res.files || []).find((f) => f.path === 'docs/LEADER_HANDOFF.md');
+
+    // Tổng hợp lần 1: ghi handoff mới (không timestamp, brief liệt kê 8 dòng).
+    await consolidateToCodeRoom({ slug: scaf.slug, handoffs: [], baseDir: dir });
+    const fresh = readHandoff();
+    assert.ok(!/Thời gian bàn giao/.test(fresh), 'handoff mới không được có dòng timestamp');
+    assert.ok(fresh.includes('ANTIGRAVITY_BRIEF.md` (DOCS, 8 dòng)'), 'handoff mới liệt kê brief là 8 dòng');
+
+    // Giả lập project đã lưu từ phiên bundle cũ: ghi đè handoff bằng bản cũ
+    // (có dòng timestamp 02:06:50Z, liệt kê brief là 12 dòng) — đúng dạng
+    // file ZIP lần 1 trên live đã tải về.
+    const stale = fresh
+      .replace('- **Phiên bản nghiệm thu**:', '- **Thời gian bàn giao vào Phòng Code**: 2026-12-03T02:06:50.037Z\n- **Phiên bản nghiệm thu**:')
+      .replace('ANTIGRAVITY_BRIEF.md` (DOCS, 8 dòng)', 'ANTIGRAVITY_BRIEF.md` (DOCS, 12 dòng)');
+    assert.ok(/Thời gian bàn giao/.test(stale), 'bản cũ giả lập phải có dòng timestamp');
+    assert.ok(stale.includes('12 dòng'), 'bản cũ giả lập phải liệt kê brief là 12 dòng');
+    assert.notEqual(stale, fresh);
+    fs.writeFileSync(handoffPath, stale, 'utf8');
+
+    // Tổng hợp lần 2 trên project đã lưu handoff cũ: danh sách `files` trả
+    // về (cái mà Phòng Code + ZIP dùng) phải là bản mới vừa ghi, không được
+    // trả lại nội dung cũ đã thu thập trước khi ghi.
+    const res2 = await consolidateToCodeRoom({ slug: scaf.slug, handoffs: [], baseDir: dir });
+    const entry2 = handoffEntry(res2);
+    assert.ok(entry2, 'files trả về phải có entry docs/LEADER_HANDOFF.md');
+    const onDisk2 = readHandoff();
+    assert.equal(entry2.content, onDisk2, 'entry handoff trả về phải giống hệt nội dung trên đĩa (bản mới)');
+    assert.ok(!/Thời gian bàn giao/.test(entry2.content), 'entry trả về không được có dòng timestamp của bản cũ');
+    assert.ok(entry2.content.includes('ANTIGRAVITY_BRIEF.md` (DOCS, 8 dòng)'), 'entry trả về phải liệt kê brief là 8 dòng');
+    assert.equal(entry2.lineCount, onDisk2.split('\n').length, 'số dòng của entry phải khớp bản mới trên đĩa');
+
+    // CODE_ROOM_BUNDLE.json cũng phải ghi đúng số dòng của bản mới.
+    const bundleJson = JSON.parse(fs.readFileSync(path.join(dir, scaf.slug, 'docs', 'CODE_ROOM_BUNDLE.json'), 'utf8'));
+    const bundleEntry = (bundleJson.files || []).find((f) => f.path === 'docs/LEADER_HANDOFF.md');
+    assert.ok(bundleEntry, 'bundle phải liệt kê handoff');
+    assert.equal(bundleEntry.lineCount, onDisk2.split('\n').length, 'số dòng handoff trong bundle phải khớp bản mới');
+
+    // Tổng hợp lần 3 liên tiếp: entry trả về phải giống hệt byte với lần 2.
+    const res3 = await consolidateToCodeRoom({ slug: scaf.slug, handoffs: [], baseDir: dir });
+    const entry3 = handoffEntry(res3);
+    assert.equal(entry3.content, entry2.content, 'handoff trả về phải giống hệt byte giữa 2 lần tổng hợp liên tiếp');
+    assert.equal(readHandoff(), onDisk2, 'handoff trên đĩa cũng phải giống hệt giữa 2 lần tổng hợp');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 await test('listBrowserProjects gộp 2 mục trùng tên (có/không có hậu tố) thành 1', () => {
   const a = scaffoldBrowserProject({ name: 'SmartPOS Bán Hàng Đa Chi Nhánh (Android + Windows)', platforms: ['android', 'windows'] });
   const b = scaffoldBrowserProject({ name: 'SmartPOS Bán Hàng Đa Chi Nhánh', platforms: ['android', 'windows'] });
