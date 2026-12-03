@@ -1474,7 +1474,6 @@ export async function consolidateToCodeRoom({
   }
   const meta = JSON.parse(await fs.readFile(metaPath, 'utf8'));
   const blueprint = meta.blueprint || {};
-  const files = await collectProjectCodeFiles(projectDir, meta);
   const nowIso = new Date().toISOString();
   const rev = Number(blueprint.revisionNumber || meta.workflow?.revision || 1);
 
@@ -1482,6 +1481,21 @@ export async function consolidateToCodeRoom({
     `Hãy đọc docs/LEADER_HANDOFF.md, docs/PROGRAMMING_PLAN.md và mã nguồn trong "${projectDir}". ` +
     `Dự án "${meta.name}" (v${rev}) đã được nghiệm thu giao diện & đóng gói cho ${(meta.platforms || []).join(', ')}. ` +
     `Tiếp tục phát triển chi tiết nghiệp vụ, kết nối dữ liệu và hoàn thiện test tự động trong Phòng Code.`;
+
+  // Ghi ANTIGRAVITY_BRIEF.md TRƯỚC khi thu thập danh sách tệp: bản brief
+  // do scaffold ghi (12 dòng) khác bản brief do bước tổng hợp ghi (8 dòng),
+  // nên nếu thu thập trước rồi mới ghi đè, số dòng brief liệt kê trong
+  // LEADER_HANDOFF.md sẽ đổi 12 → 8 giữa lần tổng hợp thứ 1 và thứ 2 dù
+  // yêu cầu giống hệt nhau. Ghi trước thì danh sách luôn thấy bản 8 dòng.
+  await fs.writeFile(
+    path.join(projectDir, 'ANTIGRAVITY_BRIEF.md'),
+    `# Antigravity Development Brief — ${meta.name} (Đã nghiệm thu v${rev})\n\n` +
+      `Leader MRT đã tổng hợp giao diện & mã nguồn vào **Phòng Code** lúc ${nowIso}.\n\n` +
+      `## Prompt tiếp tục code trên Antigravity\n\n> ${antigravityPrompt}\n`,
+    'utf8'
+  );
+
+  const files = await collectProjectCodeFiles(projectDir, meta);
 
   const bundle = {
     projectName: meta.name,
@@ -1513,16 +1527,20 @@ export async function consolidateToCodeRoom({
     'utf8'
   );
 
-  // Tài liệu bàn giao không tự liệt kê chính nó: nó được ghi SAU khi thu
-  // thập danh sách tệp, nên lần tổng hợp thứ 2 sẽ thấy thêm 1 tệp và tài
-  // liệu đổi số dòng dù yêu cầu giống hệt nhau. Danh sách tệp trả về
-  // (Phòng Code / ZIP) vẫn giữ đủ.
+  // Tài liệu bàn giao phải giống hệt nhau (byte-identical) giữa 2 lần tổng
+  // hợp cùng một yêu cầu, nên (1) nó không tự liệt kê chính nó: nó được
+  // ghi SAU khi thu thập danh sách tệp, nên lần tổng hợp thứ 2 sẽ thấy
+  // thêm 1 tệp và tài liệu đổi số dòng dù yêu cầu giống hệt nhau; (2) nó
+  // không nhúng mốc thời gian của lần chạy (nowIso): mốc đó vẫn được ghi
+  // ở CODE_ROOM_BUNDLE.json (approvedAt), project.meta.json và
+  // ANTIGRAVITY_BRIEF.md; và (3) ANTIGRAVITY_BRIEF.md đã được ghi đè
+  // TRƯỚC khi thu thập danh sách tệp (xem trên), để số dòng của nó trong
+  // danh sách luôn ổn định. Danh sách tệp trả về (Phòng Code / ZIP) vẫn giữ đủ.
   const handoffFiles = files.filter((f) => f.path !== 'docs/LEADER_HANDOFF.md');
   const leaderHandoffMd =
     `# Hồ Sơ Tổng Hợp Leader MRT → Phòng Code\n\n` +
     `- **Dự án**: ${meta.name} (\`${cleanSlug}\`)\n` +
     `- **Phiên bản nghiệm thu**: v${rev}\n` +
-    `- **Thời gian bàn giao vào Phòng Code**: ${nowIso}\n` +
     `- **Giao diện đã duyệt**: \`ui-preview/index.html\` (${bundle.theme}, accent ${bundle.accentColor})\n\n` +
     `## Hướng lập trình đã chốt\n` +
     `${(bundle.programmingDirection || []).map((d, i) => `${i + 1}. ${d}`).join('\n')}\n\n` +
@@ -1538,14 +1556,6 @@ export async function consolidateToCodeRoom({
       'utf8'
     );
   }
-
-  await fs.writeFile(
-    path.join(projectDir, 'ANTIGRAVITY_BRIEF.md'),
-    `# Antigravity Development Brief — ${meta.name} (Đã nghiệm thu v${rev})\n\n` +
-      `Leader MRT đã tổng hợp giao diện & mã nguồn vào **Phòng Code** lúc ${nowIso}.\n\n` +
-      `## Prompt tiếp tục code trên Antigravity\n\n> ${antigravityPrompt}\n`,
-    'utf8'
-  );
 
   meta.workflow = {
     ...(meta.workflow || {}),

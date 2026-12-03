@@ -361,13 +361,20 @@ await test('scaffoldProject: tên có hậu tố vẫn ra slug chuẩn + tên tr
     assert.equal(scaf2.slug, 'smartpos-ban-hang-da-chi-nhanh');
     const list = await listProjects(dir);
     assert.equal(list.length, 1);
-    // Tổng hợp 2 lần giống hệt nhau: số dòng LEADER_HANDOFF.md không đổi.
-    const lineCount = () => fs.readFileSync(path.join(dir, scaf.slug, 'docs', 'LEADER_HANDOFF.md'), 'utf8').split('\n').length;
+    // Tổng hợp 2 lần giống hệt nhau: LEADER_HANDOFF.md phải giống hệt nhau
+    // từng byte (không chỉ cùng số dòng): không tự liệt kê chính nó và
+    // không nhúng mốc thời gian của lần chạy.
+    const readHandoff = () => fs.readFileSync(path.join(dir, scaf.slug, 'docs', 'LEADER_HANDOFF.md'), 'utf8');
     await consolidateToCodeRoom({ slug: scaf.slug, handoffs: [], baseDir: dir });
-    const first = lineCount();
+    const firstContent = readHandoff();
+    const first = firstContent.split('\n').length;
     await consolidateToCodeRoom({ slug: scaf.slug, handoffs: [], baseDir: dir });
-    const second = lineCount();
+    const secondContent = readHandoff();
+    const second = secondContent.split('\n').length;
     assert.equal(second, first);
+    assert.equal(secondContent, firstContent);
+    assert.ok(!firstContent.includes('- `docs/LEADER_HANDOFF.md`'), 'mục "Tệp mã nguồn bàn giao" không được tự liệt kê chính tài liệu này');
+    assert.ok(!/Thời gian bàn giao/.test(firstContent), 'tài liệu không được nhúng mốc thời gian của lần chạy');
     assert.ok(first > 10);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
